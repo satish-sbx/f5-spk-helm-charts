@@ -1,0 +1,2625 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: f5-big-ddos-profiles.k8s.f5net.com
+spec:
+  group: k8s.f5net.com
+  versions:
+    - name: v1
+      served: true
+      # One and only one version must be marked as the storage version.
+      storage: true
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - name: Ready
+          jsonPath: .status.conditions[?(@.type=="Programmed")].status
+          type: string
+          description: Current status of this custom resource
+        - name: Message
+          jsonPath: .status.conditions[?(@.type=="Programmed")].message
+          type: string
+          description: Message describing status of this custom resource
+        - name: Age
+          jsonPath: .metadata.creationTimestamp
+          type: date
+          description: Age of this custom resource
+      schema:
+        openAPIV3Schema:
+          type: object
+          required:
+            - spec
+          properties:
+            status:
+              type: object
+              properties:
+                conditions:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      type:
+                        description: Current status of this custom resource
+                        type: string
+                      status:
+                        description: Status of the current condition
+                        type: string
+                      observedGeneration:
+                        type: integer
+                        format: int32
+                        default: 0
+                      reason:
+                        description: reason for the condition status
+                        type: string
+                      message:
+                        description: Message describing status of this custom resource
+                        type: string
+                      lastTransitionTime:
+                        description: latest time when this condition was updated
+                        type: string
+                currentStatus:
+                  description: DEPRECATED Current status of this custom resource
+                  type: string
+                  enum: [DEPLOYING, WAITING, SUCCESS, FAILED]
+                message:
+                  description: DEPRECATED Message describing status of this custom resource
+                  type: string
+                generationId:
+                  description: DEPRECATED
+                  type: integer
+                  format: int32
+                  default: 0
+            spec:
+              type: object
+              properties:
+                hslPublisher:
+                  description: Specifies the endpoint logging server to send the logging messages.
+                  type: string
+                  default: ""
+                  minLength: 0
+                  maxLength: 255
+                  pattern: '^[a-zA-Z0-9._-]*$'
+                vectors:
+                  type: object
+                  description: "Specifies the lists all the IPv4 Flood Vectors parameters of type object."
+                  default: {}
+                  properties:
+                    # IPv4 Flood Vectors
+                    ipv4IcmpFlood:
+                      type: object
+                      description: >-
+                        IPv4 flood vector. This vector detects or rate-limits IPv4 ICMP 
+                        flood attacks based on the state and rate-limit configuration. 
+                        It also supports per-source and per-destination IP detection for 
+                        bad actor and bad destination mitigation and detection. 
+                      properties:
+                        state:
+                          type: string
+                          default: detection-only
+                          description: >  
+                            Defines enforcement for the attack type as either "detection-only" (monitor, learn, alert)
+                            or "mitigation" (monitor, learn, alert, mitigate).
+                          enum: [detection-only, mitigation]
+                        detectionThresholdEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies how many packets per second the system must discover in traffic in order to detect this attack.
+                          minimum: 0
+                          maximum: 4294967295
+                        detectionThresholdPercentage:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the threshold percent the system must discover in traffic in order to detect this attack.
+                          minimum: 0
+                          maximum: 4294967295
+                        rateLimit:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Sets the maximum packets per second allowed for a vector, dropping excess traffic beyond the limit.
+                          minimum: 0
+                          maximum: 4294967295
+                        perSrcIpDetectionEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the number of packets per second to identify an IP address as a bad actor.
+                          minimum: 0
+                          maximum: 4294967295
+                        perSrcIpLimitEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the rate limit applied to a source IP that is identified as a bad actor.
+                          minimum: 0
+                          maximum: 4294967295
+                        perDstIpDetectionEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the number of events per second to identify a destination IP address as being attacked.
+                          minimum: 0
+                          maximum: 4294967295
+                        perDstIpLimitEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            pecifies the rate limit applied to a destination IP address that is identified as being attacked.
+                          minimum: 0
+                          maximum: 4294967295
+                    ipv4FragFlood:
+                      type: object
+                      description: >-
+                        IPv4 flood vector. This vector detects the attack when spoofed 
+                        IPv4 fragments are sent at a very high rate. Detected or dropped 
+                        based on the state and rate limit configuration, it provides 
+                        per-sourceIP and per-destinationIP detection and rate limiting.
+                      properties:
+                        state:
+                          type: string
+                          default: detection-only
+                          description: >  
+                            Defines enforcement for the attack type as either "detection-only" (monitor, learn, alert)
+                            or "mitigation" (monitor, learn, alert, mitigate).
+                          enum: [detection-only, mitigation]
+                        detectionThresholdEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies how many packets per second the system must discover in traffic in order to detect this attack.
+                          minimum: 0
+                          maximum: 4294967295
+                        detectionThresholdPercentage:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the threshold percent the system must discover in traffic in order to detect this attack.
+                          minimum: 0
+                          maximum: 4294967295
+                        rateLimit:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Sets the maximum packets per second allowed for a vector, dropping excess traffic beyond the limit.
+                          minimum: 0
+                          maximum: 4294967295
+                        perSrcIpDetectionEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the number of packets per second to identify an IP address as a bad actor.
+                          minimum: 0
+                          maximum: 4294967295
+                        perSrcIpLimitEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the rate limit applied to a source IP that is identified as a bad actor.
+                          minimum: 0
+                          maximum: 4294967295
+                        perDstIpDetectionEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the number of events per second to identify a destination IP address as being attacked.
+                          minimum: 0
+                          maximum: 4294967295
+                        perDstIpLimitEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            pecifies the rate limit applied to a destination IP address that is identified as being attacked.
+                          minimum: 0
+                          maximum: 4294967295
+                    # IPv6 Flood Vectors
+                    ipv6IcmpFlood:
+                      type: object
+                      description: >-
+                        IPv6 flood vector. This vector detects the IPv6 ICMP flood 
+                        attack. Attack is detected or ratelimited based on the 
+                        state and rate limit configuration, provides both per-sourceIP 
+                        and per-destinationIP detection and rate limiting.
+                      properties:
+                        state:
+                          type: string
+                          default: detection-only
+                          description: >  
+                            Defines enforcement for the attack type as either "detection-only" (monitor, learn, alert)
+                            or "mitigation" (monitor, learn, alert, mitigate).
+                          enum: [detection-only, mitigation]
+                        detectionThresholdEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies how many packets per second the system must discover in traffic in order to detect this attack.
+                          minimum: 0
+                          maximum: 4294967295
+                        detectionThresholdPercentage:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the threshold percent the system must discover in traffic in order to detect this attack.
+                          minimum: 0
+                          maximum: 4294967295
+                        rateLimit:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Sets the maximum packets per second allowed for a vector, dropping excess traffic beyond the limit.
+                          minimum: 0
+                          maximum: 4294967295
+                        perSrcIpDetectionEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the number of packets per second to identify an IP address as a bad actor.
+                          minimum: 0
+                          maximum: 4294967295
+                        perSrcIpLimitEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the rate limit applied to a source IP that is identified as a bad actor.
+                          minimum: 0
+                          maximum: 4294967295
+                        perDstIpDetectionEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the number of events per second to identify a destination IP address as being attacked.
+                          minimum: 0
+                          maximum: 4294967295
+                        perDstIpLimitEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            pecifies the rate limit applied to a destination IP address that is identified as being attacked.
+                          minimum: 0
+                          maximum: 4294967295
+                    ipv6FragFlood:
+                      type: object
+                      description: >-
+                        IPv6 flood vector. This vector detects the attack when spoofed IPv6 
+                        fragments are received at a very high rate. Attack is detected or 
+                        ratelimited based on the state and rate limit configuration, provides 
+                        both per-sourceIP and per-destinationIP detection and rate limiting.
+                      properties:
+                        state:
+                          type: string
+                          default: detection-only
+                          description: >  
+                            Defines enforcement for the attack type as either "detection-only" (monitor, learn, alert)
+                            or "mitigation" (monitor, learn, alert, mitigate).
+                          enum: [detection-only, mitigation]
+                        detectionThresholdEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies how many packets per second the system must discover in traffic in order to detect this attack.
+                          minimum: 0
+                          maximum: 4294967295
+                        detectionThresholdPercentage:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the threshold percent the system must discover in traffic in order to detect this attack.
+                          minimum: 0
+                          maximum: 4294967295
+                        rateLimit:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Sets the maximum packets per second allowed for a vector, dropping excess traffic beyond the limit.
+                          minimum: 0
+                          maximum: 4294967295
+                        perSrcIpDetectionEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the number of packets per second to identify an IP address as a bad actor.
+                          minimum: 0
+                          maximum: 4294967295
+                        perSrcIpLimitEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the rate limit applied to a source IP that is identified as a bad actor.
+                          minimum: 0
+                          maximum: 4294967295
+                        perDstIpDetectionEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the number of events per second to identify a destination IP address as being attacked.
+                          minimum: 0
+                          maximum: 4294967295
+                        perDstIpLimitEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            pecifies the rate limit applied to a destination IP address that is identified as being attacked.
+                          minimum: 0
+                          maximum: 4294967295
+                    ipv6LowHopCount:
+                      type: object
+                      description: >-
+                        IPv6 flood vector. This vector detects the attack when IPv6
+                        extended header hop count set to less than or equal to the configured
+                        value of ipv6LowHopCount. Attack is detected or dropped according
+                        to the state and rate limit configuration, provides both per-sourceIP
+                        and per-destinationIP detection and rate limiting.
+                      properties:
+                        state:
+                          type: string
+                          default: detection-only
+                          description: >  
+                            Defines enforcement for the attack type as either "detection-only" (monitor, learn, alert)
+                            or "mitigation" (monitor, learn, alert, mitigate).
+                          enum: [detection-only, mitigation]
+                        detectionThresholdEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies how many packets per second the system must discover in traffic in order to detect this attack.
+                          minimum: 0
+                          maximum: 4294967295
+                        detectionThresholdPercentage:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the threshold percent the system must discover in traffic in order to detect this attack.
+                          minimum: 0
+                          maximum: 4294967295
+                        rateLimit:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Sets the maximum packets per second allowed for a vector, dropping excess traffic beyond the limit.
+                          minimum: 0
+                          maximum: 4294967295
+                        perSrcIpDetectionEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the number of packets per second to identify an IP address as a bad actor.
+                          minimum: 0
+                          maximum: 4294967295
+                        perSrcIpLimitEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the rate limit applied to a source IP that is identified as a bad actor.
+                          minimum: 0
+                          maximum: 4294967295
+                        perDstIpDetectionEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the number of events per second to identify a destination IP address as being attacked.
+                          minimum: 0
+                          maximum: 4294967295
+                        perDstIpLimitEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            pecifies the rate limit applied to a destination IP address that is identified as being attacked.
+                          minimum: 0
+                          maximum: 4294967295
+                    ipv6ExtHdrTooLarge:
+                      type: object
+                      description: >-
+                        IPv6 flood vector. This vector detects the attack when we receive 
+                        packets which have too Large IPv6 Extension Header field based on 
+                        the configured limit. Attack is detected or ratelimited based on 
+                        the state and rate limit configuration, provides both per-sourceIP 
+                        and per-destinationIP detection and rate limiting.
+                      properties:
+                        state:
+                          type: string
+                          default: detection-only
+                          description: >  
+                            Defines enforcement for the attack type as either "detection-only" (monitor, learn, alert)
+                            or "mitigation" (monitor, learn, alert, mitigate).
+                          enum: [detection-only, mitigation]
+                        detectionThresholdEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies how many packets per second the system must discover in traffic in order to detect this attack.
+                          minimum: 0
+                          maximum: 4294967295
+                        detectionThresholdPercentage:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the threshold percent the system must discover in traffic in order to detect this attack.
+                          minimum: 0
+                          maximum: 4294967295
+                        rateLimit:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Sets the maximum packets per second allowed for a vector, dropping excess traffic beyond the limit.
+                          minimum: 0
+                          maximum: 4294967295
+                        perSrcIpDetectionEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the number of packets per second to identify an IP address as a bad actor.
+                          minimum: 0
+                          maximum: 4294967295
+                        perSrcIpLimitEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the rate limit applied to a source IP that is identified as a bad actor.
+                          minimum: 0
+                          maximum: 4294967295
+                        perDstIpDetectionEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the number of events per second to identify a destination IP address as being attacked.
+                          minimum: 0
+                          maximum: 4294967295
+                        perDstIpLimitEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            pecifies the rate limit applied to a destination IP address that is identified as being attacked.
+                          minimum: 0
+                          maximum: 4294967295
+                    ipv6WithExtHdrFrames:
+                      type: object
+                      description: >-
+                        IPv6 flood vector. This vector detects the flood of IPv6 packets 
+                        with extension header frames. Attack is detected or dropped per 
+                        the state and rate limit configuration, provides both per-sourceIP 
+                        and per-destinationIP detection and rate limiting.
+                      properties:
+                        state:
+                          type: string
+                          default: detection-only
+                          description: >  
+                            Defines enforcement for the attack type as either "detection-only" (monitor, learn, alert)
+                            or "mitigation" (monitor, learn, alert, mitigate).
+                          enum: [detection-only, mitigation]
+                        detectionThresholdEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies how many packets per second the system must discover in traffic in order to detect this attack.
+                          minimum: 0
+                          maximum: 4294967295
+                        detectionThresholdPercentage:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the threshold percent the system must discover in traffic in order to detect this attack.
+                          minimum: 0
+                          maximum: 4294967295
+                        rateLimit:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Sets the maximum packets per second allowed for a vector, dropping excess traffic beyond the limit.
+                          minimum: 0
+                          maximum: 4294967295
+                        perSrcIpDetectionEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the number of packets per second to identify an IP address as a bad actor.
+                          minimum: 0
+                          maximum: 4294967295
+                        perSrcIpLimitEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the rate limit applied to a source IP that is identified as a bad actor.
+                          minimum: 0
+                          maximum: 4294967295
+                        perDstIpDetectionEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the number of events per second to identify a destination IP address as being attacked.
+                          minimum: 0
+                          maximum: 4294967295
+                        perDstIpLimitEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            pecifies the rate limit applied to a destination IP address that is identified as being attacked.
+                          minimum: 0
+                          maximum: 4294967295
+                    ipv6TooManyExtHdrs:
+                      type: object
+                      description: >-
+                        IPv6 flood vector. This vector detects the attack with too many IPv6 
+                        Extension Headers surpassing the limit configured. Attack is detected 
+                        or dropped according to the state and rate limit configuration, provides 
+                        both per-sourceIP and per-destinationIP detection and rate limiting.
+                      properties:
+                        state:
+                          type: string
+                          default: detection-only
+                          description: >  
+                            Defines enforcement for the attack type as either "detection-only" (monitor, learn, alert)
+                            or "mitigation" (monitor, learn, alert, mitigate).
+                          enum: [detection-only, mitigation]
+                        detectionThresholdEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies how many packets per second the system must discover in traffic in order to detect this attack.
+                          minimum: 0
+                          maximum: 4294967295
+                        detectionThresholdPercentage:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the threshold percent the system must discover in traffic in order to detect this attack.
+                          minimum: 0
+                          maximum: 4294967295
+                        rateLimit:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Sets the maximum packets per second allowed for a vector, dropping excess traffic beyond the limit.
+                          minimum: 0
+                          maximum: 4294967295
+                        perSrcIpDetectionEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the number of packets per second to identify an IP address as a bad actor.
+                          minimum: 0
+                          maximum: 4294967295
+                        perSrcIpLimitEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the rate limit applied to a source IP that is identified as a bad actor.
+                          minimum: 0
+                          maximum: 4294967295
+                        perDstIpDetectionEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the number of events per second to identify a destination IP address as being attacked.
+                          minimum: 0
+                          maximum: 4294967295
+                        perDstIpLimitEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            pecifies the rate limit applied to a destination IP address that is identified as being attacked.
+                          minimum: 0
+                          maximum: 4294967295
+                    # UDP Flood Vectors
+                    udpFlood:
+                      type: object
+                      description: >-
+                        UDP flood vector. This vector prevents the UDP flood. 
+                        UDP port list can be enabled for mitigation.
+                        Attack is detected or ratelimited based on the state and 
+                        rate limit configuration, provides both per-sourceIP 
+                        and per-destinationIP detection and rate limiting.
+                      properties:
+                        state:
+                          type: string
+                          default: detection-only
+                          description: >  
+                            Defines enforcement for the attack type as either "detection-only" (monitor, learn, alert)
+                            or "mitigation" (monitor, learn, alert, mitigate).
+                          enum: [detection-only, mitigation]
+                        detectionThresholdEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies how many packets per second the system must discover in traffic in order to detect this attack.
+                          minimum: 0
+                          maximum: 4294967295
+                        detectionThresholdPercentage:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the threshold percent the system must discover in traffic in order to detect this attack.
+                          minimum: 0
+                          maximum: 4294967295
+                        rateLimit:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Sets the maximum packets per second allowed for a vector, dropping excess traffic beyond the limit.
+                          minimum: 0
+                          maximum: 4294967295
+                        perSrcIpDetectionEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the number of packets per second to identify an IP address as a bad actor.
+                          minimum: 0
+                          maximum: 4294967295
+                        perSrcIpLimitEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the rate limit applied to a source IP that is identified as a bad actor.
+                          minimum: 0
+                          maximum: 4294967295
+                        perDstIpDetectionEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the number of events per second to identify a destination IP address as being attacked.
+                          minimum: 0
+                          maximum: 4294967295
+                        perDstIpLimitEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            pecifies the rate limit applied to a destination IP address that is identified as being attacked.
+                          minimum: 0
+                          maximum: 4294967295
+                    # TCP Flood Vectors
+                    tcpRstFlood:
+                      type: object
+                      description: >-
+                        TCP flood vector. This vector detects the attack with RST flag set in
+                        the TCP packet to tamper with internet communications. It is detected
+                        or dropped based on the state and rate limit configuration and
+                        provides detection and rate limiting per-sourceIP and per-destinationIP.
+                      properties:
+                        state:
+                          type: string
+                          default: detection-only
+                          description: >  
+                            Defines enforcement for the attack type as either "detection-only" (monitor, learn, alert)
+                            or "mitigation" (monitor, learn, alert, mitigate).
+                          enum: [detection-only, mitigation]
+                        detectionThresholdEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies how many packets per second the system must discover in traffic in order to detect this attack.
+                          minimum: 0
+                          maximum: 4294967295
+                        detectionThresholdPercentage:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the threshold percent the system must discover in traffic in order to detect this attack.
+                          minimum: 0
+                          maximum: 4294967295
+                        rateLimit:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Sets the maximum packets per second allowed for a vector, dropping excess traffic beyond the limit.
+                          minimum: 0
+                          maximum: 4294967295
+                        perSrcIpDetectionEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the number of packets per second to identify an IP address as a bad actor.
+                          minimum: 0
+                          maximum: 4294967295
+                        perSrcIpLimitEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the rate limit applied to a source IP that is identified as a bad actor.
+                          minimum: 0
+                          maximum: 4294967295
+                        perDstIpDetectionEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the number of events per second to identify a destination IP address as being attacked.
+                          minimum: 0
+                          maximum: 4294967295
+                        perDstIpLimitEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            pecifies the rate limit applied to a destination IP address that is identified as being attacked.
+                          minimum: 0
+                          maximum: 4294967295
+                    tcpFlagsUncommonFlood:
+                      type: object
+                      description: >-
+                        TCP flood vector. This vector detects the attack with uncommon combinations
+                        of flags in the TCP packet to tamper with internet communications.
+                        It is detected or dropped based on the state and rate limit configuration and
+                        provides detection and rate limiting per-sourceIP and per-destinationIP.
+                        Current list of uncommon flag combinations are
+                        A00SF [19],AP0S0 [26],AP0SF [27].
+                      properties:
+                        state:
+                          type: string
+                          default: detection-only
+                          description: >  
+                            Defines enforcement for the attack type as either "detection-only" (monitor, learn, alert)
+                            or "mitigation" (monitor, learn, alert, mitigate).
+                          enum: [detection-only, mitigation]
+                        detectionThresholdEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies how many packets per second the system must discover in traffic in order to detect this attack.
+                          minimum: 0
+                          maximum: 4294967295
+                        detectionThresholdPercentage:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the threshold percent the system must discover in traffic in order to detect this attack.
+                          minimum: 0
+                          maximum: 4294967295
+                        rateLimit:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Sets the maximum packets per second allowed for a vector, dropping excess traffic beyond the limit.
+                          minimum: 0
+                          maximum: 4294967295
+                        perSrcIpDetectionEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the number of packets per second to identify an IP address as a bad actor.
+                          minimum: 0
+                          maximum: 4294967295
+                        perSrcIpLimitEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the rate limit applied to a source IP that is identified as a bad actor.
+                          minimum: 0
+                          maximum: 4294967295
+                        perDstIpDetectionEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the number of events per second to identify a destination IP address as being attacked.
+                          minimum: 0
+                          maximum: 4294967295
+                        perDstIpLimitEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            pecifies the rate limit applied to a destination IP address that is identified as being attacked.
+                          minimum: 0
+                          maximum: 4294967295
+                    tcpSynOversize:
+                      type: object
+                      description: >-
+                        TCP flood vector. This vector detects the attack traffic with TCP 
+                        SYN packets larger than 64 bytes. It is detected or dropped based 
+                        on the state and rate limit configuration, provides detection and 
+                        rate limiting per-sourceIP and per-destinationIP.
+                      properties:
+                        state:
+                          type: string
+                          default: detection-only
+                          description: >  
+                            Defines enforcement for the attack type as either "detection-only" (monitor, learn, alert)
+                            or "mitigation" (monitor, learn, alert, mitigate).
+                          enum: [detection-only, mitigation]
+                        detectionThresholdEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies how many packets per second the system must discover in traffic in order to detect this attack.
+                          minimum: 0
+                          maximum: 4294967295
+                        detectionThresholdPercentage:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the threshold percent the system must discover in traffic in order to detect this attack.
+                          minimum: 0
+                          maximum: 4294967295
+                        rateLimit:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Sets the maximum packets per second allowed for a vector, dropping excess traffic beyond the limit.
+                          minimum: 0
+                          maximum: 4294967295
+                        perSrcIpDetectionEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the number of packets per second to identify an IP address as a bad actor.
+                          minimum: 0
+                          maximum: 4294967295
+                        perSrcIpLimitEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the rate limit applied to a source IP that is identified as a bad actor.
+                          minimum: 0
+                          maximum: 4294967295
+                        perDstIpDetectionEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the number of events per second to identify a destination IP address as being attacked.
+                          minimum: 0
+                          maximum: 4294967295
+                        perDstIpLimitEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            pecifies the rate limit applied to a destination IP address that is identified as being attacked.
+                          minimum: 0
+                          maximum: 4294967295
+                    tcpBadUrg:
+                      type: object
+                      description: >-
+                        TCP flood vector. This vector detects the attack traffic with URG 
+                        flag set, and the urgent pointer is 0. It is detected or dropped 
+                        based on the state and rate limit configuration, provides detection 
+                        and rate limiting per-sourceIP and per-destinationIP.
+                      properties:
+                        state:
+                          type: string
+                          default: detection-only
+                          description: >  
+                            Defines enforcement for the attack type as either "detection-only" (monitor, learn, alert)
+                            or "mitigation" (monitor, learn, alert, mitigate).
+                          enum: [detection-only, mitigation]
+                        detectionThresholdEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies how many packets per second the system must discover in traffic in order to detect this attack.
+                          minimum: 0
+                          maximum: 4294967295
+                        detectionThresholdPercentage:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the threshold percent the system must discover in traffic in order to detect this attack.
+                          minimum: 0
+                          maximum: 4294967295
+                        rateLimit:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Sets the maximum packets per second allowed for a vector, dropping excess traffic beyond the limit.
+                          minimum: 0
+                          maximum: 4294967295
+                        perSrcIpDetectionEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the number of packets per second to identify an IP address as a bad actor.
+                          minimum: 0
+                          maximum: 4294967295
+                        perSrcIpLimitEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the rate limit applied to a source IP that is identified as a bad actor.
+                          minimum: 0
+                          maximum: 4294967295
+                        perDstIpDetectionEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the number of events per second to identify a destination IP address as being attacked.
+                          minimum: 0
+                          maximum: 4294967295
+                        perDstIpLimitEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            pecifies the rate limit applied to a destination IP address that is identified as being attacked.
+                          minimum: 0
+                          maximum: 4294967295
+                    tcpOptOverrunsTcpHdr:
+                      type: object
+                      description: >-
+                        TCP flood vector. This vector detects the attack traffic with option 
+                        bits that overrun the TCP header. It is detected or dropped based 
+                        on the state and rate limit configuration, provides detection and 
+                        rate limiting per-sourceIP and per-destinationIP.
+                      properties:
+                        state:
+                          type: string
+                          default: detection-only
+                          description: >  
+                            Defines enforcement for the attack type as either "detection-only" (monitor, learn, alert)
+                            or "mitigation" (monitor, learn, alert, mitigate).
+                          enum: [detection-only, mitigation]
+                        detectionThresholdEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies how many packets per second the system must discover in traffic in order to detect this attack.
+                          minimum: 0
+                          maximum: 4294967295
+                        detectionThresholdPercentage:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the threshold percent the system must discover in traffic in order to detect this attack.
+                          minimum: 0
+                          maximum: 4294967295
+                        rateLimit:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Sets the maximum packets per second allowed for a vector, dropping excess traffic beyond the limit.
+                          minimum: 0
+                          maximum: 4294967295
+                        perSrcIpDetectionEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the number of packets per second to identify an IP address as a bad actor.
+                          minimum: 0
+                          maximum: 4294967295
+                        perSrcIpLimitEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the rate limit applied to a source IP that is identified as a bad actor.
+                          minimum: 0
+                          maximum: 4294967295
+                        perDstIpDetectionEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the number of events per second to identify a destination IP address as being attacked.
+                          minimum: 0
+                          maximum: 4294967295
+                        perDstIpLimitEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            pecifies the rate limit applied to a destination IP address that is identified as being attacked.
+                          minimum: 0
+                          maximum: 4294967295
+                    tcpWindowSize:
+                      type: object
+                      description: >-
+                        TCP flood vector. This vector detects the attack traffic with TCP 
+                        window size zero. Attack is detected or ratelimited based on the 
+                        state and rate limit configuration, provides both per-sourceIP 
+                        and per-destinationIP detection and rate limiting.
+                      properties:
+                        state:
+                          type: string
+                          default: detection-only
+                          description: >  
+                            Defines enforcement for the attack type as either "detection-only" (monitor, learn, alert)
+                            or "mitigation" (monitor, learn, alert, mitigate).
+                          enum: [detection-only, mitigation]
+                        detectionThresholdEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies how many packets per second the system must discover in traffic in order to detect this attack.
+                          minimum: 0
+                          maximum: 4294967295
+                        detectionThresholdPercentage:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the threshold percent the system must discover in traffic in order to detect this attack.
+                          minimum: 0
+                          maximum: 4294967295
+                        rateLimit:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Sets the maximum packets per second allowed for a vector, dropping excess traffic beyond the limit.
+                          minimum: 0
+                          maximum: 4294967295
+                        perSrcIpDetectionEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the number of packets per second to identify an IP address as a bad actor.
+                          minimum: 0
+                          maximum: 4294967295
+                        perSrcIpLimitEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the rate limit applied to a source IP that is identified as a bad actor.
+                          minimum: 0
+                          maximum: 4294967295
+                        perDstIpDetectionEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the number of events per second to identify a destination IP address as being attacked.
+                          minimum: 0
+                          maximum: 4294967295
+                        perDstIpLimitEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            pecifies the rate limit applied to a destination IP address that is identified as being attacked.
+                          minimum: 0
+                          maximum: 4294967295
+                    tcpUnknownOptions:
+                      type: object
+                      description: >-
+                        This vector detects the attack with uncommon options
+                        in the TCP header.
+                        It is detected or dropped based on the state and rate limit configuration and
+                        provides detection and rate limiting per-sourceIP and per-destinationIP.
+                      properties:
+                        state:
+                          type: string
+                          default: detection-only
+                          enum: [detection-only, mitigation]
+                          description: >-
+                            Defines enforcement for the attack type as either "detection-only" (monitor, learn, alert)
+                            or "mitigation" (monitor, learn, alert, mitigate).
+                        detectionThresholdEps:
+                          type: integer
+                          default: 4294967295
+                          minimum: 0
+                          maximum: 4294967295
+                          description: >-
+                            Specifies how many packets per second the system must discover in traffic in order to detect this attack.
+                        detectionThresholdPercentage:
+                          type: integer
+                          default: 4294967295
+                          minimum: 0
+                          maximum: 4294967295
+                          description: >-
+                            Specifies the threshold percent the system must discover in traffic in order to detect this attack.
+                        rateLimit:
+                          type: integer
+                          default: 4294967295
+                          minimum: 0
+                          maximum: 4294967295
+                          description: >-
+                            Sets the maximum packets per second allowed for a vector, dropping excess traffic beyond the limit.
+                        perSrcIpDetectionEps:
+                          type: integer
+                          default: 4294967295
+                          minimum: 0
+                          maximum: 4294967295
+                          description: >-
+                            Specifies the number of packets per second to identify an IP address as a bad actor.
+                        perSrcIpLimitEps:
+                          type: integer
+                          default: 4294967295
+                          minimum: 0
+                          maximum: 4294967295
+                          description: >-
+                            Specifies the rate limit applied to a source IP that is identified as a bad actor.
+                        perDstIpDetectionEps:
+                          type: integer
+                          default: 4294967295
+                          minimum: 0
+                          maximum: 4294967295
+                          description: >-
+                            Specifies the number of events per second to identify a destination IP address as being attacked.
+                        perDstIpLimitEps:
+                          type: integer
+                          default: 4294967295
+                          minimum: 0
+                          maximum: 4294967295
+                          description: >-
+                            pecifies the rate limit applied to a destination IP address that is identified as being attacked.
+                    synAckFlood:
+                      type: object
+                      description: >-
+                        TCP flood vector. This vector detects the flood of traffic with both 
+                        TCP SYN and ACK flags set in the packet. Attack is detected or ratelimited 
+                        based on the state and rate limit configuration, provides both 
+                        per-sourceIP and per-destinationIP detection and rate limiting.
+                      properties:
+                        state:
+                          type: string
+                          default: detection-only
+                          description: >  
+                            Defines enforcement for the attack type as either "detection-only" (monitor, learn, alert)
+                            or "mitigation" (monitor, learn, alert, mitigate).
+                          enum: [detection-only, mitigation]
+                        detectionThresholdEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies how many packets per second the system must discover in traffic in order to detect this attack.
+                          minimum: 0
+                          maximum: 4294967295
+                        detectionThresholdPercentage:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the threshold percent the system must discover in traffic in order to detect this attack.
+                          minimum: 0
+                          maximum: 4294967295
+                        rateLimit:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Sets the maximum packets per second allowed for a vector, dropping excess traffic beyond the limit.
+                          minimum: 0
+                          maximum: 4294967295
+                        perSrcIpDetectionEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the number of packets per second to identify an IP address as a bad actor.
+                          minimum: 0
+                          maximum: 4294967295
+                        perSrcIpLimitEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the rate limit applied to a source IP that is identified as a bad actor.
+                          minimum: 0
+                          maximum: 4294967295
+                        perDstIpDetectionEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the number of events per second to identify a destination IP address as being attacked.
+                          minimum: 0
+                          maximum: 4294967295
+                        perDstIpLimitEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            pecifies the rate limit applied to a destination IP address that is identified as being attacked.
+                          minimum: 0
+                          maximum: 4294967295
+                    ackFlood:
+                      type: object
+                      description: >-
+                        TCP flood vector. This vector detects the flood of traffic with both 
+                        TCP ACK flags set in the packet. Attack is detected or ratelimited 
+                        based on the state and rate limit configuration, provides both 
+                        per-sourceIP and per-destinationIP detection and rate limiting.
+                      properties:
+                        state:
+                          type: string
+                          default: detection-only
+                          description: >  
+                            Defines enforcement for the attack type as either "detection-only" (monitor, learn, alert)
+                            or "mitigation" (monitor, learn, alert, mitigate).
+                          enum: [detection-only, mitigation]
+                        detectionThresholdEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies how many packets per second the system must discover in traffic in order to detect this attack.
+                          minimum: 0
+                          maximum: 4294967295
+                        detectionThresholdPercentage:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the threshold percent the system must discover in traffic in order to detect this attack.
+                          minimum: 0
+                          maximum: 4294967295
+                        rateLimit:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Sets the maximum packets per second allowed for a vector, dropping excess traffic beyond the limit.
+                          minimum: 0
+                          maximum: 4294967295
+                        perSrcIpDetectionEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the number of packets per second to identify an IP address as a bad actor.
+                          minimum: 0
+                          maximum: 4294967295
+                        perSrcIpLimitEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the rate limit applied to a source IP that is identified as a bad actor.
+                          minimum: 0
+                          maximum: 4294967295
+                        perDstIpDetectionEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the number of events per second to identify a destination IP address as being attacked.
+                          minimum: 0
+                          maximum: 4294967295
+                        perDstIpLimitEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            pecifies the rate limit applied to a destination IP address that is identified as being attacked.
+                          minimum: 0
+                          maximum: 4294967295
+                    synFlood:
+                      type: object
+                      description: >-
+                        TCP flood vector. This vector detects the flood of traffic with 
+                        TCP SYN flag set. SYN cookie feature can be enabled for mitigative 
+                        actions. Attack is detected or ratelimited based on the state and 
+                        rate limit configuration, provides both per-sourceIP and 
+                        per-destinationIP detection and rate limiting. 
+                      properties:
+                        state: #ask
+                          type: string
+                          description: >
+                            Defines enforcement for the attack type as either "detection-only" (monitor, learn, alert)
+                            or "mitigation" (monitor, learn, alert, mitigate).
+                          default: detection-only
+                          enum: [detection-only, mitigation]
+                        detectionThresholdEps:
+                          type: integer
+                          description: Specifies how many packets per second the system must discover in traffic in order to detect this attack.
+                          default: 4294967295
+                          minimum: 0
+                          maximum: 4294967295
+                        detectionThresholdPercentage:
+                          description: Specifies the threshold percent the system must discover in traffic in order to detect this attack.
+                          type: integer
+                          default: 4294967295
+                          minimum: 0
+                          maximum: 4294967295
+                        synCookie:
+                          type: object
+                          description: >-
+                            When Syn Cookie is enabled, BIGIP sends a cookie in the 
+                            SynAck response during Syn Flood. TCP flow is only created 
+                            when the client responds back with the Syn Cookie. 
+                          default: {}
+                          properties:
+                            state:
+                              type: string
+                              description: Indicates the status of the synCookie, Available options are enable or disable.
+                              default: enable
+                              enum: [enable, disable]
+                            verifiedList:
+                              description: >-
+                                Valid client entries are added to verifiedList
+                                which respond to Syn Cookie. Any change to this parameter
+                                in ADoS mode will not take effect as verifiedList is
+                                always enabled.
+                              type: string
+                              default: enable
+                              enum: [enable, disable]
+                            threshold:
+                              type: integer
+                              description: Specifies the threshold value, The minimum and maximum values are 0 and 4294967295, respectively.
+                              default: 4294967295
+                              minimum: 0
+                              maximum: 4294967295
+                        rateLimit:
+                          type: integer
+                          description: Sets the maximum packets per second allowed for a vector, dropping excess traffic beyond the limit.
+                          default: 4294967295
+                          minimum: 0
+                          maximum: 4294967295
+                        perSrcIpDetectionEps:
+                          type: integer
+                          description: Specifies the number of packets per second to identify an IP address as a bad actor.
+                          default: 4294967295
+                          minimum: 0
+                          maximum: 4294967295
+                        perSrcIpLimitEps:
+                          type: integer
+                          description: >  
+                            Specifies the rate limit applied to a source IP that is identified as a bad actor.
+                          default: 4294967295
+                          minimum: 0
+                          maximum: 4294967295
+                        perDstIpDetectionEps:
+                          type: integer
+                          description: >  
+                            Specifies the number of events per second to identify a destination IP address as being attacked.
+                          default: 4294967295
+                          minimum: 0
+                          maximum: 4294967295
+                        perDstIpLimitEps:
+                          type: integer
+                          description: >  
+                            pecifies the rate limit applied to a destination IP address that is identified as being attacked.
+                          default: 4294967295
+                          minimum: 0
+                          maximum: 4294967295
+                    # DNS Flood Vectors
+                    dnsAQuery:
+                      type: object
+                      description: >-
+                        DNS flood vector. This vector detects the DNS packets with 
+                        Qtype as A_QRY. Attack is detected or dropped based on the state
+                        and rate limit configuration, provides both per-sourceIP and
+                        per-destinationIP detection and rate limiting.
+                      properties:
+                        state:
+                          type: string
+                          default: detection-only
+                          description: >  
+                            Defines enforcement for the attack type as either "detection-only" (monitor, learn, alert)
+                            or "mitigation" (monitor, learn, alert, mitigate).
+                          enum: [detection-only, mitigation]
+                        detectionThresholdEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies how many packets per second the system must discover in traffic in order to detect this attack.
+                          minimum: 0
+                          maximum: 4294967295
+                        detectionThresholdPercentage:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the threshold percent the system must discover in traffic in order to detect this attack.
+                          minimum: 0
+                          maximum: 4294967295
+                        rateLimit:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Sets the maximum packets per second allowed for a vector, dropping excess traffic beyond the limit.
+                          minimum: 0
+                          maximum: 4294967295
+                        perSrcIpDetectionEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the number of packets per second to identify an IP address as a bad actor.
+                          minimum: 0
+                          maximum: 4294967295
+                        perSrcIpLimitEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the rate limit applied to a source IP that is identified as a bad actor.
+                          minimum: 0
+                          maximum: 4294967295
+                        perDstIpDetectionEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the number of events per second to identify a destination IP address as being attacked.
+                          minimum: 0
+                          maximum: 4294967295
+                        perDstIpLimitEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            pecifies the rate limit applied to a destination IP address that is identified as being attacked.
+                          minimum: 0
+                          maximum: 4294967295
+                    dnsAaaaQuery:
+                      type: object
+                      description: >-
+                        DNS flood vector. This vector detects the DNS packets with 
+                        Qtype as AAAA. Attack is detected or dropped according to the 
+                        state and rate limit configuration, provides both per-sourceIP
+                        and per-destinationIP detection and rate limiting.
+                      properties:
+                        state:
+                          type: string
+                          default: detection-only
+                          description: >  
+                            Defines enforcement for the attack type as either "detection-only" (monitor, learn, alert)
+                            or "mitigation" (monitor, learn, alert, mitigate).
+                          enum: [detection-only, mitigation]
+                        detectionThresholdEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies how many packets per second the system must discover in traffic in order to detect this attack.
+                          minimum: 0
+                          maximum: 4294967295
+                        detectionThresholdPercentage:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the threshold percent the system must discover in traffic in order to detect this attack.
+                          minimum: 0
+                          maximum: 4294967295
+                        rateLimit:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Sets the maximum packets per second allowed for a vector, dropping excess traffic beyond the limit.
+                          minimum: 0
+                          maximum: 4294967295
+                        perSrcIpDetectionEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the number of packets per second to identify an IP address as a bad actor.
+                          minimum: 0
+                          maximum: 4294967295
+                        perSrcIpLimitEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the rate limit applied to a source IP that is identified as a bad actor.
+                          minimum: 0
+                          maximum: 4294967295
+                        perDstIpDetectionEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the number of events per second to identify a destination IP address as being attacked.
+                          minimum: 0
+                          maximum: 4294967295
+                        perDstIpLimitEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            pecifies the rate limit applied to a destination IP address that is identified as being attacked.
+                          minimum: 0
+                          maximum: 4294967295
+                    dnsAnyQuery:
+                      type: object
+                      description: >-
+                        DNS flood vector. This vector detects the DNS packets with 
+                        Qtype as ANY_QRY. Attack is detected or dropped based on the state
+                        and rate limit configuration, provides both per-sourceIP and
+                        per-destinationIP detection and rate limiting.
+                      properties:
+                        state:
+                          type: string
+                          default: detection-only
+                          description: >  
+                            Defines enforcement for the attack type as either "detection-only" (monitor, learn, alert)
+                            or "mitigation" (monitor, learn, alert, mitigate).
+                          enum: [detection-only, mitigation]
+                        detectionThresholdEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies how many packets per second the system must discover in traffic in order to detect this attack.
+                          minimum: 0
+                          maximum: 4294967295
+                        detectionThresholdPercentage:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the threshold percent the system must discover in traffic in order to detect this attack.
+                          minimum: 0
+                          maximum: 4294967295
+                        rateLimit:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Sets the maximum packets per second allowed for a vector, dropping excess traffic beyond the limit.
+                          minimum: 0
+                          maximum: 4294967295
+                        perSrcIpDetectionEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the number of packets per second to identify an IP address as a bad actor.
+                          minimum: 0
+                          maximum: 4294967295
+                        perSrcIpLimitEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the rate limit applied to a source IP that is identified as a bad actor.
+                          minimum: 0
+                          maximum: 4294967295
+                        perDstIpDetectionEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the number of events per second to identify a destination IP address as being attacked.
+                          minimum: 0
+                          maximum: 4294967295
+                        perDstIpLimitEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            pecifies the rate limit applied to a destination IP address that is identified as being attacked.
+                          minimum: 0
+                          maximum: 4294967295
+                    dnsPtrQuery:
+                      type: object
+                      description: >-
+                        DNS flood vector. This vector detects the DNS packets with 
+                        Qtype as PTR. Attack is detected or dropped per the state
+                        and rate limit configuration, provides both per-sourceIP and
+                        per-destinationIP detection and rate limiting.
+                      properties:
+                        state:
+                          type: string
+                          default: detection-only
+                          description: >  
+                            Defines enforcement for the attack type as either "detection-only" (monitor, learn, alert)
+                            or "mitigation" (monitor, learn, alert, mitigate).
+                          enum: [detection-only, mitigation]
+                        detectionThresholdEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies how many packets per second the system must discover in traffic in order to detect this attack.
+                          minimum: 0
+                          maximum: 4294967295
+                        detectionThresholdPercentage:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the threshold percent the system must discover in traffic in order to detect this attack.
+                          minimum: 0
+                          maximum: 4294967295
+                        rateLimit:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Sets the maximum packets per second allowed for a vector, dropping excess traffic beyond the limit.
+                          minimum: 0
+                          maximum: 4294967295
+                        perSrcIpDetectionEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the number of packets per second to identify an IP address as a bad actor.
+                          minimum: 0
+                          maximum: 4294967295
+                        perSrcIpLimitEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the rate limit applied to a source IP that is identified as a bad actor.
+                          minimum: 0
+                          maximum: 4294967295
+                        perDstIpDetectionEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the number of events per second to identify a destination IP address as being attacked.
+                          minimum: 0
+                          maximum: 4294967295
+                        perDstIpLimitEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            pecifies the rate limit applied to a destination IP address that is identified as being attacked.
+                          minimum: 0
+                          maximum: 4294967295
+                    dnsAxfrQuery:
+                      type: object
+                      description: >-
+                        DNS flood vector. This vector detects the DNS packets with 
+                        Qtype as AXFR. Attack is detected or dropped according to the
+                        state and rate limit configuration, provides both per-sourceIP
+                        and per-destinationIP detection and rate limiting.
+                      properties:
+                        state:
+                          type: string
+                          default: detection-only
+                          description: >  
+                            Defines enforcement for the attack type as either "detection-only" (monitor, learn, alert)
+                            or "mitigation" (monitor, learn, alert, mitigate).
+                          enum: [detection-only, mitigation]
+                        detectionThresholdEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies how many packets per second the system must discover in traffic in order to detect this attack.
+                          minimum: 0
+                          maximum: 4294967295
+                        detectionThresholdPercentage:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the threshold percent the system must discover in traffic in order to detect this attack.
+                          minimum: 0
+                          maximum: 4294967295
+                        rateLimit:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Sets the maximum packets per second allowed for a vector, dropping excess traffic beyond the limit.
+                          minimum: 0
+                          maximum: 4294967295
+                        perSrcIpDetectionEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the number of packets per second to identify an IP address as a bad actor.
+                          minimum: 0
+                          maximum: 4294967295
+                        perSrcIpLimitEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the rate limit applied to a source IP that is identified as a bad actor.
+                          minimum: 0
+                          maximum: 4294967295
+                        perDstIpDetectionEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the number of events per second to identify a destination IP address as being attacked.
+                          minimum: 0
+                          maximum: 4294967295
+                        perDstIpLimitEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            pecifies the rate limit applied to a destination IP address that is identified as being attacked.
+                          minimum: 0
+                          maximum: 4294967295
+                    dnsCnameQuery:
+                      type: object
+                      description: >-
+                        DNS flood vector. This vector detects the DNS packets with 
+                        DNS Qtype as CNAME. Attack is detected or dropped based on the 
+                        state and rate limit configuration, provides both per-sourceIP
+                        and per-destinationIP detection and rate limiting.
+                      properties:
+                        state:
+                          type: string
+                          default: detection-only
+                          description: >  
+                            Defines enforcement for the attack type as either "detection-only" (monitor, learn, alert)
+                            or "mitigation" (monitor, learn, alert, mitigate).
+                          enum: [detection-only, mitigation]
+                        detectionThresholdEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies how many packets per second the system must discover in traffic in order to detect this attack.
+                          minimum: 0
+                          maximum: 4294967295
+                        detectionThresholdPercentage:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the threshold percent the system must discover in traffic in order to detect this attack.
+                          minimum: 0
+                          maximum: 4294967295
+                        rateLimit:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Sets the maximum packets per second allowed for a vector, dropping excess traffic beyond the limit.
+                          minimum: 0
+                          maximum: 4294967295
+                        perSrcIpDetectionEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the number of packets per second to identify an IP address as a bad actor.
+                          minimum: 0
+                          maximum: 4294967295
+                        perSrcIpLimitEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the rate limit applied to a source IP that is identified as a bad actor.
+                          minimum: 0
+                          maximum: 4294967295
+                        perDstIpDetectionEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the number of events per second to identify a destination IP address as being attacked.
+                          minimum: 0
+                          maximum: 4294967295
+                        perDstIpLimitEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            pecifies the rate limit applied to a destination IP address that is identified as being attacked.
+                          minimum: 0
+                          maximum: 4294967295
+                    dnsIxfrQuery:
+                      type: object
+                      description: >-
+                        DNS flood vector. This vector detects the DNS packets with 
+                        DNS Qtype as IXFR. Attack is detected or dropped according to the 
+                        state and rate limit configuration, provides both per-sourceIP
+                        and per-destinationIP detection and rate limiting.
+                      properties:
+                        state:
+                          type: string
+                          default: detection-only
+                          description: >  
+                            Defines enforcement for the attack type as either "detection-only" (monitor, learn, alert)
+                            or "mitigation" (monitor, learn, alert, mitigate).
+                          enum: [detection-only, mitigation]
+                        detectionThresholdEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies how many packets per second the system must discover in traffic in order to detect this attack.
+                          minimum: 0
+                          maximum: 4294967295
+                        detectionThresholdPercentage:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the threshold percent the system must discover in traffic in order to detect this attack.
+                          minimum: 0
+                          maximum: 4294967295
+                        rateLimit:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Sets the maximum packets per second allowed for a vector, dropping excess traffic beyond the limit.
+                          minimum: 0
+                          maximum: 4294967295
+                        perSrcIpDetectionEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the number of packets per second to identify an IP address as a bad actor.
+                          minimum: 0
+                          maximum: 4294967295
+                        perSrcIpLimitEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the rate limit applied to a source IP that is identified as a bad actor.
+                          minimum: 0
+                          maximum: 4294967295
+                        perDstIpDetectionEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the number of events per second to identify a destination IP address as being attacked.
+                          minimum: 0
+                          maximum: 4294967295
+                        perDstIpLimitEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            pecifies the rate limit applied to a destination IP address that is identified as being attacked.
+                          minimum: 0
+                          maximum: 4294967295
+                    dnsMxQuery:
+                      type: object
+                      description: >-
+                        DNS flood vector. This vector detects the DNS packets with 
+                        DNS Qtype as MX. Attack is detected or dropped based on the state
+                        and rate limit configuration, provides both per-sourceIP and
+                        per-destinationIP detection and rate limiting.
+                      properties:
+                        state:
+                          type: string
+                          default: detection-only
+                          description: >  
+                            Defines enforcement for the attack type as either "detection-only" (monitor, learn, alert)
+                            or "mitigation" (monitor, learn, alert, mitigate).
+                          enum: [detection-only, mitigation]
+                        detectionThresholdEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies how many packets per second the system must discover in traffic in order to detect this attack.
+                          minimum: 0
+                          maximum: 4294967295
+                        detectionThresholdPercentage:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the threshold percent the system must discover in traffic in order to detect this attack.
+                          minimum: 0
+                          maximum: 4294967295
+                        rateLimit:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Sets the maximum packets per second allowed for a vector, dropping excess traffic beyond the limit.
+                          minimum: 0
+                          maximum: 4294967295
+                        perSrcIpDetectionEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the number of packets per second to identify an IP address as a bad actor.
+                          minimum: 0
+                          maximum: 4294967295
+                        perSrcIpLimitEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the rate limit applied to a source IP that is identified as a bad actor.
+                          minimum: 0
+                          maximum: 4294967295
+                        perDstIpDetectionEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the number of events per second to identify a destination IP address as being attacked.
+                          minimum: 0
+                          maximum: 4294967295
+                        perDstIpLimitEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            pecifies the rate limit applied to a destination IP address that is identified as being attacked.
+                          minimum: 0
+                          maximum: 4294967295
+                    dnsNsQuery:
+                      type: object
+                      description: >-
+                        DNS flood vector. This vector detects the DNS packets with 
+                        DNS Qtype as NS. Attack is detected or dropped according to the 
+                        state and rate limit configuration, provides both per-sourceIP
+                        and per-destinationIP detection and rate limiting.
+                      properties:
+                        state:
+                          type: string
+                          default: detection-only
+                          description: >  
+                            Defines enforcement for the attack type as either "detection-only" (monitor, learn, alert)
+                            or "mitigation" (monitor, learn, alert, mitigate).
+                          enum: [detection-only, mitigation]
+                        detectionThresholdEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies how many packets per second the system must discover in traffic in order to detect this attack.
+                          minimum: 0
+                          maximum: 4294967295
+                        detectionThresholdPercentage:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the threshold percent the system must discover in traffic in order to detect this attack.
+                          minimum: 0
+                          maximum: 4294967295
+                        rateLimit:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Sets the maximum packets per second allowed for a vector, dropping excess traffic beyond the limit.
+                          minimum: 0
+                          maximum: 4294967295
+                        perSrcIpDetectionEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the number of packets per second to identify an IP address as a bad actor.
+                          minimum: 0
+                          maximum: 4294967295
+                        perSrcIpLimitEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the rate limit applied to a source IP that is identified as a bad actor.
+                          minimum: 0
+                          maximum: 4294967295
+                        perDstIpDetectionEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the number of events per second to identify a destination IP address as being attacked.
+                          minimum: 0
+                          maximum: 4294967295
+                        perDstIpLimitEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            pecifies the rate limit applied to a destination IP address that is identified as being attacked.
+                          minimum: 0
+                          maximum: 4294967295
+                    dnsOtherQuery:
+                      type: object
+                      description: >-
+                        DNS flood vector. This vector detects the DNS packets with 
+                        DNS Qtype as OTHER. Attack is detected or dropped based on the state
+                        and rate limit configuration, provides both per-sourceIP and
+                        per-destinationIP detection and rate limiting.
+                      properties:
+                        state:
+                          type: string
+                          default: detection-only
+                          description: >  
+                            Defines enforcement for the attack type as either "detection-only" (monitor, learn, alert)
+                            or "mitigation" (monitor, learn, alert, mitigate).
+                          enum: [detection-only, mitigation]
+                        detectionThresholdEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies how many packets per second the system must discover in traffic in order to detect this attack.
+                          minimum: 0
+                          maximum: 4294967295
+                        detectionThresholdPercentage:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the threshold percent the system must discover in traffic in order to detect this attack.
+                          minimum: 0
+                          maximum: 4294967295
+                        rateLimit:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Sets the maximum packets per second allowed for a vector, dropping excess traffic beyond the limit.
+                          minimum: 0
+                          maximum: 4294967295
+                        perSrcIpDetectionEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the number of packets per second to identify an IP address as a bad actor.
+                          minimum: 0
+                          maximum: 4294967295
+                        perSrcIpLimitEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the rate limit applied to a source IP that is identified as a bad actor.
+                          minimum: 0
+                          maximum: 4294967295
+                        perDstIpDetectionEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the number of events per second to identify a destination IP address as being attacked.
+                          minimum: 0
+                          maximum: 4294967295
+                        perDstIpLimitEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            pecifies the rate limit applied to a destination IP address that is identified as being attacked.
+                          minimum: 0
+                          maximum: 4294967295
+                    dnsSoaQuery:
+                      type: object
+                      description: >-
+                        DNS flood vector. This vector detects the DNS packets with 
+                        DNS Qtype as SOA_QRY. Attack is detected or dropped according to  
+                        the state and rate limit configuration, provides both per-sourceIP
+                        and per-destinationIP detection and rate limiting.
+                      properties:
+                        state:
+                          type: string
+                          default: detection-only
+                          description: >  
+                            Defines enforcement for the attack type as either "detection-only" (monitor, learn, alert)
+                            or "mitigation" (monitor, learn, alert, mitigate).
+                          enum: [detection-only, mitigation]
+                        detectionThresholdEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies how many packets per second the system must discover in traffic in order to detect this attack.
+                          minimum: 0
+                          maximum: 4294967295
+                        detectionThresholdPercentage:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the threshold percent the system must discover in traffic in order to detect this attack.
+                          minimum: 0
+                          maximum: 4294967295
+                        rateLimit:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Sets the maximum packets per second allowed for a vector, dropping excess traffic beyond the limit.
+                          minimum: 0
+                          maximum: 4294967295
+                        perSrcIpDetectionEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the number of packets per second to identify an IP address as a bad actor.
+                          minimum: 0
+                          maximum: 4294967295
+                        perSrcIpLimitEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the rate limit applied to a source IP that is identified as a bad actor.
+                          minimum: 0
+                          maximum: 4294967295
+                        perDstIpDetectionEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the number of events per second to identify a destination IP address as being attacked.
+                          minimum: 0
+                          maximum: 4294967295
+                        perDstIpLimitEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            pecifies the rate limit applied to a destination IP address that is identified as being attacked.
+                          minimum: 0
+                          maximum: 4294967295
+                    dnsSrvQuery:
+                      type: object
+                      description: >-
+                        DNS flood vector. This vector detects the DNS packets with 
+                        DNS Qtype as SRV. Attack is detected or dropped based on the
+                        state and rate limit configuration, provides both per-sourceIP
+                        and per-destinationIP detection and rate limiting.
+                      properties:
+                        state:
+                          type: string
+                          default: detection-only
+                          description: >  
+                            Defines enforcement for the attack type as either "detection-only" (monitor, learn, alert)
+                            or "mitigation" (monitor, learn, alert, mitigate).
+                          enum: [detection-only, mitigation]
+                        detectionThresholdEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies how many packets per second the system must discover in traffic in order to detect this attack.
+                          minimum: 0
+                          maximum: 4294967295
+                        detectionThresholdPercentage:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the threshold percent the system must discover in traffic in order to detect this attack.
+                          minimum: 0
+                          maximum: 4294967295
+                        rateLimit:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Sets the maximum packets per second allowed for a vector, dropping excess traffic beyond the limit.
+                          minimum: 0
+                          maximum: 4294967295
+                        perSrcIpDetectionEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the number of packets per second to identify an IP address as a bad actor.
+                          minimum: 0
+                          maximum: 4294967295
+                        perSrcIpLimitEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the rate limit applied to a source IP that is identified as a bad actor.
+                          minimum: 0
+                          maximum: 4294967295
+                        perDstIpDetectionEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the number of events per second to identify a destination IP address as being attacked.
+                          minimum: 0
+                          maximum: 4294967295
+                        perDstIpLimitEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            pecifies the rate limit applied to a destination IP address that is identified as being attacked.
+                          minimum: 0
+                          maximum: 4294967295
+                    dnsTxtQuery:
+                      type: object
+                      description: >-
+                        DNS flood vector. This vector detects the DNS packets with 
+                        DNS Qtype as TXT. Attack is detected or dropped according to the
+                        state and rate limit configuration, provides both per-sourceIP
+                        and per-destinationIP detection and rate limiting.
+                      properties:
+                        state:
+                          type: string
+                          default: detection-only
+                          description: >  
+                            Defines enforcement for the attack type as either "detection-only" (monitor, learn, alert)
+                            or "mitigation" (monitor, learn, alert, mitigate).
+                          enum: [detection-only, mitigation]
+                        detectionThresholdEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies how many packets per second the system must discover in traffic in order to detect this attack.
+                          minimum: 0
+                          maximum: 4294967295
+                        detectionThresholdPercentage:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the threshold percent the system must discover in traffic in order to detect this attack.
+                          minimum: 0
+                          maximum: 4294967295
+                        rateLimit:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Sets the maximum packets per second allowed for a vector, dropping excess traffic beyond the limit.
+                          minimum: 0
+                          maximum: 4294967295
+                        perSrcIpDetectionEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the number of packets per second to identify an IP address as a bad actor.
+                          minimum: 0
+                          maximum: 4294967295
+                        perSrcIpLimitEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the rate limit applied to a source IP that is identified as a bad actor.
+                          minimum: 0
+                          maximum: 4294967295
+                        perDstIpDetectionEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the number of events per second to identify a destination IP address as being attacked.
+                          minimum: 0
+                          maximum: 4294967295
+                        perDstIpLimitEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            pecifies the rate limit applied to a destination IP address that is identified as being attacked.
+                          minimum: 0
+                          maximum: 4294967295
+                    dnsNxdomainQuery:
+                      type: object
+                      description: >-
+                        DNS flood vector. This vector detects the DNS query for non 
+                        existing domains. Attack is detected or dropped according to the 
+                        state and rate limit configuration, provides both per-sourceIP
+                        and per-destinationIP detection and rate limiting.
+                      properties:
+                        state:
+                          type: string
+                          default: detection-only
+                          description: >  
+                            Defines enforcement for the attack type as either "detection-only" (monitor, learn, alert)
+                            or "mitigation" (monitor, learn, alert, mitigate).
+                          enum: [detection-only, mitigation]
+                        detectionThresholdEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies how many packets per second the system must discover in traffic in order to detect this attack.
+                          minimum: 0
+                          maximum: 4294967295
+                        detectionThresholdPercentage:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the threshold percent the system must discover in traffic in order to detect this attack.
+                          minimum: 0
+                          maximum: 4294967295
+                        rateLimit:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Sets the maximum packets per second allowed for a vector, dropping excess traffic beyond the limit.
+                          minimum: 0
+                          maximum: 4294967295
+                        perSrcIpDetectionEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the number of packets per second to identify an IP address as a bad actor.
+                          minimum: 0
+                          maximum: 4294967295
+                        perSrcIpLimitEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the rate limit applied to a source IP that is identified as a bad actor.
+                          minimum: 0
+                          maximum: 4294967295
+                        perDstIpDetectionEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the number of events per second to identify a destination IP address as being attacked.
+                          minimum: 0
+                          maximum: 4294967295
+                        perDstIpLimitEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            pecifies the rate limit applied to a destination IP address that is identified as being attacked.
+                          minimum: 0
+                          maximum: 4294967295
+                        validDomains:
+                          description: >-
+                            Define the list of domains that the vector should
+                            consider as valid domains. 
+                          type: array
+                          default: []
+                          items: 
+                            type: string
+                            default: ""
+                            description: >-
+                              A valid domain name string. Each domain entry in the list must 
+                              follow standard domain name syntax and rules.
+                            minLength: 0
+                            maxLength: 253
+                            pattern: ^([a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)*\.?)?$
+                    singleEndpointSweep:
+                      type: object
+                      description: >-
+                        Single endpoint vector. This vector tracks packets by their source address.
+                        Packets from a specific source that match the packet-type specified in this
+                        vector and exceed the rate limit are dropped.
+                      properties:
+                        state:
+                          type: string
+                          description: Specifies the state of the response for DNS vector match
+                          default: detection-only
+                          enum: [detection-only, mitigation]
+                        detectionThresholdEps:
+                          type: integer
+                          description: >  
+                            Specifies how many packets per second the system must discover in traffic in order to detect this attack.
+                          default: 4294967295
+                          minimum: 0
+                          maximum: 4294967295
+                        detectionThresholdPercentage:
+                          type: integer
+                          description: >  
+                            Specifies the threshold percent the system must discover in traffic in order to detect this attack.
+                          default: 4294967295
+                          minimum: 0
+                          maximum: 4294967295
+                        rateLimit:
+                          type: integer
+                          description: >  
+                            Sets the maximum packets per second allowed for a vector, dropping excess traffic beyond the limit.
+                          default: 4294967295
+                          minimum: 0
+                          maximum: 4294967295
+                        packetTypes:
+                          description: >-
+                            Define the list of packet types that will be considered for
+                            the detection of this vector.
+                          type: array
+                          minItems: 1
+                          items:
+                            description: Specifies the type of the Packet to match for detection.
+                            type: string
+                            enum: 
+                              [dns-aaaa-query, dns-any-query, dns-a-query, dns-axfr-query,
+                               dns-cname-query, dns-ixfr-query, dns-mx-query, dns-ns-query,
+                               dns-other-query, dns-ptr-query, dns-soa-query, dns-srv-query,
+                               dns-txt-query, ext-hdr, host-unreachable, ip-frag, ipv4-all,
+                               ipv4-any-other, ipv4-icmp, ipv6-all, ipv6-any-other, ipv6-icmp,
+                               suspicious, tcp-rst, tcp-syn-ack, tcp-syn-only, tidcmp, udp]
+                          default: 
+                            [dns-aaaa-query, dns-any-query, dns-a-query, dns-axfr-query,
+                             dns-cname-query, dns-ixfr-query, dns-mx-query, dns-ns-query,
+                             dns-other-query, dns-ptr-query, dns-soa-query, dns-srv-query,
+                             dns-txt-query, ext-hdr, host-unreachable, ip-frag, ipv4-all,
+                             ipv4-any-other, ipv4-icmp, ipv6-all, ipv6-any-other, ipv6-icmp,
+                             suspicious, tcp-rst, tcp-syn-ack, tcp-syn-only, tidcmp, udp]
+                    singleEndpointFlood:
+                      type: object
+                      description: >-
+                        Single endpoint vector. This vector tracks packets by their destination
+                        address. Packets to a specific destination that match the packet-type
+                        specified in this vector and exceed the rate limit are dropped.
+                      properties:
+                        state:
+                          type: string
+                          description: > 
+                            Defines enforcement for the attack type as either "detection-only" (monitor, learn, alert)
+                            or "mitigation" (monitor, learn, alert, mitigate).
+                          default: detection-only
+                          enum: [detection-only, mitigation]
+                        detectionThresholdEps:
+                          type: integer
+                          description: >  
+                            Specifies how many packets per second the system must discover in traffic in order to detect this attack.
+                          default: 4294967295
+                          minimum: 0
+                          maximum: 4294967295
+                        detectionThresholdPercentage:
+                          type: integer
+                          description: >  
+                            Specifies the threshold percent the system must discover in traffic in order to detect this attack.
+                          default: 4294967295
+                          minimum: 0
+                          maximum: 4294967295
+                        rateLimit:
+                          type: integer
+                          description: >  
+                            Sets the maximum packets per second allowed for a vector, dropping excess traffic beyond the limit.
+                          default: 4294967295
+                          minimum: 0
+                          maximum: 4294967295
+                        packetTypes:
+                          description: >-
+                            Define the list of packet types that will be considered for
+                            the detection of this vector.
+                          type: array
+                          minItems: 1
+                          items:
+                            type: string
+                            description: Specifies the type of the Packet to match for detection.
+                            enum: 
+                              [dns-aaaa-query, dns-any-query, dns-a-query, dns-axfr-query,
+                               dns-cname-query, dns-ixfr-query, dns-mx-query, dns-ns-query,
+                               dns-other-query, dns-ptr-query, dns-soa-query, dns-srv-query,
+                               dns-txt-query, ext-hdr, host-unreachable, ip-frag, ipv4-all,
+                               ipv4-any-other, ipv4-icmp, ipv6-all, ipv6-any-other, ipv6-icmp,
+                               suspicious, tcp-rst, tcp-syn-ack, tcp-syn-only, tidcmp, udp]
+                          default: 
+                            [dns-aaaa-query, dns-any-query, dns-a-query, dns-axfr-query,
+                             dns-cname-query, dns-ixfr-query, dns-mx-query, dns-ns-query,
+                             dns-other-query, dns-ptr-query, dns-soa-query, dns-srv-query,
+                             dns-txt-query, ext-hdr, host-unreachable, ip-frag, ipv4-all,
+                             ipv4-any-other, ipv4-icmp, ipv6-all, ipv6-any-other, ipv6-icmp,
+                             suspicious, tcp-rst, tcp-syn-ack, tcp-syn-only, tidcmp, udp]
+                    icmpFragFlood:
+                      type: object
+                      description: >-
+                        ICMP flood vector. This vector is detected when a flood of ICMP
+                        fragments is observed. Attack is detected or ratelimited based
+                        on the state and rate limit configuration, provides both
+                        per-sourceIP and per-destinationIP detection and rate limiting.
+                      properties:
+                        state:
+                          type: string
+                          default: detection-only
+                          description: >  
+                            Defines enforcement for the attack type as either "detection-only" (monitor, learn, alert)
+                            or "mitigation" (monitor, learn, alert, mitigate).
+                          enum: [detection-only, mitigation]
+                        detectionThresholdEps:
+                          type: integer
+                          description: >  
+                            Specifies how many packets per second the system must discover in traffic in order to detect this attack.
+                          default: 4294967295
+                          minimum: 0
+                          maximum: 4294967295
+                        detectionThresholdPercentage:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the threshold percent the system must discover in traffic in order to detect this attack.
+                          minimum: 0
+                          maximum: 4294967295
+                        rateLimit:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Sets the maximum packets per second allowed for a vector, dropping excess traffic beyond the limit.
+                          minimum: 0
+                          maximum: 4294967295
+                        perSrcIpDetectionEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the number of packets per second to identify an IP address as a bad actor.
+                          minimum: 0
+                          maximum: 4294967295
+                        perSrcIpLimitEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the rate limit applied to a source IP that is identified as a bad actor.
+                          minimum: 0
+                          maximum: 4294967295
+                        perDstIpDetectionEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the number of events per second to identify a destination IP address as being attacked.
+                          minimum: 0
+                          maximum: 4294967295
+                        perDstIpLimitEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            pecifies the rate limit applied to a destination IP address that is identified as being attacked.
+                          minimum: 0
+                          maximum: 4294967295
+                    hostUnreachable:
+                      type: object
+                      description: >-
+                        ICMP flood vector. This vector is detected when a flood of
+                        ICMP traffic with host unreachable error is observed. Attack
+                        is detected or ratelimited based on the state and rate limit
+                        configuration, provides both per-sourceIP and per-destinationIP
+                        detection and rate limiting.
+                      properties:
+                        state:
+                          type: string
+                          default: detection-only
+                          description: >  
+                            Defines enforcement for the attack type as either "detection-only" (monitor, learn, alert)
+                            or "mitigation" (monitor, learn, alert, mitigate).
+                          enum: [detection-only, mitigation]
+                        detectionThresholdEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies how many packets per second the system must discover in traffic in order to detect this attack.
+                          minimum: 0
+                          maximum: 4294967295
+                        detectionThresholdPercentage:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the threshold percent the system must discover in traffic in order to detect this attack.
+                          minimum: 0
+                          maximum: 4294967295
+                        rateLimit:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Sets the maximum packets per second allowed for a vector, dropping excess traffic beyond the limit.
+                          minimum: 0
+                          maximum: 4294967295
+                        perSrcIpDetectionEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the number of packets per second to identify an IP address as a bad actor.
+                          minimum: 0
+                          maximum: 4294967295
+                        perSrcIpLimitEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the rate limit applied to a source IP that is identified as a bad actor.
+                          minimum: 0
+                          maximum: 4294967295
+                        perDstIpDetectionEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            Specifies the number of events per second to identify a destination IP address as being attacked.
+                          minimum: 0
+                          maximum: 4294967295
+                        perDstIpLimitEps:
+                          type: integer
+                          default: 4294967295
+                          description: >  
+                            pecifies the rate limit applied to a destination IP address that is identified as being attacked.
+                          minimum: 0
+                          maximum: 4294967295
+                behavioralDos:
+                  description: >-
+                    Behavioral Dos allows to create dynamic or custom signatures
+                    that can be used when the default attack signatures
+                    do not match a new or unique type of DoS traffic.
+                  default: {}
+                  type: object
+                  properties:
+                    dynamicSignatures:
+                      description: Specifies the dynamic signatures configuration for new or unique type of DoS traffic.
+                      type: object
+                      default: {}
+                      properties:
+                        relearn:
+                          type: boolean
+                          description: Delete existing dynamic signatures and
+                            restart learning new ones, by analyzing current
+                            traffic. The default learning period is two hours.
+                            This is not applicable in ADoS mode.
+                          default: false
+                          enum: [true, false]  
+                        dynSigDetection:
+                          type: string
+                          description: Specifies the mode for detection of
+                            anomalies in traffic for the purpose of dynamic
+                            signature generation. To enable detection of
+                            dynamic signatures, configure Enabled. When
+                            enabled, all thresholds and threshold actions
+                            are applied.
+                            Configure disabled to apply no action  to
+                            dynamic signatures. Configure learn-only to track
+                            dynamic signature statistics, without enforcing
+                            any thresholds or limits. learn-only is the same
+                            as Enabled except that the system does not
+                            generate any logs (or alert the user). It is
+                            used mainly to learn the baseline thresholds for
+                            the traffic. learn-only is not applicable in
+                            ADoS mode.
+                          default: disabled
+                          enum: [disabled, enabled, learn-only]
+                        mitigationSensitivity:
+                          type: string
+                          description: Defines the sensitivity level for
+                            dropping packets when mitigating DoS attacks
+                            with dynamic signatures. This is applicable
+                            only when dynamic signature detection is set to
+                            enabled. In ADoS mode, When set to none
+                            only attack detection takes place, there
+                            is no mitigation. When set to auto, the mitigation
+                            sensitivity is derived automatically based on the
+                            scrubbedTrafficLimit configured in Virtual Server.
+                          default: none
+                          enum: [none, low, medium, high, auto]
+                        networkFamily:
+                          type: boolean
+                          description: Specifies the configuration for L3/L4
+                            network predicates only to be used in dynamic
+                            signature generation. This is valid only when
+                            dynSigDetection is set to enabled or learn-only.
+                          default: false
+                          enum: [true, false]  
+                        dnsFamily:
+                          type: boolean
+                          description: Specifies the configuration for DNS
+                            predicates along with L3/L4 predicates to be used
+                            in the dynamic signature generation. This is valid
+                            only when dynSigDetection is set to enabled or
+                            learn-only.
+                          default: false
+                          enum: [true, false]  
+                    customSignatures:
+                      description: Specifies an array of Behavioral DoS custom
+                        signature that can be used when the default attack signatures
+                        do not match a new or unique type of DoS traffic.
+                      type: array
+                      default: []
+                      maxItems: 32
+                      items:
+                        type: object
+                        description: Specifies a custom Behavioral for the configuration of DoS signature.
+                        properties:
+                          name:
+                            type: string
+                            description: Specifies The name of the configured custom Behavioral DoS signature.
+                            default: ""
+                            maxLength: 256
+                            minLength: 0
+                            pattern: "^[a-zA-Z0-9._-]*$"
+                          state:
+                            type: string
+                            description: >
+                              Defines enforcement for the attack type as either "detection-only" (monitor, learn, alert)
+                              or "mitigation" (monitor, learn, alert, mitigate).
+                            default: detection-only
+                            enum: [detection-only, mitigation]
+                          detectionThresholdEps:
+                            type: integer
+                            description: Specifies how many packets per second the system must discover in traffic in order to detect this attack.
+                            default: 4294967295
+                            minimum: 0
+                            maximum: 4294967295
+                          rateLimit:
+                            type: integer
+                            description: >  
+                              Sets the maximum packets per second allowed for a vector, dropping excess traffic beyond the limit.
+                            default: 4294967295
+                            minimum: 0
+                            maximum: 4294967295
+                allowList:
+                  type: object
+                  description: >
+                    Specifies the allow list configuration to exclude traffic sources
+                    from DDoS detection or mitigation.
+                  default: {}
+                  properties:
+                    srcAddressList:
+                      description: >
+                        AddressList is a list of source addresses that need to be excluded
+                        from DDoS detection or mitigation. It is a soft-reference to
+                        an AddressList CR. The  value is the name of address list. Please
+                        note that the addresses present  in the AddressList should not
+                        contain prefixes other than 32 (for IPv4) and 128 (for IPv6).
+                      type: string
+                      default: ""
+                      minLength: 0
+                      maxLength: 64
+                      pattern: '^[a-zA-Z0-9._-]*$'
+  names:
+    kind: F5BigDdosProfile
+    plural: f5-big-ddos-profiles
+    singular: f5-big-ddos-profile
+    shortNames:
+    - vddos
+  scope: Namespaced

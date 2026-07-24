@@ -1,0 +1,51 @@
+{{- if .Values.rbac.create -}}
+{{- if or (not .Values.watchNamespaces) (eq (len .Values.watchNamespaces) 0) (and (eq (len .Values.watchNamespaces) 1) (eq (index .Values.watchNamespaces 0) "")) -}}
+kind: ClusterRoleBinding
+apiVersion: rbac.authorization.k8s.io/v1
+metadata:
+  name: {{ template "f5-ipam-controller.fullname" . }}
+  namespace: {{ template "f5-ipam-controller.namespace" . }}
+  labels:
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+    app.kubernetes.io/name: {{ template "f5-ipam-controller.name" . }}
+    app: {{ template "f5-ipam-controller.name" . }}
+    chart: {{ .Chart.Name }}-{{ .Chart.Version | replace "+" "_" }}
+    release: {{ .Release.Name }}
+    heritage: {{ .Release.Service }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ template "f5-ipam-controller.fullname" . }}
+subjects:
+- kind: ServiceAccount
+  name: {{ template "f5-ipam-controller.serviceAccountName" . }}
+  namespace: {{ template "f5-ipam-controller.namespace" . }}
+{{- else -}}
+{{- $root := . }}
+{{- range $ns := .Values.watchNamespaces }}
+---
+kind: RoleBinding
+apiVersion: rbac.authorization.k8s.io/v1
+metadata:
+  name: {{ include "f5-ipam-controller.fullname" $root }}
+  namespace: {{ $ns }}
+  labels:
+    app.kubernetes.io/instance: {{ $root.Release.Name }}
+    app.kubernetes.io/managed-by: {{ $root.Release.Service }}
+    app.kubernetes.io/name: {{ include "f5-ipam-controller.name" $root }}
+    app: {{ include "f5-ipam-controller.name" $root }}
+    chart: {{ $root.Chart.Name }}-{{ $root.Chart.Version | replace "+" "_" }}
+    release: {{ $root.Release.Name }}
+    heritage: {{ $root.Release.Service }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ include "f5-ipam-controller.fullname" $root }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "f5-ipam-controller.serviceAccountName" $root }}
+    namespace: {{ include "f5-ipam-controller.namespace" $root }}
+{{- end -}}
+{{- end -}}
+{{- end -}}

@@ -1,0 +1,249 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: f5-big-gslb-instances.k8s.f5net.com
+  annotations:
+    {{- if .Values.global.certmgr.external }}
+    cert-manager.io/inject-ca-from: "{{ .Values.conversion.namespace }}/tls-crdconversion-webhook-svr"
+    {{- else }}
+    cm.f5co.k8s.f5net.com/inject-ca-from: "{{ .Values.conversion.namespace }}/tls-crdconversion-webhook-svr"
+    {{- end }}
+spec:
+  group: k8s.f5net.com
+  versions:
+    - name: v1
+      served: true
+      storage: false
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - name: Ready
+          jsonPath: .status.conditions[?(@.type=="Programmed")].status
+          type: string
+          description: Current status of this custom resource
+        - name: Message
+          jsonPath: .status.conditions[?(@.type=="Programmed")].message
+          type: string
+          description: Message describing status of this custom resource
+        - name: Age
+          jsonPath: .metadata.creationTimestamp
+          type: date
+          description: Age of this custom resource
+      schema:
+        openAPIV3Schema:
+          type: object
+          required:
+            - spec
+          properties:
+            status:
+              type: object
+              properties:
+                conditions:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      type:
+                        description: Current status of this custom resource
+                        type: string
+                      status:
+                        description: Status of the current condition
+                        type: string
+                      observedGeneration:
+                        type: integer
+                        format: int32
+                        default: 0
+                      reason:
+                        description: reason for the condition status
+                        type: string
+                      message:
+                        description: Message describing status of this custom resource
+                        type: string
+                      lastTransitionTime:
+                        description: latest time when this condition was updated
+                        type: string
+                currentStatus:
+                  description: DEPRECATED Current status of this custom resource
+                  type: string
+                  enum: [DEPLOYING, WAITING, SUCCESS, FAILED]
+                message:
+                  description: DEPRECATED Message describing status of this custom resource
+                  type: string
+                generationId:
+                  description: DEPRECATED
+                  type: integer
+                  format: int32
+                  default: 0
+            spec:
+              type: object
+              required:
+                - datacenter
+                - addresses
+              properties:
+                localInstance:
+                  type: boolean
+                  default: true
+                  enum: [true, false]
+                  description: >
+                    Specifies that the deployed CR belongs to the local GSLB Instance.
+                datacenter:
+                  type: string
+                  default: ""
+                  pattern: ".*"
+                  minLength: 0
+                  maxLength: 255
+                  description: >
+                    Specifies the GSLB Datacenter name to which this GSLB Instance belongs.
+                globaldssm:
+                  type: boolean
+                  default: false
+                  enum: [true, false]
+                  description: >
+                    Specifies whether to enable global DSSM functionality for this GSLB Instance.
+                addresses:
+                  type: array
+                  description: >
+                    Specifies an array of IPv4 or IPv6 addresses of the GSLB Instance.
+                  items:
+                    type: object
+                    description: >
+                      Specifies an object containing the IPv4 or IPv6 address of the GSLB Instance.
+                    required:
+                      - address
+                    properties:
+                      address:
+                        type: string
+                        description: >
+                          Specifies the IPv4 or IPv6 address of the GSLB Instance.
+                        default: ""
+                        minLength: 0
+                        maxLength: 45
+                        oneOf:
+                          - pattern: '^(([0-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-5])\.){3}([0-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-5])$'
+                          - pattern: "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$"
+                          - pattern: "^$"
+
+    - name: v1alpha1
+      served: true
+      storage: true
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - name: Ready
+          jsonPath: .status.conditions[?(@.type=="Programmed")].status
+          type: string
+          description: Current status of this custom resource
+        - name: Message
+          jsonPath: .status.conditions[?(@.type=="Programmed")].message
+          type: string
+          description: Message describing status of this custom resource
+        - name: Age
+          jsonPath: .metadata.creationTimestamp
+          type: date
+          description: Age of this custom resource
+      schema:
+        openAPIV3Schema:
+          type: object
+          required:
+            - spec
+          properties:
+            status:
+              type: object
+              properties:
+                conditions:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      type:
+                        description: Current status of this custom resource
+                        type: string
+                      status:
+                        description: Status of the current condition
+                        type: string
+                      observedGeneration:
+                        type: integer
+                        format: int32
+                        default: 0
+                      reason:
+                        description: reason for the condition status
+                        type: string
+                      message:
+                        description: Message describing status of this custom resource
+                        type: string
+                      lastTransitionTime:
+                        description: latest time when this condition was updated
+                        type: string
+                currentStatus:
+                  description: DEPRECATED Current status of this custom resource
+                  type: string
+                  enum: [DEPLOYING, WAITING, SUCCESS, FAILED]
+                message:
+                  description: DEPRECATED Message describing status of this custom resource
+                  type: string
+                generationId:
+                  description: DEPRECATED
+                  type: integer
+                  format: int32
+                  default: 0
+            spec:
+              type: object
+              required:
+                - datacenter
+                - addresses
+              properties:
+                datacenter:
+                  type: string
+                  default: ""
+                  pattern: ".*"
+                  minLength: 0
+                  maxLength: 255
+                  description: >
+                    Specifies the GSLB Datacenter name to which this GSLB Instance belongs.
+                globaldssm:
+                  type: boolean
+                  default: false
+                  enum: [true, false]
+                  description: >
+                    Specifies whether to enable global DSSM functionality for this GSLB Instance.
+                addresses:
+                  type: array
+                  description: >
+                    Specifies an array of IPv4 or IPv6 addresses of the GSLB Instance.
+                  items:
+                    type: object
+                    description: >
+                      Specifies an object containing the IPv4 or IPv6 address of the GSLB Instance.
+                    required:
+                      - address
+                    properties:
+                      address:
+                        type: string
+                        description: >
+                          Specifies the IPv4 or IPv6 address of the GSLB Instance.
+                        default: ""
+                        minLength: 0
+                        maxLength: 45
+                        oneOf:
+                          - pattern: '^(([0-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-5])\.){3}([0-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-5])$'
+                          - pattern: "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$"
+                          - pattern: "^$"
+
+  conversion:
+    strategy: Webhook
+    webhook:
+      clientConfig:
+        caBundle: ""
+        service:
+          name: crdconversion-webhook-svc
+          namespace: "{{ .Values.conversion.namespace }}"
+          path: /f5-crd-converter
+          port: 9750
+      conversionReviewVersions: [v1, v1alpha1]
+  names:
+    kind: F5BigGslbInstance
+    plural: f5-big-gslb-instances
+    singular: f5-big-gslb-instance
+    shortNames:
+      - gslbinst
+  scope: Namespaced

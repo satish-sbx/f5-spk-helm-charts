@@ -1,0 +1,4 @@
+Makefile
+*.tmpl
+.next-version
+tests

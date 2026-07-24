@@ -1,0 +1,182 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: f5-big-dpi-profiles.k8s.f5net.com
+spec:
+  group: k8s.f5net.com
+  versions:
+    - name: v1
+      served: true
+      storage: true
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - name: Ready
+          jsonPath: .status.conditions[?(@.type=="Programmed")].status
+          type: string
+          description: Current status of this custom resource
+        - name: Message
+          jsonPath: .status.conditions[?(@.type=="Programmed")].message
+          type: string
+          description: Message describing status of this custom resource
+        - name: Age
+          jsonPath: .metadata.creationTimestamp
+          type: date
+          description: Age of this custom resource
+      schema:
+        openAPIV3Schema:
+          type: object
+          properties:
+            status:
+              type: object
+              properties:
+                conditions:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      type:
+                        description: Current status of this custom resource
+                        type: string
+                      status:
+                        description: Status of the current condition
+                        type: string
+                      observedGeneration:
+                        type: integer
+                        format: int32
+                        default: 0
+                      reason:
+                        description: reason for the condition status
+                        type: string
+                      message:
+                        description: Message describing status of this custom resource
+                        type: string
+                      lastTransitionTime:
+                        description: latest time when this condition was updated
+                        type: string
+                currentStatus:
+                  description: DEPRECATED Current status of this custom resource
+                  type: string
+                  enum: [DEPLOYING, WAITING, SUCCESS, FAILED]
+                message:
+                  description: DEPRECATED Message describing status of this custom resource
+                  type: string
+                generationId:
+                  description: DEPRECATED
+                  type: integer
+                  format: int32
+                  default: 0
+            spec:
+              type: object
+              required:
+                - name
+              properties:
+                name:
+                  description: >
+                    Specifies name of the Deep Packet Inspection Profile to be created.
+                  type: string
+                  maxLength: 255
+                  minLength: 1
+                  pattern: "(^\\d*[a-zA-Z._-]{1,}\\d*)$"
+                description:
+                  description: >
+                    Specifies descriptive text that identifies the Deep Packet Inspection Profile.
+                  type: string
+                  default: ""
+                  maxLength: 255
+                  pattern: '^[0-9a-zA-Z.\s,/_-]*$'
+                enableApplicationDetection:
+                  description: >
+                    Specifies whether Deep Packet Inspection supported applications should be detected or not.
+                  type: boolean
+                  default: true
+                  enum: [true, false]
+                enableLogUnclassifiedDomain:
+                  description: >
+                    Setting this parameter to True, will log all unclassified domains in HSL.
+                    The value can be True or False (default).
+                  type: boolean
+                  default: false
+                  enum: [true, false]
+                enableUrlCategorization:
+                  description: >
+                    Specifies if the URL Categorization needs to be enabled.
+                    This assigns traffic to specific categories, mentioned in pem-policy.
+                  type: boolean
+                  default: false
+                  enum: [true, false]
+                urlCategorizationDB:
+                  description: >
+                    Specifies which URL categorization database provider to use for classification.
+                  type: string
+                  default: "webroot"
+                  enum: ["webroot", "netstar"]
+                preset:
+                  description: >
+                    Specifies Deep Packet Inspection settings which can be attached to a Deep Packet Inspection Profile.
+                  type: object
+                  default: {}
+                  properties:
+                    allowReclassification:
+                      description: >
+                        When reclassification is enabled, results are fetched from Deep Packet Inspection only.
+                      type: boolean
+                      default: true
+                      enum: [true, false]
+                    enableFlowBundling:
+                      description: >
+                        Specifies correlation of flows or transactions that do
+                        not have enough attributes for Deep Packet Inspection decision
+                        to an abstract key that will have Deep Packet Inspection tokens
+                        associated with it.
+                      type: boolean
+                      default: true
+                      enum: [true, false]
+                    enableCacheResults:
+                      description: >
+                        Specifies that the system caches Deep Packet Inspection results
+                        for the L4 destination. When the same traffic passes
+                        through, the result is taken from the cache.
+                      type: boolean
+                      default: true
+                      enum: [true, false]
+                    analyzeDns:
+                      description: >
+                        Allows the Deep Packet Inspection engine to inspect DNS
+                        responses and use the IP addresses returned, to enhance
+                        Deep Packet Inspection results for otherwise-unknown data-plane
+                        traffic. If false, data-plane traffic for which no
+                        existing signatures exist gets generic Deep Packet Inspection.
+                      type: boolean
+                      default: false
+                      enum: [true, false]
+                    analyzeSslServerside:
+                      description: >
+                        Enables Deep Packet Inspection engine to process SSL Server Side
+                        Hello to inspect ALPN (primarily for HTTP2 subclassification).
+                        If false the DNS traffic gets generic Deep Packet Inspection.
+                      type: boolean
+                      default: false
+                      enum: [true, false]
+                logPublisher:
+                  description: >
+                    Specifies log publisher for HSL logging of classification to configure HSL server.
+                  type: string
+                  default: ""
+                  pattern: "^[0-9a-zA-Z-_]*$"
+                  maxLength: 128
+                enableIruleEvent:
+                  description: >
+                    By setting iruleEvent to true, Deep Packet Inspection policy will 
+                    have access to the irules in the Application. When it is attached to it.
+                  type: boolean
+                  default: true
+                  enum: [true, false]
+  names:
+    kind: F5BigDpiProfile
+    plural: f5-big-dpi-profiles
+    singular: f5-big-dpi-profile
+    shortNames:
+    - dpiprof
+  scope: Namespaced
+

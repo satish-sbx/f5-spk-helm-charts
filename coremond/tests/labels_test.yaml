@@ -1,0 +1,34 @@
+suite: Test labels
+
+templates:
+  - templates/deployment.yaml
+  - templates/service.yaml
+  - templates/serviceaccount.yaml
+
+documentSelector:
+  path: metadata.name
+  value: f5-coremond
+
+tests:
+  - it: "should render correct metadata labels"
+    release:
+      name: test-release
+    chart:
+      version: 4.5.6
+      appVersion: 1.2.3
+    set:
+      image:
+        name: test-coremond
+    asserts:
+      - equal:
+          path: "metadata.labels['helm.sh/chart']"
+          value: coremond-4.5.6
+      - equal:
+          path: "metadata.labels['app.kubernetes.io/name']"
+          value: test-coremond
+      - equal:
+          path: "metadata.labels['app.kubernetes.io/instance']"
+          value: test-release
+      - equal:
+          path: "metadata.labels['app.kubernetes.io/version']"
+          value: 1.2.3

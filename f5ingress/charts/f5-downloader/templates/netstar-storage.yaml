@@ -1,0 +1,13 @@
+{{- if and (.Values.enabled) (.Values.downloader.netstarstorage.enabled) -}}
+kind: PersistentVolumeClaim
+apiVersion: v1
+metadata:
+  name: netstar-storage
+spec:
+  accessModes:
+    - {{ .Values.downloader.netstarstorage.access | quote }}
+  resources:
+    requests:
+      storage: {{ .Values.downloader.netstarstorage.size }}
+  storageClassName: {{ .Values.downloader.netstarstorage.storageClassName | quote }}
+{{- end }}

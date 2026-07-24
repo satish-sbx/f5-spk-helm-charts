@@ -1,0 +1,59 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: ingressroutevlans.k8s.f5net.com
+spec:
+  group: k8s.f5net.com
+  versions:
+    - name: v1
+      served: true
+      # One and only one version must be marked as the storage version.
+      storage: true
+      schema:
+        openAPIV3Schema:
+          type: object
+          properties:
+            spec:
+              type: object
+              properties:
+                name:
+                  type: string
+                  default: ""
+                tag: 
+                  type: integer
+                  default: 0
+                interfaces:
+                  type: array
+                  items: 
+                    type: string
+                selfip_v4s: 
+                  type: array
+                  items:
+                    type: string
+                prefixlen_v4:
+                  type: integer
+                  default: 24
+                selfip_v6s:
+                  type: array
+                  items:
+                    type: string
+                prefixlen_v6:
+                  type: integer
+                  default: 120
+                mtu:
+                  type: integer
+                  default: 1500
+                trunk_hash:
+                  type: string
+                  default: src-dst-ipport
+                bonded:
+                  type: boolean
+                  default: false
+                internal:
+                  type: boolean
+                  default: false
+  names:
+    kind: IngressRouteVlan
+    plural: ingressroutevlans
+    singular: ingressroutevlan
+  scope: Namespaced

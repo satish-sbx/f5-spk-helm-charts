@@ -1,0 +1,890 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: f5-spk-ingressdiameters.k8s.f5net.com
+spec:
+  group: k8s.f5net.com
+  versions:
+    - name: v1
+      served: true
+      # One and only one version must be marked as the storage version.
+      storage: true
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - name: Ready
+          jsonPath: .status.conditions[?(@.type=="Programmed")].status
+          type: string
+          description: Current status of this custom resource
+        - name: Message
+          jsonPath: .status.conditions[?(@.type=="Programmed")].message
+          type: string
+          description: Message describing status of this custom resource
+        - name: Age
+          jsonPath: .metadata.creationTimestamp
+          type: date
+          description: Age of this custom resource
+      schema:
+        openAPIV3Schema:
+          type: object
+          required:
+          - spec
+          properties:
+            service: 
+              type: object
+              properties: 
+                name: 
+                  type: string
+                port: 
+                  type: integer
+            clientssl: 
+              type: object
+              properties: 
+                name:
+                  description: 'A unique name to identify the profile'
+                  type: string
+                enableTls13:
+                  description: 'Enables/Disables TLS 1.3 protocol support'
+                  type: boolean
+                  default: true
+                enableTls12:
+                  description: 'Enables/Disables TLS 1.2 protocol support'
+                  type: boolean
+                  default: true
+                enabletls11:
+                  description: 'Enables/Disables TLS 1.1 protocol support'
+                  type: boolean
+                  default: false
+                ciphers:
+                  description: 'Specifies OpenSSL-style cipher string'
+                  type: string
+                  default: 'DEFAULT'
+                enableSessionTicket:
+                  description: 'Enables/Disables Session Ticket support'
+                  type: boolean
+                  default: true
+                enableRenegotiation:
+                  description: 'Enables/Disables Renegotiation support'
+                  type: boolean
+                  default: false
+                renegotiationMode:
+                  description: 'Specifies the secure renegotiation mode'
+                  type: string
+                  default: 'SSL_SECURE_RENEGOTIATION_MODE_REQUIRE'
+                keyCertPairs:
+                  description: 'List of certificate key pair to use'
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      key:
+                        description: >
+                          Specifies the private key. Supported formats are 
+                          Embedded PEM, Vault Path, or File Path
+                        type: string
+                      cert:
+                        description: >
+                          Specifies the content of certificate and 
+                          intermediate CA(s) if any. Supported formats are 
+                          Embedded PEM or File Path
+                        type: string
+            serverssl: 
+              type: object
+              properties: 
+                name: 
+                  description: 'A unique name to identify the profile'
+                  type: string
+                enableTls13:
+                  description: 'Enables/Disables TLS 1.3 protocol support'
+                  type: boolean
+                  default: true
+                enableTls12:
+                  description: 'Enables/Disables TLS 1.2 protocol support'
+                  type: boolean
+                  default: true
+                enableTls11:
+                  description: 'Enables/Disables TLS 1.1 protocol support'
+                  type: boolean
+                  default: false
+                ciphers:
+                  description: 'Specifies OpenSSL-style cipher string'
+                  type: string
+                  default: 'DEFAULT'
+                enableSessionTicket:
+                  description: 'Enables/Disables Session Ticket support'
+                  type: boolean
+                  default: false
+                enableRenegotiation:
+                  description: 'Enables/Disables Renegotiation support'
+                  type: boolean
+                  default: false
+                renegotiationMode:
+                  type: string
+                  description: 'Specifies the secure renegotiation mode'
+                  default: 'SSL_SECURE_RENEGOTIATION_MODE_REQUIRE_STRICT'
+                trustedCa:
+                  description: >
+                    Specifies list of Root CAs in PEM format used for server 
+                    certificate verification
+                  type: string
+                keyCertPairs:
+                  description: 'List of certificate key pair to use'
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      key:
+                        description: >
+                          Specifies the private key. Supported formats are 
+                          Embedded PEM, Vault Path, or File Path
+                        type: string
+                      cert:
+                        description: >
+                          Specifies the content of certificate and 
+                          intermediate CA(s) if any. Supported formats are 
+                          Embedded PEM or File Path
+                        type: string
+            status:
+              type: object
+              properties:
+                conditions:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      type:
+                        description: Current status of this custom resource
+                        type: string
+                      status:
+                        description: Status of the current condition
+                        type: string
+                      observedGeneration:
+                        type: integer
+                        format: int32
+                        default: 0
+                      reason:
+                        description: reason for the condition status
+                        type: string
+                      message:
+                        description: Message describing status of this custom resource
+                        type: string
+                      lastTransitionTime:
+                        description: latest time when this condition was updated
+                        type: string
+                currentStatus:
+                  description: DEPRECATED Current status of this custom resource
+                  type: string
+                  enum: [DEPLOYING, WAITING, SUCCESS, FAILED]
+                message:
+                  description: DEPRECATED Message describing status of this custom resource
+                  type: string
+                generationId:
+                  description: DEPRECATED
+                  type: integer
+                  format: int32
+                  default: 0
+            spec:
+              type: object
+              description: >
+                Specifies the CRD fields. For a blank/default spec use `spec: {}`
+              properties:
+                loadBalancingMethod:
+                  description: >
+                    Method of balancing traffic to pool members. The default is round robin.
+                  type: string
+                  default: "ROUND_ROBIN"
+                  enum: [ROUND_ROBIN, RATIO_LEAST_CONN_MEMBER, RATIO_MEMBER, RATIO_SESSION]
+                ipfamilies:
+                  type: string
+                  description: >
+                    The IP version capabilities of the application i.e. IPv4, IPv6 and IPv4andIPv6.
+                  default: "IPv4"
+                  enum: [IPv4, IPv6, IPv4andIPv6]
+                egressSnatpool:
+                  type: string
+                  description: Specifies the name of the egress snat pool to be used.
+                  default: ""
+                  pattern: "^[0-9a-zA-Z._-]*$"
+                  maxLength: 255
+                externalTCP: 
+                  type: object
+                  description: >
+                    'Specifies the parameters used to create an inbound (client-side) TCP connection'
+                  required:
+                    - destinationPort
+                  properties: 
+                    enabled: 
+                      type: boolean
+                      description: The boolean parameter to enable or disable external TCP Service.
+                      default: true
+                      enum: [true, false]
+                    serviceName:
+                      type: string
+                      default: ""
+                      maxLength: 255
+                      description: The name of the service used for external TCP connection.
+                      pattern: "^[0-9a-zA-Z._-]*$"
+                    servicePort:
+                      type: integer
+                      description: The port number of the service used for external TCP connection.
+                      default: 3868
+                      minimum: 0
+                      maximum: 65535
+                    destinationAddress:
+                      type: string
+                      description: The IPv4 destination address that is used for external TCP connection.
+                      maxLength: 16
+                      default: ""
+                      pattern: "(^$)|(^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\\.){3}(?:25
+                                [0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)(?:/[0-2]\\d?|/3[0-2])?$)"
+                    destinationPort: 
+                      type: integer
+                      description: The port number of the destination used for external TCP connection.
+                      default: 3868
+                      minimum: 0
+                      maximum: 65535
+                    v6destinationAddress:
+                      type: string
+                      default: ""
+                      description: The IPv6 destination address that is used for external TCP connection.
+                      maxLength: 45
+                      pattern: "(^$)|((^(([0-9a-fA-F]{1,4}:){7,7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|
+                                ([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:)
+                                {1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4})
+                                {1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:)|fe80:(:[0-9a-fA-F]{0,4}){0,4}%[0-9a-zA-Z]{1+::(ffff(:0{1,4}){0,1}:){0,1}((25[0-5]
+                                |(2[0-4]|1{0,1}[0-9]){0,1}[0-9])\\.){3,3}(25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9])|([0-9a-fA-F]{1,4}:){1,4}:((25[0-5]|
+                                (2[0-4]|1{0,1}[0-9]){0,1}[0-9])\\.){3,3}(25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9])))(?:/\\d{1,2}|/1[0-2][0-8])?$)"
+                    idleTimeout:
+                      type: integer
+                      description: >
+                        specifies the the time in seconds that a connection is allowed to remain idle before its termination.
+                      default: 300
+                      minimum: 1
+                      maximum: 4294967295
+                    outboundSnatEnabled:
+                      type: boolean
+                      description: The boolean parameter to enable or disable snat for outbound connection.
+                      enum: [true, false]
+                      default: true
+                externalSCTP: 
+                  type: object
+                  description: >
+                    'Specifies the parameters used to create an inbound (client-side) SCTP connection'
+                  required:
+                    - destinationPort
+                  properties: 
+                    enabled: 
+                      type: boolean
+                      description: The boolean parameter to enable or disable external SCTP Service.
+                      default: false
+                      enum: [true, false]
+                    serviceName:
+                      type: string
+                      default: ""
+                      maxLength: 255
+                      description: The name of the service used for external SCTP connection.
+                      pattern: "^[0-9a-zA-Z._-]*$"
+                    servicePort:
+                      type: integer
+                      description: The port number of the service used for external SCTP connection.
+                      default: 3868
+                      minimum: 0
+                      maximum: 65535
+                    destinationAddress:
+                      type: string
+                      description: The IPv4 destination address that is used for external SCTP connection.
+                      maxLength: 16
+                      default: ""
+                      pattern: "(^$)|(^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\\.){3}(?:25
+                                [0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)(?:/[0-2]\\d?|/3[0-2])?$)"
+                    destinationPort: 
+                      type: integer
+                      description: The port number of the destination used for external SCTP connection.
+                      default: 3868
+                      minimum: 0
+                      maximum: 65535
+                    v6destinationAddress:
+                      type: string
+                      description: The IPv6 destination address that is used for external SCTP connection.
+                      default: ""
+                      maxLength: 45
+                      pattern: "(^$)|((^(([0-9a-fA-F]{1,4}:){7,7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|
+                                ([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:)
+                                {1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4})
+                                {1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:)|fe80:(:[0-9a-fA-F]{0,4}){0,4}%[0-9a-zA-Z]{1+::(ffff(:0{1,4}){0,1}:){0,1}((25[0-5]
+                                |(2[0-4]|1{0,1}[0-9]){0,1}[0-9])\\.){3,3}(25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9])|([0-9a-fA-F]{1,4}:){1,4}:((25[0-5]|
+                                (2[0-4]|1{0,1}[0-9]){0,1}[0-9])\\.){3,3}(25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9])))(?:/\\d{1,2}|/1[0-2][0-8])?$)"
+                    idleTimeout:
+                      type: integer
+                      description: >
+                        specifies the the time in seconds that a connection is allowed to remain idle before its termination.
+                      default: 300
+                      minimum: 1
+                      maximum: 4294967295
+                    outboundSnatEnabled:
+                      type: boolean
+                      description: The boolean parameter to enable or disable snat for outbound connection.
+                      enum: [true, false]
+                      default: true
+                    streamsCount:
+                      type: integer
+                      description: Sets the advertised number of streams that the SCTP filter will accept.
+                      default: 1
+                      minimum: 1
+                      maximum: 65535
+                    clientSideMultihoming:
+                      type: boolean
+                      description: The boolean flag to enable or disable multi homing on client side.
+                      default: false
+                      enum: [true, false]
+                    alternateAddressList:
+                      type: array
+                      default: []
+                      description: >
+                        'The list of multiple alternate addresses configured for the application.'
+                      items:
+                        type: array
+                        default: []
+                        description: >
+                          'The list of multiple alternate addresses configured for the application.'
+                        items:
+                          type: string
+                          description: >
+                            'The address in the list of multiple alternate addresses configured.'
+                          default: ""
+                          maxLength: 45
+                          oneOf:
+                            # ipv4
+                            - pattern: '^(([0-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-5])\.){3}([0-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-5])$'
+                            # ipv6
+                            - pattern: '^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$'
+                            # empty
+                            - pattern: '^$'
+                internalSCTP: 
+                  type: object
+                  description: >
+                    'Specifies the parameters used to create an outbound (poolmember-side) SCTP connection'
+                  required:
+                    - destinationPort
+                  properties:
+                    enabled:
+                      type: boolean
+                      description: The boolean parameter to enable or disable internal SCTP Service.
+                      default: false
+                      enum: [true, false]
+                    serviceName:
+                      type: string
+                      default: ""
+                      maxLength: 255
+                      description: The name of the service used for internal SCTP connection.
+                      pattern: "^[0-9a-zA-Z._-]*$"
+                    servicePort:
+                      type: integer
+                      description: The port number of the service used for internal SCTP connection.
+                      default: 3868
+                      minimum: 0
+                      maximum: 65535
+                    destinationAddress:
+                      type: string
+                      description: The IPv4 destination address that is used for internal SCTP connection.
+                      maxLength: 16
+                      default: ""
+                      pattern: "(^$)|(^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\\.){3}(?:25
+                                [0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)(?:/[0-2]\\d?|/3[0-2])?$)"
+                    destinationPort:
+                      type: integer
+                      description: The port number of the destination used for internal SCTP connection.
+                      default: 3868
+                      minimum: 0
+                      maximum: 65535
+                    v6destinationAddress:
+                      type: string
+                      default: ""
+                      description: The IPv6 destination address that is used for internal SCTP connection.
+                      maxLength: 45
+                      pattern: "(^$)|((^(([0-9a-fA-F]{1,4}:){7,7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|
+                                ([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:)
+                                {1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4})
+                                {1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:)|fe80:(:[0-9a-fA-F]{0,4}){0,4}%[0-9a-zA-Z]{1+::(ffff(:0{1,4}){0,1}:){0,1}((25[0-5]
+                                |(2[0-4]|1{0,1}[0-9]){0,1}[0-9])\\.){3,3}(25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9])|([0-9a-fA-F]{1,4}:){1,4}:((25[0-5]|
+                                (2[0-4]|1{0,1}[0-9]){0,1}[0-9])\\.){3,3}(25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9])))(?:/\\d{1,2}|/1[0-2][0-8])?$)"
+                    idleTimeout:
+                      type: integer
+                      description: >
+                        specifies the the time in seconds that a connection is allowed to remain idle before its termination.
+                      default: 300
+                      minimum: 1
+                      maximum: 4294967295
+                    outboundSnatEnabled:
+                      type: boolean
+                      description: The boolean parameter to enable or disable snat for outbound connection.
+                      enum: [true, false]
+                      default: true
+                    streamsCount:
+                      type: integer
+                      description: Sets the advertised number of streams that the SCTP filter will accept.
+                      default: 1
+                      minimum: 1
+                      maximum: 65535
+                internalTCP: 
+                  type: object
+                  description: >
+                    'Specifies the parameters used to create an outbound (poolmember-side) TCP connection'
+                  required:
+                    - destinationPort
+                  properties: 
+                    enabled: 
+                      type: boolean
+                      description: The boolean parameter to enable or disable internal TCP Service.
+                      default: true
+                      enum: [true, false]
+                    serviceName:
+                      type: string
+                      default: ""
+                      maxLength: 255
+                      description: The name of the service used for internal TCP connection.
+                      pattern: "^[0-9a-zA-Z._-]*$"
+                    servicePort:
+                      type: integer
+                      description: The port number of the service used for internal TCP connection.
+                      default: 3868
+                      minimum: 0
+                      maximum: 65535
+                    destinationAddress:
+                      type: string
+                      description: The IPv4 destination address that is used for internal TCP connection.
+                      maxLength: 16
+                      default: ""
+                      pattern: "(^$)|(^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\\.){3}(?:25
+                                [0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)(?:/[0-2]\\d?|/3[0-2])?$)"
+                    destinationPort: 
+                      type: integer
+                      description: The port number of the destination used for internal TCP connection.
+                      default: 3868
+                      minimum: 0
+                      maximum: 65535
+                    v6destinationAddress:
+                      type: string
+                      description: The IPv6 destination address that is used for internal TCP connection.
+                      default: ""
+                      maxLength: 45
+                      pattern: "(^$)|((^(([0-9a-fA-F]{1,4}:){7,7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|
+                                ([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:)
+                                {1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4})
+                                {1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:)|fe80:(:[0-9a-fA-F]{0,4}){0,4}%[0-9a-zA-Z]{1+::(ffff(:0{1,4}){0,1}:){0,1}((25[0-5]
+                                |(2[0-4]|1{0,1}[0-9]){0,1}[0-9])\\.){3,3}(25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9])|([0-9a-fA-F]{1,4}:){1,4}:((25[0-5]|
+                                (2[0-4]|1{0,1}[0-9]){0,1}[0-9])\\.){3,3}(25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9])))(?:/\\d{1,2}|/1[0-2][0-8])?$)"
+                    idleTimeout:
+                      type: integer
+                      description: >
+                        specifies the the time in seconds that a connection is allowed to remain idle before its termination.
+                      default: 300
+                      minimum: 1
+                      maximum: 4294967295
+                    outboundSnatEnabled:
+                      type: boolean
+                      description: The boolean parameter to enable or disable snat for outbound connection.
+                      enum: [true, false]
+                      default: true
+                internalSession: 
+                  type: object
+                  default: {}
+                  description: >
+                    'Specifies the parameters used to create an internal diameter session'
+                  properties: 
+                    persistenceKey:
+                      type: string
+                      description: Specifies the Diameter AVP that is to be used for persistence.
+                      default: ""
+                      pattern: "^[0-9A-Za-z\\[\\]_.-]*$"
+                      maxLength: 255
+                    persistenceTimeout: 
+                      type: integer
+                      description: >
+                        Specifies the timeout value (in seconds) for persistence entries. The default value is 300. Note: Its recommended to
+                        have the persist-timeout to be greater than transaction timeout, specified in the Diameter router configuration, as
+                        the lesser of the two is used when creating the persist record on receiving of the first Diameter request message.
+                        Upon receiving of the response for the first Diameter request message the persistence record is updated with the
+                        persist-timeout value. For any subsequent responses received the persist timeout is updated for the persist record.
+                      default: 300
+                      minimum: 1
+                      maximum: 4294967295
+                    originHost:
+                      type: string
+                      description: Specifies the identifier of the originating server in the form siteserver.f5.com. Must specify the origin-host.
+                      default: ""
+                      pattern: "^[0-9a-zA-Z._-]*$"
+                      maxLength: 255
+                    originRealm:
+                      type: string
+                      description: Specifies the Origin Realm AVP data. Must specify the origin-realm.
+                      default: ""
+                      pattern: "^[0-9a-zA-Z._-]*$"
+                      maxLength: 255
+                    vendorId:
+                      type: integer
+                      description: >
+                        Specifies the vendor identification number assigned to your diameter server by the Internet Assigned Numbers Authority(IANA). 
+                      default: 3375
+                      minimum: 1
+                      maximum: 4294967295
+                    productName:
+                      type: string
+                      description: The product name reported to external peers in capabilities exchange messages
+                      default: ""
+                      pattern: "^[0-9a-zA-Z._-]*$"
+                      maxLength: 255
+                    authorizationAppIds:
+                      type: array
+                      default: []
+                      description: >
+                        Specifies the authentication/authorization application ID number that will be sent in Vendor-Specific-Application-ID
+                        AVPs.  A value of 0 disables the feature.  If this value is set, vendor-specific-vendor-id must be set and vendor-
+                        specific-acct-app-id must be unset.
+                      items:
+                        type: string
+                        description: >
+                          Specifies the authentication/authorization application ID number that will be sent in Vendor-Specific-Application-ID
+                          AVPs.  A value of 0 disables the feature.  If this value is set, vendor-specific-vendor-id must be set and vendor-
+                          specific-acct-app-id must be unset.
+                        default: ""
+                        pattern: "^[0-9a-zA-Z._-]*$"
+                        maxLength: 255
+                    accountingAppIds:
+                      type: array
+                      default: []
+                      description: >
+                        Specifies the accounting application ID number that will be sent in Vendor-Specific-Application-ID AVPs.  A value of 0
+                        disables the feature.  If this value is set, vendor-specific-vendor-id must be set and vendor-specific-auth-app-id
+                        must be unset.
+                      items:
+                        type: string
+                        default: ""
+                        description: >
+                          Specifies the accounting application ID number that will be sent in Vendor-Specific-Application-ID AVPs.  A value of 0
+                          disables the feature.  If this value is set, vendor-specific-vendor-id must be set and vendor-specific-auth-app-id
+                          must be unset.
+                        pattern: "^[0-9a-zA-Z._-]*$"
+                        maxLength: 255
+                    dynamicRouteInsertion:
+                      type: boolean
+                      description: >
+                        Specifies whether dynamic route insertion is enabled for this Diameter session profile. If enabled, routes will be
+                        added to route incoming messages toward the connected peer, by its origin-host.
+                      default: false
+                      enum: [true, false]
+                    dynamicRouteLookup:
+                      type: boolean
+                      description: >
+                        Specifies whether dynamic route lookup is enabled for this Diameter session profile. If enabled, the destination-host
+                        of messages received via this profile will be used to find a route added from connections with dynamic-route-insertion
+                        enabled.
+                      default: false
+                      enum: [true, false]
+                    dynamicRouteTimeout:
+                      type: integer
+                      description: Specifies how long after a connection is closed will the dynamic route be deleted from the route table.
+                      default: 300
+                      minimum: 0
+                      maximum: 4294967295
+                externalSession: 
+                  type: object
+                  default: {}
+                  description: >
+                    'Specifies the parameters used to create an external diameter session'
+                  properties: 
+                    persistenceKey:
+                      type: string
+                      description: Specifies the Diameter AVP that is to be used for persistence.
+                      default: ""
+                      pattern: "^[0-9A-Za-z\\[\\]_.-]*$"
+                      maxLength: 255
+                    persistenceTimeout: 
+                      type: integer
+                      description: >
+                        Specifies the timeout value (in seconds) for persistence entries. The default value is 300. Note: Its recommended to
+                        have the persist-timeout to be greater than transaction timeout, specified in the Diameter router configuration, as
+                        the lesser of the two is used when creating the persist record on receiving of the first Diameter request message.
+                        Upon receiving of the response for the first Diameter request message the persistence record is updated with the
+                        persist-timeout value. For any subsequent responses received the persist timeout is updated for the persist record.
+                      default: 300
+                      minimum: 1
+                      maximum: 4294967295
+                    originHost:
+                      type: string
+                      description: Specifies the identifier of the originating server in the form siteserver.f5.com. Must specify the origin-host.
+                      default: ""
+                      pattern: "^[0-9a-zA-Z._-]*$" 
+                      maxLength: 255
+                    originRealm:
+                      type: string
+                      description: Specifies the Origin Realm AVP data. Must specify the origin-realm.
+                      default: ""
+                      pattern: "^[0-9a-zA-Z._-]*$"
+                      maxLength: 255
+                    alternateOriginHost:
+                      type: string
+                      description: Specifies the alternate identifier of the originating server in the form siteserver.f5.com.
+                      default: "" 
+                      pattern: "^[0-9a-zA-Z._-]*$"
+                      maxLength: 255
+                    alternateOriginRealm:
+                      type: string
+                      description: >
+                        An alternate origin realm value to use for substituting the origin realm used by an internal peer. This is to hide internal peer names from external devices.
+                      default: ""
+                      pattern: "^[0-9a-zA-Z._-]*$"
+                      maxLength: 255
+                    vendorId:
+                      type: integer
+                      description: >
+                        Specifies the vendor identification number assigned to your diameter server by the Internet Assigned Numbers Authority(IANA).
+                      default: 3375
+                      minimum: 1
+                      maximum: 4294967295
+                    productName:
+                      type: string
+                      description: The product name reported to external peers in capabilities exchange messages
+                      default: ""
+                      pattern: "^[0-9a-zA-Z._-]*$"
+                      maxLength: 255
+                    authorizationAppIds:
+                      type: array
+                      default: []
+                      description: >
+                        Specifies the authentication/authorization application ID number that will be sent in Vendor-Specific-Application-ID
+                        AVPs.  A value of 0 disables the feature.  If this value is set, vendor-specific-vendor-id must be set and vendor-
+                        specific-acct-app-id must be unset.
+                      items:
+                        type: string
+                        description: >
+                          Specifies the authentication/authorization application ID number that will be sent in Vendor-Specific-Application-ID
+                          AVPs.  A value of 0 disables the feature.  If this value is set, vendor-specific-vendor-id must be set and vendor-
+                          specific-acct-app-id must be unset.
+                        default: ""
+                        pattern: "^[0-9a-zA-Z._-]*$"
+                        maxLength: 255
+                    accountingAppIds:
+                      type: array
+                      default: []
+                      description: >
+                        Specifies the accounting application ID number that will be sent in Vendor-Specific-Application-ID AVPs.  A value of 0
+                        disables the feature.  If this value is set, vendor-specific-vendor-id must be set and vendor-specific-auth-app-id
+                        must be unset.
+                      items:
+                        type: string
+                        description: >
+                          Specifies the accounting application ID number that will be sent in Vendor-Specific-Application-ID AVPs.  A value of 0
+                          disables the feature.  If this value is set, vendor-specific-vendor-id must be set and vendor-specific-auth-app-id
+                          must be unset.
+                        pattern: "^[0-9a-zA-Z._-]*$"
+                        default: ""
+                        maxLength: 255
+                    dynamicRouteInsertion:
+                      type: boolean
+                      description: >
+                        Specifies whether dynamic route insertion is enabled for this Diameter session profile. If enabled, routes will be
+                        added to route incoming messages toward the connected peer, by its origin-host.
+                      default: false
+                      enum: [true, false]
+                    dynamicRouteLookup:
+                      type: boolean
+                      description: >
+                        Specifies whether dynamic route lookup is enabled for this Diameter session profile. If enabled, the destination-host
+                        of messages received via this profile will be used to find a route added from connections with dynamic-route-insertion
+                        enabled.
+                      default: false
+                      enum: [true, false]
+                    dynamicRouteTimeout:
+                      type: integer
+                      description: Specifies how long after a connection is closed will the dynamic route be deleted from the route table.
+                      default: 300
+                      minimum: 0
+                      maximum: 4294967295
+                internalWCSession: 
+                  type: object
+                  default: {}
+                  description: >
+                    'Specifies the parameters used to create an internal wildcard session'
+                  properties: 
+                    originHost:
+                      type: string
+                      description: Specifies the identifier of the originating server in the form siteserver.f5.com. Must specify the origin-host.
+                      default: ""
+                      pattern: "^[0-9a-zA-Z._-]*$"
+                      maxLength: 255
+                    originRealm:
+                      type: string
+                      description: Specifies the Origin Realm AVP data. Must specify the origin-realm.
+                      default: ""
+                      pattern: "^[0-9a-zA-Z._-]*$"
+                      maxLength: 255
+                    vendorId:
+                      type: integer
+                      description: >
+                        Specifies the vendor identification number assigned to your diameter server by the Internet Assigned Numbers Authority(IANA).
+                      default: 3375
+                      minimum: 1
+                      maximum: 4294967295
+                    productName:
+                      type: string
+                      description: The product name reported to external peers in capabilities exchange messages
+                      default: ""
+                      pattern: "^[0-9a-zA-Z._-]*$"
+                      maxLength: 255
+                    authorizationAppIds:
+                      type: array
+                      default: []
+                      description: >
+                        Specifies the authentication/authorization application ID number that will be sent in Vendor-Specific-Application-ID
+                        AVPs.  A value of 0 disables the feature.  If this value is set, vendor-specific-vendor-id must be set and vendor-
+                        specific-acct-app-id must be unset.
+                      items: 
+                        type: string
+                        description: >
+                          Specifies the authentication/authorization application ID number that will be sent in Vendor-Specific-Application-ID
+                          AVPs.  A value of 0 disables the feature.  If this value is set, vendor-specific-vendor-id must be set and vendor-
+                          specific-acct-app-id must be unset.
+                        default: ""
+                        pattern: "^[0-9a-zA-Z._-]*$"
+                        maxLength: 255
+                    accountingAppIds:
+                      type: array
+                      default: []
+                      description: >
+                        Specifies the accounting application ID number that will be sent in Vendor-Specific-Application-ID AVPs.  A value of 0
+                        disables the feature.  If this value is set, vendor-specific-vendor-id must be set and vendor-specific-auth-app-id
+                        must be unset.
+                      items: 
+                        type: string
+                        description: >
+                          Specifies the accounting application ID number that will be sent in Vendor-Specific-Application-ID AVPs.  A value of 0
+                          disables the feature.  If this value is set, vendor-specific-vendor-id must be set and vendor-specific-auth-app-id
+                          must be unset.
+                        pattern: "^[0-9a-zA-Z._-]*$"
+                        default: ""
+                        maxLength: 255
+                router: 
+                  type: object
+                  default: {}
+                  description: >
+                    'Specifies the parameters used to create a router for diameter traffic'
+                  properties: 
+                    enablePerPeerStats: 
+                      type: boolean
+                      description: If enabled, the profile specific statistics will be captured for each pool member.
+                      default: false       
+                      enum: [true, false]
+                    transactionTimeout:
+                      type: integer
+                      description: >
+                        Specifies the maximum time (in seconds) between a request and its response.
+                      default: 300
+                      minimum: 1
+                      maximum: 4294967295
+                    enableForwardingEgress:
+                      type: boolean
+                      description: >
+                        The boolean parameter to enable or disable egress forwarding in ingress diameter
+                      default: false
+                      enum: [true, false]
+                    defaultEgressDestinations:
+                      type: array
+                      description: >
+                        The list of default destination addresses for egress diameter traffic
+                      default: []
+                      items:
+                        type: object
+                        description: >
+                          The list of default destination addresses for egress diameter traffic
+                        default: {}
+                        properties:
+                          ipAddress:
+                            default: ""
+                            description: IP address, either v4 or v6 in the list of default destination addresses
+                            type: string
+                            oneOf:
+                              # ipv4
+                              - pattern: '^(([0-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-5])\.){3}([0-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-5])$'
+                              # ipv6
+                              - pattern: '^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$'
+                              # empty
+                              - pattern: '^$'
+                            maxLength: 45
+                          port:
+                            description: The port number to be used for the default egress destinations.
+                            type: integer
+                            default: 3868
+                            minimum: 0
+                            maximum: 65535
+                ingressVlans:
+                  type: object
+                  default: {}
+                  description: >
+                    vlans on the ingress side to be used for traffic matching criteria.
+                  properties:
+                    vlanList:
+                      type: array
+                      description: >
+                        The option to explicitly specify list of vlans on the ingress side to pass traffic.
+                      default: []
+                      items:
+                        type: string
+                        description: >
+                          The option to explicitly specify the vlan in the vlanlist on the ingress side to pass traffic.
+                        maxLength: 255
+                        default: ""
+                        pattern: "^[0-9a-zA-Z._-]*$"
+                    disableListedVlans:
+                      type: boolean
+                      description: >
+                        Whether to use all vlans on the ingress side except the listed ones (true) or only the ones in the list (false)
+                      default: true
+                      enum: [true, false]
+                    # category reserved words: internal and external.
+                    category:
+                      type: string
+                      maxLength: 255
+                      description: >
+                        The category of vlans on the ingress side desired by the application.
+                      default: ""
+                      pattern: "^[0-9a-zA-Z._-]*$"
+                egressVlans:
+                  type: object
+                  default: {}
+                  description: >
+                    vlans on the egress side to be used for traffic matching criteria.
+                  properties:
+                    vlanList:
+                      type: array
+                      description: >
+                        The option to explicitly specify list of vlans on the egress side to pass traffic.
+                      default: []
+                      items:
+                        type: string
+                        description: >
+                          The option to explicitly specify the vlan in the vlanlist on the egress side to pass traffic.
+                        maxLength: 255
+                        default: ""
+                        pattern: "^[0-9a-zA-Z._-]*$"
+                    disableListedVlans:
+                      type: boolean
+                      description: >
+                        Whether to use all vlans on the egress side except the listed ones (true) or only the ones in the list (false)
+                      default: true
+                      enum: [true, false]
+                    # category reserved words: internal and external.
+                    category:
+                      type: string
+                      description: >
+                        The category of vlans on the egress side desired by the application.
+                      default: ""
+                      pattern: "^[0-9a-zA-Z._-]*$"
+                      maxLength: 255
+  names:
+    kind: F5SPKIngressDiameter
+    plural: f5-spk-ingressdiameters
+    singular: f5-spk-ingressdiameter
+    shortNames:
+    - inprof
+  scope: Namespaced

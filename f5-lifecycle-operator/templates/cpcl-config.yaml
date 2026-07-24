@@ -1,0 +1,32 @@
+{{/*
+  Upgrade compatibility bridge (2.2,2.1,2.0 → 2.3+).
+
+  In 2.2,2.1,2.0, cpcl-config-cm was chart-managed and populated from values.yaml.
+  In 2.3+, this data is written by the license CR flow; the CWC deployment
+  mounts cpcl-config from a Secret (optional:true).
+
+  During a 2.2→2.3 upgrade the old CWC pod may restart before the new
+  CNEInstance CR is applied. To prevent it from failing because the ConfigMap
+  it still expects has been deleted by Helm, we look up the live object and
+  re-render it verbatim with a keep annotation.
+
+  - Upgrade path  : ConfigMap exists → preserved with its live data.
+  - Fresh install : ConfigMap absent → nothing rendered; 2.3 CWC does not
+                    need it (optional Secret mount / EmptyDir).
+  Remove this template once the minimum supported upgrade source is 2.3.
+*/}}
+{{- $ns := include "f5-lifecycle-operator.sharedComponentNamespace" . -}}
+{{- $existing := lookup "v1" "ConfigMap" $ns "cpcl-config-cm" -}}
+{{- if $existing }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cpcl-config-cm
+  namespace: {{ $ns }}
+  annotations:
+    "helm.sh/resource-policy": keep
+data:
+  {{- if $existing.data }}
+  {{- toYaml $existing.data | nindent 2 }}
+  {{- end }}
+{{- end }}

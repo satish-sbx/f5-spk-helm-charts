@@ -1,0 +1,335 @@
+{{ $f5cert := lookup "apiextensions.k8s.io/v1" "CustomResourceDefinition" "" "certificates.cm.f5co.k8s.f5net.com" }}
+{{ $certmgr := lookup "apiextensions.k8s.io/v1" "CustomResourceDefinition" "" "certificates.cert-manager.io" }}
+{{- if or $certmgr $f5cert }}
+{{- if .Values.global.certmgr.external }}
+apiVersion: cert-manager.io/v1
+{{- else }}
+apiVersion: cm.f5co.k8s.f5net.com/v1
+{{- end }}
+kind: Certificate
+metadata:
+  name: tls-cwc-amqp-clt
+  namespace: {{ .Release.Namespace }}
+spec:
+  subject:
+    countries:
+      - US
+    provinces:
+      - Washington
+    localities:
+      - Seattle
+    organizations:
+      - F5 Networks
+    organizationalUnits:
+      - PD
+  emailAddresses:
+    - clientcert@f5net.com
+  commonName: f5net
+  dnsNames:
+    - f5net
+  # SecretName is the name of the secret resource that will be automatically created and managed by this Certificate resource.
+  # It will be populated with a private key and certificate, signed by the denoted issuer.
+  secretName: tls-cwc-amqp-clt-secret
+  # IssuerRef is a reference to the issuer for this certificate.
+  {{- if .Values.global.certmgr.external }}
+  issuerRef: {{ toYaml .Values.global.certmgr.issuerRef | nindent 4 }}
+  {{- else }}
+  issuerRef:
+    name: default-cert-issuer
+    kind: ClusterIssuer
+  {{- end }}
+  duration: 1h
+  privateKey:
+    rotationPolicy: Always
+    encoding: PKCS1
+    algorithm: RSA
+    size: 4096
+  revisionHistoryLimit: 10
+---
+#certificate for communication from CWC Orchestrator to Qkview process
+{{- if .Values.global.certmgr.external }}
+apiVersion: cert-manager.io/v1
+{{- else }}
+apiVersion: cm.f5co.k8s.f5net.com/v1
+{{- end }}
+kind: Certificate
+metadata:
+  name: tls-{{ .Values.orch.image.name }}-grpc-clt
+  namespace: {{ .Release.Namespace }}
+spec:
+  subject:
+    countries:
+      - US
+    provinces:
+      - Washington
+    localities:
+      - Seattle
+    organizations:
+      - F5 Networks
+    organizationalUnits:
+      - PD
+  emailAddresses:
+    - clientcert@f5net.com
+  commonName: f5net.com
+  dnsNames:
+    - {{ include "cwc.svcName" . }}
+    - {{ include "cwc.svcName" . }}.svc
+  # SecretName is the name of the secret resource that will be automatically created and managed by this Certificate resource.
+  # It will be populated with a private key and certificate, signed by the denoted issuer.
+  secretName: tls-{{ .Values.orch.image.name }}-grpc-clt-secret
+  # IssuerRef is a reference to the issuer for this certificate.
+  {{- if .Values.global.certmgr.external }}
+  issuerRef: {{ toYaml .Values.global.certmgr.issuerRef | nindent 4 }}
+  {{- else }}
+  issuerRef:
+    name: default-cert-issuer
+    kind: ClusterIssuer
+  {{- end }}
+  # Lifetime of the Certificate. 1 hour.
+  duration: 1h
+  privateKey:
+    rotationPolicy: Always
+    encoding: PKCS1
+    algorithm: RSA
+    size: 4096
+  revisionHistoryLimit: 10
+---
+# server certificate for communication between qkview orch to cwc - Qkview-collect process
+{{- if .Values.kal.enabled }}
+{{- if .Values.global.certmgr.external }}
+apiVersion: cert-manager.io/v1
+{{- else }}
+apiVersion: cm.f5co.k8s.f5net.com/v1
+{{- end }}
+kind: Certificate
+metadata:
+  name: tls-kal
+  namespace: {{ .Release.Namespace }}
+spec:
+  subject:
+    countries:
+      - US
+    provinces:
+      - Washington
+    localities:
+      - Seattle
+    organizations:
+      - F5 Networks
+    organizationalUnits:
+      - PD
+  emailAddresses:
+    - clientcert@f5net.com
+  commonName: f5net.com
+  dnsNames:
+    - {{ include "cwc.svcName" . }}
+    - {{ include "cwc.svcName" . }}.svc
+  # SecretName is the name of the secret resource that will be automatically created and managed by this Certificate resource.
+  # It will be populated with a private key and certificate, signed by the denoted issuer.
+  secretName: tls-kal-secret
+  # IssuerRef is a reference to the issuer for this certificate.
+  {{- if .Values.global.certmgr.external }}
+  issuerRef: {{ toYaml .Values.global.certmgr.issuerRef | nindent 4 }}
+  {{- else }}
+  issuerRef:
+    name: default-cert-issuer
+    kind: ClusterIssuer
+  {{- end }}
+  # Lifetime of the Certificate. 1 hour.
+  duration: 1h
+  privateKey:
+    rotationPolicy: Always
+    encoding: PKCS1
+    algorithm: RSA
+    size: 4096
+  revisionHistoryLimit: 10
+{{- end }}
+---
+# Check if fluentbit sidecar enabled with tls
+{{- if and (.Values.fluentbit_sidecar.enabled) (.Values.fluentbit_sidecar.fluentbit.tls.enabled)}}
+{{- if .Values.global.certmgr.external }}
+apiVersion: cert-manager.io/v1
+{{- else }}
+apiVersion: cm.f5co.k8s.f5net.com/v1
+{{- end }}
+kind: Certificate
+metadata:
+  name: tls-cwcfluentbit-tcp-clt
+  namespace: {{ .Release.Namespace }}
+spec:
+  subject:
+    countries:
+      - US
+    provinces:
+      - Washington
+    localities:
+      - Seattle
+    organizations:
+      - F5 Networks
+    organizationalUnits:
+      - PD
+  emailAddresses:
+    - clientcert@f5net.com
+  commonName: f5net.com
+  dnsNames:
+    - f5net
+  # SecretName is the name of the secret resource that will be automatically created and managed by this Certificate resource.
+  # It will be populated with a private key and certificate, signed by the denoted issuer.
+  secretName: tls-cwcfluentbit-tcp-clt-secret
+  # IssuerRef is a reference to the issuer for this certificate.
+  {{- if .Values.global.certmgr.external }}
+  issuerRef: {{ toYaml .Values.global.certmgr.issuerRef | nindent 4 }}
+  {{- else }}
+  issuerRef:
+    name: default-cert-issuer
+    kind: ClusterIssuer
+  {{- end }}
+  # Lifetime of the Certificate 180 days (long-lived).
+  duration: 1h
+  privateKey:
+    rotationPolicy: Always
+    encoding: PKCS1
+    algorithm: RSA
+    size: 4096
+  revisionHistoryLimit: 10
+{{- end }}
+---
+# server certificate for communication between qkview orch to cwc - Qkview-collect process
+{{- if .Values.global.certmgr.external }}
+apiVersion: cert-manager.io/v1
+{{- else }}
+apiVersion: cm.f5co.k8s.f5net.com/v1
+{{- end }}
+kind: Certificate
+metadata:
+  name: tls-spkcwc-grpc-svr
+  namespace: {{ .Release.Namespace }}
+spec:
+  subject:
+    countries:
+      - US
+    provinces:
+      - Washington
+    localities:
+      - Seattle
+    organizations:
+      - F5 Networks
+    organizationalUnits:
+      - PD
+  emailAddresses:
+    - clientcert@f5net.com
+  commonName: f5net.com
+  dnsNames:
+    - {{ include "cwc.svcName" . }}
+  # SecretName is the name of the secret resource that will be automatically created and managed by this Certificate resource.
+  # It will be populated with a private key and certificate, signed by the denoted issuer.
+  secretName: tls-spkcwc-grpc-svr-secret
+  # IssuerRef is a reference to the issuer for this certificate.
+  {{- if .Values.global.certmgr.external }}
+  issuerRef: {{ toYaml .Values.global.certmgr.issuerRef | nindent 4 }}
+  {{- else }}
+  issuerRef:
+    name: default-cert-issuer
+    kind: ClusterIssuer
+  {{- end }}
+  # Lifetime of the Certificate. 1 hour.
+  duration: 1h
+  privateKey:
+    rotationPolicy: Always
+    encoding: PKCS1
+    algorithm: RSA
+    size: 4096
+  revisionHistoryLimit: 10
+---
+# server certificate for communication between qkview orch to fluentbit - Qkview-collect process
+{{- if .Values.global.certmgr.external }}
+apiVersion: cert-manager.io/v1
+{{- else }}
+apiVersion: cm.f5co.k8s.f5net.com/v1
+{{- end }}
+kind: Certificate
+metadata:
+  name: tls-fluentbit-grpc-svr
+  namespace: {{ .Release.Namespace }}
+spec:
+  subject:
+    countries:
+      - US
+    provinces:
+      - Washington
+    localities:
+      - Seattle
+    organizations:
+      - F5 Networks
+    organizationalUnits:
+      - PD
+  emailAddresses:
+    - clientcert@f5net.com
+  commonName: f5net.com
+  dnsNames:
+    - {{ include "cwc.svcName" . }}
+  # SecretName is the name of the secret resource that will be automatically created and managed by this Certificate resource.
+  # It will be populated with a private key and certificate, signed by the denoted issuer.
+  secretName: tls-fluentbit-grpc-svr-secret
+  # IssuerRef is a reference to the issuer for this certificate.
+  {{- if .Values.global.certmgr.external }}
+  issuerRef: {{ toYaml .Values.global.certmgr.issuerRef | nindent 4 }}
+  {{- else }}
+  issuerRef:
+    name: default-cert-issuer
+    kind: ClusterIssuer
+  {{- end }}
+  # Lifetime of the Certificate. 1 hour.
+  duration: 1h
+  privateKey:
+    rotationPolicy: Always
+    encoding: PKCS1
+    algorithm: RSA
+    size: 4096
+  revisionHistoryLimit: 10
+---
+#certificate for communication from CWC Qkview Orchestrator to Qkview process
+{{- if .Values.global.certmgr.external }}
+apiVersion: cert-manager.io/v1
+{{- else }}
+apiVersion: cm.f5co.k8s.f5net.com/v1
+{{- end }}
+kind: Certificate
+metadata:
+  name: tls-{{ .Values.orch.image.name }}-grpc-svr
+  namespace: {{ .Release.Namespace }}
+spec:
+  subject:
+    countries:
+      - US
+    provinces:
+      - Washington
+    localities:
+      - Seattle
+    organizations:
+      - F5 Networks
+    organizationalUnits:
+      - PD
+  emailAddresses:
+    - clientcert@f5net.com
+  dnsNames:
+     - {{ include "cwc.svcName" . }}
+  commonName: f5net.com
+  # SecretName is the name of the secret resource that will be automatically created and managed by this Certificate resource.
+  # It will be populated with a private key and certificate, signed by the denoted issuer.
+  secretName: tls-{{ .Values.orch.image.name }}-grpc-svr-secret
+  # IssuerRef is a reference to the issuer for this certificate.
+  {{- if .Values.global.certmgr.external }}
+  issuerRef: {{ toYaml .Values.global.certmgr.issuerRef | nindent 4 }}
+  {{- else }}
+  issuerRef:
+    name: default-cert-issuer
+    kind: ClusterIssuer
+  {{- end }}
+  duration: 1h
+  privateKey:
+    rotationPolicy: Always
+    encoding: PKCS1
+    algorithm: RSA
+    size: 4096
+  revisionHistoryLimit: 10
+{{- end }}

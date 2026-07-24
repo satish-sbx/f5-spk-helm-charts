@@ -1,0 +1,6 @@
+apiVersion: v2
+name: dnat-util
+type: application
+version: v0.5.13
+description: Helm chart for dnat-util
+appVersion: "1.16.0"

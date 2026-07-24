@@ -1,0 +1,570 @@
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: f5-license-proxy
+  labels:
+    {{- include "f5-license-proxy.labels" . | nindent 4 }}
+spec:
+  ports:
+    - name: flp
+      port: {{ .Values.flp.port | int }}
+      targetPort: {{ .Values.flp.port | int }}
+      protocol: TCP
+      nodePort: {{ .Values.flp.nodePort | int }}
+  selector:
+    app: f5-license-proxy
+  type: NodePort
+  externalTrafficPolicy: Local
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: vault-config
+  labels:
+    {{- include "f5-license-proxy.labels" . | nindent 4 }}
+data:
+  vault.hcl: |
+    storage "file" {
+      path = "/etc/vault/data"
+    }
+
+    listener "tcp" {
+      address = "[::]:{{ .Values.vault.vaultPort | int  }}"
+      tls_cert_file = "/etc/vault/ssl/tls.crt"
+      tls_key_file = "/etc/vault/ssl/tls.key"
+      tls_disable = 0
+    }
+
+    default_lease_ttl = "720h"
+    max_lease_ttl = "8760h"
+    disable_mlock = true
+---
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: postgresql-secret
+  labels:
+    {{- include "f5-license-proxy.labels" . | nindent 4 }}
+  annotations:
+    "helm.sh/hook": "pre-install"
+    "helm.sh/hook-delete-policy": "before-hook-creation"
+data:
+  PGUSER: YmlnaXFfZGJfbGxtX3JvbGU=
+  PGPASSWORD: {{ randAlphaNum 16 | b64enc | quote }}
+---
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: flp-jwks
+  labels:
+    {{- include "f5-license-proxy.labels" . | nindent 4 }}
+  annotations:
+    "helm.sh/hook": "pre-install"
+    "helm.sh/hook-delete-policy": "before-hook-creation"
+data:
+  prod_jwks.txt: ewogICAgICJrZXlzIjpbCiAgICAgICAgewogICAgICAgICAgICJraWQiOiJ2MSIsCiAgICAgICAgICAgImFsZyI6IlJTNTEyIiwKICAgICAgICAgICAia3R5IjoiUlNBIiwKICAgICAgICAgICAibiI6IndncUR2LWZ1ZWJkaF9nVjN3Tjh2b1JHY0hHRG80WWVrWVQ3OFUyeC1nQWd4V0RGRlA0dUlwUWs5ZF9Ic3pldnlyNzh4Z0ZCRDdSblI0RmVXdTdSNjJMMURuRUViclFZRWpOSTFxdUx0Y2ZJNXd2ZmRNTGV5djVaWGU0LVV1MjFsd2h2UnRKQ3l6TlJXNzk3TlBhVnNNQXpyY1d3c2xIWmRybGpnYkxhZjNVWDkwSVR5cWQ5TUZnYjdqTm1STGpkelpMRHFRanlZSlRxMkFPYUFvYWdYMHBxS2tCV0dsZ05iaUZBdVYyUk1VaGlzOUVpNU5TZmlENUk1bnRzdnBfUV9YeGNKcllySk9zOXVhWGtlVE1YYTU4SlVlWDdUdDZ6TEE2SnUxd3hDbFlNeU5XajR1NWRHOHUyeWhDcnVjSjJfSXZUczRBMUJTT2ZBV1c1VHdTOEJCWXVZOUhfT1hnb3F5WXliZU9VNVlPSG1zemFEWGZNczdGRlprakFGSWZyOTVicHJILUhXMWN3UkVRX2Vxa1l4aTlYbUEzS0NOUUdMaFpfaTlnUlR1OE1sR3dZemNrZUpHX05PeVBJYTdXUnc3ekZlN1JIY2NocWFDU2pwV0M0dS1HU1o5MnVmLUVVdzJEYjdPWDRKOFZjRF8zY3ZDZkNFemZzclNhVGtMWnZsa1lMQy0zeDRlTTdCMkdpTTdTQThsNHUwREswbnJTY0xzT1I1bmpkMklVVUIzOEszOUpxLXRsRDVQb3FMVDZ1MEFFNElKdFdOLVM2dUZocXpkVXZFeEJZSzE5WmhUYmVNbU9Fa01BTGxFUGhzTlVuT1NYR25vY3hsc1JZbGR3ZkNvTnRwVll4bFhyU25iSGt1UGxLOFEyN3lpMXdPOXIzUndPX094UW5VdlhrIiwKICAgICAgICAgICAiZSI6IkFRQUIiLAogICAgICAgICAgICJ4NWMiOlsKICAgICAgICAgICAgICAiTUlJRnB6Q0NCSStnQXdJQkFnSVFjQy8xQUZjekdxVUFtdExmaU40U3Z6QU5CZ2txaGtpRzl3MEJBUXNGQURDQnB6RUxNQWtHQTFVRUJoTUNWVk14RXpBUkJnTlZCQWdNQ2xkaGMyaHBibWQwYjI0eEdqQVlCZ05WQkFvTUVVWTFJRTVsZEhkdmNtdHpMQ0JKYm1NdU1SNHdIQVlEVlFRTERCVkRaWEowYVdacFkyRjBaU0JCZFhSb2IzSnBkSGt4TlRBekJnTlZCQU1NTEVZMUlGQlNSQ0JKYzNOMWFXNW5JRU5sY25ScFptbGpZWFJsSUVGMWRHaHZjbWwwZVNCVVJVVk5JRll4TVJBd0RnWURWUVFIREFkVFpXRjBkR3hsTUI0WERUSXlNREV5TlRFMk16WXdPVm9YRFRJM01ERXlOREUzTXpZd09Wb3dnWUV4Q3pBSkJnTlZCQVlUQWxWVE1STXdFUVlEVlFRSURBcFhZWE5vYVc1bmRHOXVNUkF3RGdZRFZRUUhEQWRUWldGMGRHeGxNUm93R0FZRFZRUUtEQkZHTlNCT1pYUjNiM0pyY3l3Z1NXNWpMakVOTUFzR0ExVUVDd3dFVkVWRlRURWdNQjRHQTFVRUF3d1hSalVnVUZKRUlGUkZSVTBnU2xkVUlFRjFkR2dnZGpFd2dnSWlNQTBHQ1NxR1NJYjNEUUVCQVFVQUE0SUNEd0F3Z2dJS0FvSUNBUURDQ29PLzUrNTV0MkgrQlhmQTN5K2hFWndjWU9qaGg2UmhQdnhUYkg2QUNERllNVVUvaTRpbENUMTM4ZXpONi9LdnZ6R0FVRVB0R2RIZ1Y1YTd0SHJZdlVPY1FSdXRCZ1NNMGpXcTR1MXg4am5DOTkwd3Q3Sy9sbGQ3ajVTN2JXWENHOUcwa0xMTTFGYnYzczA5cFd3d0RPdHhiQ3lVZGwydVdPQnN0cC9kUmYzUWhQS3AzMHdXQnZ1TTJaRXVOM05rc09wQ1BKZ2xPcllBNW9DaHFCZlNtb3FRRllhV0ExdUlVQzVYWkV4U0dLejBTTGsxSitJUGtqbWUyeStuOUQ5ZkZ3bXRpc2s2ejI1cGVSNU14ZHJud2xSNWZ0TzNyTXNEb203WERFS1ZnekkxYVBpN2wwYnk3YktFS3U1d25iOGk5T3pnRFVGSTU4QlpibFBCTHdFRmk1ajBmODVlQ2lySmpKdDQ1VGxnNGVhek5vTmQ4eXpzVVZtU01BVWgrdjNsdW1zZjRkYlZ6QkVSRDk2cVJqR0wxZVlEY29JMUFZdUZuK0wyQkZPN3d5VWJCak55UjRrYjgwN0k4aHJ0WkhEdk1WN3RFZHh5R3BvSktPbFlMaTc0WkpuM2E1LzRSVERZTnZzNWZnbnhWd1AvZHk4SjhJVE4reXRKcE9RdG0rV1Jnc0w3ZkhoNHpzSFlhSXp0SUR5WGk3UU1yU2V0Snd1dzVIbWVOM1loUlFIZndyZjBtcjYyVVBrK2lvdFBxN1FBVGdnbTFZMzVMcTRXR3JOMVM4VEVGZ3JYMW1GTnQ0eVk0U1F3QXVVUStHdzFTYzVKY2FlaHpHV3hGaVYzQjhLZzIybFZqR1ZldEtkc2VTNCtVcnhEYnZLTFhBNzJ2ZEhBNzg3RkNkUzllUUlEQVFBQm80SHlNSUh2TUFrR0ExVWRFd1FDTUFBd0h3WURWUjBqQkJnd0ZvQVVnNlJTQ1Zmb0ErbmNUZ2tNdjYxYUl4c1BMZWd3SFFZRFZSME9CQllFRkNLSEF2N2x3TjRERXlVQ09wMFhIY1daOFF5U01BNEdBMVVkRHdFQi93UUVBd0lGb0RBZEJnTlZIU1VFRmpBVUJnZ3JCZ0VGQlFjREFRWUlLd1lCQlFVSEF3SXdjd1lEVlIwZkJHd3dhakJvb0dhZ1pJWmlhSFIwY0RvdkwyTnliQzEwWldWdExYQnlaQzF2Y21VdFpqVXVjek11ZFhNdGQyVnpkQzB5TG1GdFlYcHZibUYzY3k1amIyMHZZM0pzTHpKbE5tVmhZV0kzTFRGbU5EUXROR1JtWVMwNU1UWTNMV1EyTWpaak9UQXpZMk0yWmk1amNtd3dEUVlKS29aSWh2Y05BUUVMQlFBRGdnRUJBR3dGR05KVmlnazZyckpSeTVTVlVZRlIxTFBFRS9McGRwYUZmWmpiaXZpRzBMSXp1M1RBNnNieWo2K0tGYmRRWCt0dks0Nkp2RG1kVERvdzIzZ3ZxZHVqUE1CY3dJR1ZzdGcxUFlZYWU4cnEyOWl1M21tQzVZL2JXSlNZRDM0aHhrVUU4azN6M3I3YUN1VWtsZTNqT3dZTWdRcVZxVC9DbWRiT1ZsZ0JHVytxTDIrakQwa0JDYXJKVUg2Q2tiNlg1ckZRQi9YNmJpc0l4dUE2dWJZc0lzRGlQWWx0ODd4U2NIbElqSDJoVnVEVS9RQVhweEw3U3ZLQ3NMVThHRENwUXFIakp1c2FENDhvMi96REdhbHFWcGpaOWYrTWNDN2ZqL0RBSGlkelR2SjQ0R1R4USs1eWVTcHV0OXJjcGtUd0htSjJUQXFEQVdaOUhYQzBYLzFwSjhvPSIsCiAgICAgICAgICAgICAgIk1JSUUvakNDQXVhZ0F3SUJBZ0lCQWpBTkJna3Foa2lHOXcwQkFRc0ZBREIxTVFzd0NRWURWUVFHRXdKVlV6RUxNQWtHQTFVRUNCTUNWMEV4R1RBWEJnTlZCQW9URUVZMUlFNWxkSGR2Y210ekxDQkpibU14UGpBOEJnTlZCQU1UTlVZMUlGQlNSQ0JKYm5SbGNtMWxaR2xoZEdVZ1EyVnlkR2xtYVdOaGRHVWdRWFYwYUc5eWFYUjVJRVkxUVZCSkxWQk5JRll5TUI0WERURTVNREV3TkRFM05USXlOVm9YRFRJNU1ERXdNVEUzTlRJeU5Wb3dnYWN4Q3pBSkJnTlZCQVlUQWxWVE1STXdFUVlEVlFRSURBcFhZWE5vYVc1bmRHOXVNUm93R0FZRFZRUUtEQkZHTlNCT1pYUjNiM0pyY3l3Z1NXNWpMakVlTUJ3R0ExVUVDd3dWUTJWeWRHbG1hV05oZEdVZ1FYVjBhRzl5YVhSNU1UVXdNd1lEVlFRRERDeEdOU0JRVWtRZ1NYTnpkV2x1WnlCRFpYSjBhV1pwWTJGMFpTQkJkWFJvYjNKcGRIa2dWRVZGVFNCV01URVFNQTRHQTFVRUJ3d0hVMlZoZEhSc1pUQ0NBU0l3RFFZSktvWklodmNOQVFFQkJRQURnZ0VQQURDQ0FRb0NnZ0VCQUxYc2lDb2cvVmxQbUhPY1BOQzBRNWhBbTVmc1k3SWtkQnFhREovVE8rWFJzeU1RYlpCRmdiRzhNdWVXMmQ2alZWWUtvSmVUKzVxOEhsdHpGMzF5VWpXTVJBem5KR3lhd04zUnZiMCs4WmVIZUlKUmtVUUhqWHZvN014M3RVd2hrY1BWeFlaQjBYR2pBMWpaYWttaW5QN3gvdU9LaFpnemFmRFQxNjVoR3BGYnRUakJjVG10TEhLSVdpWDI3dG9OYkRyNEo5RE10cGVvME1WSllnYWFaVnNWMEJqTCs2UjNwWWlXaEpsb21KVnRybEZNQkw2bzlMZ3psQlBxN2k1ZmlBamtrdUpDM2YwYW0vSFA5UHpidlBqbXBMNzAvWjhlbDZ3NDhVcFR1WWJHM2dZTElMVm9SQnlUeUduOFF6ZUtIY3FzTXZYa3dHSXdQVHloY0srZ1Evc0NBd0VBQWFObU1HUXdIUVlEVlIwT0JCWUVGSU9rVWdsWDZBUHAzRTRKREwrdFdpTWJEeTNvTUI4R0ExVWRJd1FZTUJhQUZGcVl5a3lQa1d5ZHp2NXdsK1ZzSlo4OGNPZU1NQklHQTFVZEV3RUIvd1FJTUFZQkFmOENBUUV3RGdZRFZSMFBBUUgvQkFRREFnR0dNQTBHQ1NxR1NJYjNEUUVCQ3dVQUE0SUNBUUFTVXo1WEFEYVdiNGdJamNkT0NycWZDdnE5NUNhSWpNNFRMbjRwTWFHTDlNYVJXNDk4Q3pzVk5xamFKS2U1dDNEZTZ4T05NaGVvY252UE1WMVYzSlo2b2xhRGNzZURQVG8zVi9HdStQVkF2MC9xT3BtYkptaXBNNXlIY1k2Yk02RWsrRVFPQWpIanM0YlYrSXJEeW9yVUlIdEhmU3pGaEtTbUlpQmFmeXVDc2J1RzN6OUI3dHk3Um05ampheUxTTFJtRWJwTitJa3FLUUdOQ1dsVkhsRXdRNk5ZK2tJaFhBZkhRZjZKcEtMc3czNnVra3ZwUUdHYjQ2c1FzWEkyQmg5NHlNN3h4UXMwYmFYeUhTQ2NrNmg5QXoyRlVReFJqcURRQ0FOakxpTWUycWNsV0N1UFM0by9pNzkybVdDL0FRTVhqK29mSDN2TGFQalNtNWVFVGVCcGNTT01yY3pZOVY3NVRuK1dON2gvZnBJSHlpVG9aM0lBSG9uY0R1YVhVQ1R2SjZ1TVpQTGpiOGhFWDlhcVl3dlB3WUk5SUFEY3FkeDNTR2Q2OUpMbWs3bytQN3BjWDBybEF0dE1RQzhXT0pmalVsZXg5ampTTG4rNkFyUGE5NCtBZ2NraDA5cjVNOFgxR09NcFFhdFhyL1FaNzZxYUJFYXE2UXVLSkJUN2o0dnZNRGJ2OUF0VTg3K3Y0NzhKb2l2MkJyNzRWM1p0Q3JuZUU4T1QxQWplYVo2Kys4YnhOSXV2dkcxcVlxNDhzWnY0UklNdyt1b2RMb3lOVU9VcWdUeC9OMkk2UnJ3OXl0eFFWM3Ywc21aVExjeld4M2RnQUNabmM1bmdNTGlheFJWdFBjTFN4b2dURWpwQ0tPams0d2s4ZjEwaDk5SHkrVmwzZUEybGFFMmxGQT09IiwKICAgICAgICAgICAgICAiTUlJSEhqQ0NCUWFnQXdJQkFnSUpBTjBFajFMaWN5SGVNQTBHQ1NxR1NJYjNEUUVCQ3dVQU1JRzZNUmt3RndZRFZRUUtFeEJHTlNCT1pYUjNiM0pyY3l3Z1NXNWpNUm93R0FZRFZRUUxFeEZKYm5SbGNtNWhiQ0JWYzJVZ1QyNXNlVEVkTUJzR0NTcUdTSWIzRFFFSkFSWU9jbTl2ZEVCc2IyTmhiR2h2YzNReEVEQU9CZ05WQkFjVEIxTmxZWFIwYkdVeEN6QUpCZ05WQkFnVEFsZEJNUXN3Q1FZRFZRUUdFd0pWVXpFMk1EUUdBMVVFQXhNdFJqVWdVRkpFSUZKdmIzUWdRMlZ5ZEdsbWFXTmhkR1VnUVhWMGFHOXlhWFI1SUVZMVFWQkpMVkJTSUZZeU1CNFhEVEl5TURneE56QXhOVEV4TkZvWERUTXlNRGd4TkRBeE5URXhORm93Z2JveEdUQVhCZ05WQkFvVEVFWTFJRTVsZEhkdmNtdHpMQ0JKYm1NeEdqQVlCZ05WQkFzVEVVbHVkR1Z5Ym1Gc0lGVnpaU0JQYm14NU1SMHdHd1lKS29aSWh2Y05BUWtCRmc1eWIyOTBRR3h2WTJGc2FHOXpkREVRTUE0R0ExVUVCeE1IVTJWaGRIUnNaVEVMTUFrR0ExVUVDQk1DVjBFeEN6QUpCZ05WQkFZVEFsVlRNVFl3TkFZRFZRUURFeTFHTlNCUVVrUWdVbTl2ZENCRFpYSjBhV1pwWTJGMFpTQkJkWFJvYjNKcGRIa2dSalZCVUVrdFVGSWdWakl3Z2dJaU1BMEdDU3FHU0liM0RRRUJBUVVBQTRJQ0R3QXdnZ0lLQW9JQ0FRREw1NmNoQWs1ZUJXVnNhSjJqMi8yY0JueFJPYXFSZ1ZNV05YWXdzRUtMOVN0bE1vUFhHbWZPM21ERHNGZmVQQ0JLYlFLc2VZcnZEV2YvY2FRdEU2NG52QmNqa1FwRFJlRysxd0EvbXBSWG0zOFkvMDc3OXJva3NFeGErNzAzemNkNXR6cU5mSTdvbnZuUFdmQmdEbGNaNnJVQmxZS2V6YkRSU0hqNy9UOGIveTA5K1lOMWFwYnpGeXBmQmV0WjVGbllrSXhQV1F2SXl0S3cwQ1UvVW4zcWVBV3dTS3NrOG5xUWVvdEM5SDlkSnpyaWNjZXJuL3NiSlpFZjM5MHg5bzdPWFJiNkQwMVl5OFJCck5kcW8yRU45Zi96SHVJVHRYMCtCSkpvZERDbGVFUWtRaEdaQ3Q2L2pLcU5SVG9ZSjQ1c2pjOW5NZ2JkNGxCVXFZNEN4TEpqQ0NlOWdzNDZUd3BnaE8zZzRzNFBwcHdrRm5QNDJaQnBZU3NCaEx4bUpsNkgwK3pQMXBGT2VYUllXVzA1U2dpVzBqUVozVWNwK0ZObG9iNmkycmhENzFqSEZtaTZMRXFoU3JPc2dsK2h3aEFMdnAwWXFyeUo3ZmRnTEF4amNOOHBnbHZmeThDd1pGSDdBaGFTcVVZc1NES2V5dGJNNzdQa3dkdHVibmhIT0JZdVh5MTNmL2FEWDFobVh4cUxHcjBEYVZuUW1hekxoTUpiMlpjWGRyQ2lMR0ltbHl2TjErS3dkSTBTcW1XaGk3ZkNaSHZrMHg5aTl4RGMwZFJMY1lTOTJqZ3ZraDhmcG1aSUNUazBhR0FwcytDRjhJN25kUFZ0Ri8yVVBoYVpxMThwNFBRQXdXdTFMWXhLZnlnY2ZadXl0TVNQWSszSjl1MFIyVUFYaTJEemxRSURBUUFCbzRJQkl6Q0NBUjh3REFZRFZSMFRCQVV3QXdFQi96QWRCZ05WSFE0RUZnUVVOeWVCaitsQXFCdm9rajhkcmwzZ3M2MHhENVF3Z2U4R0ExVWRJd1NCNXpDQjVJQVVOeWVCaitsQXFCdm9rajhkcmwzZ3M2MHhENVNoZ2NDa2diMHdnYm94R1RBWEJnTlZCQW9URUVZMUlFNWxkSGR2Y210ekxDQkpibU14R2pBWUJnTlZCQXNURVVsdWRHVnlibUZzSUZWelpTQlBibXg1TVIwd0d3WUpLb1pJaHZjTkFRa0JGZzV5YjI5MFFHeHZZMkZzYUc5emRERVFNQTRHQTFVRUJ4TUhVMlZoZEhSc1pURUxNQWtHQTFVRUNCTUNWMEV4Q3pBSkJnTlZCQVlUQWxWVE1UWXdOQVlEVlFRREV5MUdOU0JRVWtRZ1VtOXZkQ0JEWlhKMGFXWnBZMkYwWlNCQmRYUm9iM0pwZEhrZ1JqVkJVRWt0VUZJZ1ZqS0NDUURkQkk5UzRuTWgzakFOQmdrcWhraUc5dzBCQVFzRkFBT0NBZ0VBWnlHT2gyQUFvRUVWcjBPVDRsOUlFWEIxMzZIb28xczFNTXBnSEFERk1rczZER0htVTZsZEtuY1lxUFZLLzNEZUFuckYrL2ErL3Y1bmxPU2hwMHBiQUJhZUhnN1pEWEE4OEhvMmRPYk9NMjZUZ1VPV1dqbnN1S1hIdWloN1liTW9oOXRBUTVoWXYxYjN1Z1Npdml5c1lIRENQeWhkZlJ4a2oxMUtCN0dDWUpIODM5VWNtVFV1L1Y5RVJ3WWhNejhDWTVyT2k5M3hpbTVqbEpyc2RsclhESy9DWG81b2xDVDd6VklrSzhMMDVlaUFvQVhHekVyTzIvM1RaUVFjUjNjalNUNStXQkM1ZSs1Nm9Va1ErcXVuZDR2N3FrZWx5ckRWQllBVDBLcUNNWSs3OVY1UFV3YVE5WTdpRTRwci9CSXh0Zi9ITTJwVEpyKzZmTEozVVVCWnRYUkVpcXhMQUxKWTFsSVJpbWlhcWtFRXVnYjdOT1QyVGhIZTlKZDNvYW02d3F6Z2xlU2o4azRkTjIzLys1OUxYRnNrWTgyMVZ2dFBHU2xnTWlyOHNTWko5Y0tCNVVXdmxqWjg5S1psOEtBdzhHdmhmc0Z2ZldRekwySlZHeURqOWpzcTIzbWl4RGJiTkhnRngyQlRta2luREpWai9sUHVvS0FDenBacllBeEJLYWpVVVVjanViRXozWnlBVW9WOFVhSjhyUnp3Y0tvSzRoSXdTN1VYY2lFMGsyV0ozSG5TRUkvUjhwdEhQbTFzNXFMenU3RVM0ZHh5NHNPRU9laHIxWWZmVzNWNVF3MU5rOS85TUhoSHdXQXpLK2pFNEtjUFBkOWJrVkxXd2hHRngzSUVwQmVhdU9pM3RTbkFYajRMVTZiM1FON3VsVUZLNzgwQ2x1OWhKQjg9IiwKICAgICAgICAgICAgICAiTUlJR0VUQ0NBL21nQXdJQkFnSUJHREFOQmdrcWhraUc5dzBCQVFzRkFEQ0J1akVaTUJjR0ExVUVDaE1RUmpVZ1RtVjBkMjl5YTNNc0lFbHVZekVhTUJnR0ExVUVDeE1SU1c1MFpYSnVZV3dnVlhObElFOXViSGt4SFRBYkJna3Foa2lHOXcwQkNRRVdEbkp2YjNSQWJHOWpZV3hvYjNOME1SQXdEZ1lEVlFRSEV3ZFRaV0YwZEd4bE1Rc3dDUVlEVlFRSUV3SlhRVEVMTUFrR0ExVUVCaE1DVlZNeE5qQTBCZ05WQkFNVExVWTFJRkJTUkNCU2IyOTBJRU5sY25ScFptbGpZWFJsSUVGMWRHaHZjbWwwZVNCR05VRlFTUzFRVWlCV01qQWVGdzB5TWpBNE1UY3hOakF4TWpCYUZ3MHpNakE0TVRReE5qQXhNakJhTUhVeEN6QUpCZ05WQkFZVEFsVlRNUXN3Q1FZRFZRUUlEQUpYUVRFWk1CY0dBMVVFQ2d3UVJqVWdUbVYwZDI5eWEzTXNJRWx1WXpFK01Ed0dBMVVFQXd3MVJqVWdVRkpFSUVsdWRHVnliV1ZrYVdGMFpTQkRaWEowYVdacFkyRjBaU0JCZFhSb2IzSnBkSGtnUmpWQlVFa3RVRTBnVmpJd2dnSWlNQTBHQ1NxR1NJYjNEUUVCQVFVQUE0SUNEd0F3Z2dJS0FvSUNBUUM4N1A5T1NaZDNCRzZKcGVsTzZmRXVEeFQ1TnZ0TklRQU5TR3dMMzg4OXlIUlBkdUt4MUpkWkJsMUJJVXA2Wm1FVVN3dDJGcC9UVUR1a2dpYXdOM0w3RkE5dzR4TE9HRm9pTzBxTEVQQU55Z0ViQTRNZGZNTmZoOCtjZU5PWGtJTzFIM0tIUml4QzhxK2VkYVFIakNXanUzVnJ6OXpZTEdhRGJTVEQ3MVUvdm9sdmlGenIvZlZRQlBKcVJvVzUxejh4TzdTbE0wVTZiQnI0TGVYUXR6SlVyUGd6ckFwQ0RRSjUwODFMRUdkcldBWnVIaTJZVkNVZ3dEZ3hXU0pSUEhDR3B2WEJqYnNqejZabmNPMEJlOU5XZ1UwRWxqZzk1aGoycXl1ak1LK0JVTk8wTVRBTTNGbHl5VkkyUWhxV2RQZ1pVYVp6a0dsWThzbk1MNjJ5cGRqdDBqS1RKbVhSWkxZLy9aU3ZlNGo2RUUwTGs3dUFmaTdPOTAybVNQdVFtVW52RVg5cHNYUXJ1cTZNNHdpQ2hDRUVSMDRZVFhOU2hQeGZqbVFrNlhhOGEvTlA5NGFRR1FxR3FwWTVicU1OTmpmSkVVMFZhOGxoNjFGZFVsdEI5c0NYK3hxMG8raVhkOTJlSnFYZVpzWFRkSmxkMmNGVzZOMGhJN1NscExjSGRNSk5idUxEVWszSmJjZ2ZsVVUvZ1NYQVJZSW1RVnZTRzdzMHNkdkN3NjZ6cmdHWk90a0kwb1NSbWxQb2ZKbXhrSlhCbDRFbzR4d2U2bXd0c1FMWjBYZVJlUEticzJnY1FoSEFXSnF6Umluc0MzVG5lYUliN3JXKzBjMmdyUG4rZ2NkOGpVSTN6YmM2Mlk4d3o0WXVMa1dHclpNdHR2dkdXWW9YUGtEYUdiYTV5d0lEQVFBQm8yWXdaREFkQmdOVkhRNEVGZ1FVV3BqS1RJK1JiSjNPL25DWDVXd2xuenh3NTR3d0h3WURWUjBqQkJnd0ZvQVVOeWVCaitsQXFCdm9rajhkcmwzZ3M2MHhENVF3RWdZRFZSMFRBUUgvQkFnd0JnRUIvd0lCQVRBT0JnTlZIUThCQWY4RUJBTUNBWVl3RFFZSktvWklodmNOQVFFTEJRQURnZ0lCQUZ6eHhJY21LWG13QmVpVDczczhOZFlqd3NmaFhuMExZckQ1RGdZWXM1L1NtUFovTTJDc01rVk9HWGdZUW1xWHhRbDlDWldBbjR2RW5wR1c5TE1pMmJ1UEZIZ0VmU0x4dzJFU05ueHU1eCtHRm9yalZlYnRleGVabDgzZEVrTkJmS3NoTCtYdVYvWlJZaWxScERZQTloaW9uTUJ3Vlp4bU5IK29NVDFJN0dJeEdabFRENlFrbzBLK0tLbXF1YTJHZWJJTys2TDU2Qmh0Lzc5MUJyQVJYRGpPSU5neXpKQVlZYWhwRTNDNVhRV2o4UW9aalhQK2lBNEx5ZkJKTzJNWGNwT0tuR0pSTkRJRk1Kbk9LdmNiSmVuUE95M2pIMmZPQTlEejdGeFpLZmZ4Vi93c3MvVzAzeHJBU3JRU1duclpsMXZCa1JWdUpUb2hDb2RKQlEyVHl6anpvVWh4MGJpd1FESmdPcFNHczVidnUwQ25WWDk5Q3BDc2hIUzZjVTY2cnk2dEZJY3lYY1ppK0VKMzdFMCsyN1dEV0dmOEh1UkJhK0RmWURHSnc3cktJamFNYUNvK25panlCb212VU1McCtwTEZtUFFoUzdJZGpqU3h0ZzkwRzZpK3ZBMTN0NzliN05tYVRGU29nZEpBK3dOdFZ1TW0yL2RaR2s4NU5PUVlTZXBBcktjODhCZk9Yam1mUnNPNUFObkZiRFhad3o1OVdrc2ZYandJdFhHUnNkT2FzRzFadm54YkdUQitQZFo1c3FJcFZGRkc4aW9TdmhtTTNrai80blVKN0g1TjRLamdYWTlrcm5UaU1IWVh0Ym0yY2tYRGFoQXEvOXM4Q0dHNi9Wc2RCa2JPMzAwN0EvcUp0WFFNeGV5ZlZkWTJDaGpzMlgyVnFka1dZZDE4IgogICAgICAgICAgIF0sCiAgICAgICAgICAgInVzZSI6InNpZyIKICAgICAgICB9CiAgICAgXQogIH0=
+  test_jwks.txt: ewogICAgICJrZXlzIjpbCiAgICAgICAgewogICAgICAgICAgICJraWQiOiJ2MSIsCiAgICAgICAgICAgImFsZyI6IlJTNTEyIiwKICAgICAgICAgICAia3R5IjoiUlNBIiwKICAgICAgICAgICAibiI6IjI2RmNBMTI2OVJDNldOZ1JnaElCN1g3NzJ6VFR0czAyTnNxcU4tX2tlU3o1RlZxMUVrZzE1MU5GdV81M1RnejFGR3NVaVg0T1VqLWZPbXVoSzl1emtRdjB6WVpnWFk2em1Sb185UC1RZ2l5Y3VGbzdEV3F1RHdFeDRyWmlNeFh3bEE5RVI1NnM4UERkYlh5ZmkzY2VNVi1hVVFaRnFNaVU2Z09UbDVkN3VNZnNrb2NQRjRqYThaUnJMbFhBenpSSVI2MlZnYlFhLTNzVDBfU1o0dzFNRTRlTHpPMXliLUV4OXZhNEpud1RvVkxTS2ZzWnA2allzOW52QUdqWjhhTjJfbHpCeDh1aVoxSFFvekdxY2YwQUVqVS1GRVk3M1Vtdm15dnpkNHdvUUxRbGJ2eXJSdEw5X0lrTDJ5U2RROVpuaDJsWEJkc21BOWNMejRaQVlQZG12Y2pzeUJhWm1oMTVFT2tjenBWVmFuMV9WVkQ0bzI4dUxEcHpRVkRrX0dOVVlvWklSc3VPenVLdnppaDBna3YtU3RIMjl1bUhiZEtYclVobE1XTTF6eWF4ejhna0hhdG4tZzV1aDcwV3dWd3FQdGZIYU5yUTBmRmlXb3lHVk9BXy1YcXNKV0E5TkxKb3Jld3A5SE9WbHlGOHF6dTVzOWNGTzRVR1FhczBmRjJRUjlRdmhnQ3ltSzdpV2JFRkYzUFhxVVFUTGZGc0lUZ2l4M21tZVhWWUMzT0RzUEt2Y0ZoTkJxUXhtZVhNMDROMlhNTGx1ejJxcDU4MU5VSnlnV0FBZnE3bGEweWxESjFNdGVmeUVTRDhTQnMxYXQyYThrU0VCSkNkQ3RBdU5YMnEzM0pqeFFQM0FpR3ZIY0tFQWpkMXVhTmVTZ2RIQzkzQnpUM3UwZ2JoMk9rIiwKICAgICAgICAgICAiZSI6IkFRQUIiLAogICAgICAgICAgICJ4NWMiOlsKICAgICAgICAgICAgICAiTUlJRnFEQ0NCSkNnQXdJQkFnSVJBSytMYnJTMmdrYUpTZW9VUXBNSzBMc3dEUVlKS29aSWh2Y05BUUVMQlFBd2dhY3hDekFKQmdOVkJBWVRBbFZUTVJNd0VRWURWUVFJREFwWFlYTm9hVzVuZEc5dU1Sb3dHQVlEVlFRS0RCRkdOU0JPWlhSM2IzSnJjeXdnU1c1akxqRWVNQndHQTFVRUN3d1ZRMlZ5ZEdsbWFXTmhkR1VnUVhWMGFHOXlhWFI1TVRVd013WURWUVFEREN4R05TQlRWRWNnU1hOemRXbHVaeUJEWlhKMGFXWnBZMkYwWlNCQmRYUm9iM0pwZEhrZ1ZFVkZUU0JXTVRFUU1BNEdBMVVFQnd3SFUyVmhkSFJzWlRBZUZ3MHlNVEV3TVRFeU16STBOVEZhRncweU5qRXdNVEV3TURJME5URmFNSUdCTVFzd0NRWURWUVFHRXdKVlV6RVRNQkVHQTFVRUNBd0tWMkZ6YUdsdVozUnZiakVRTUE0R0ExVUVCd3dIVTJWaGRIUnNaVEVhTUJnR0ExVUVDZ3dSUmpVZ1RtVjBkMjl5YTNNc0lFbHVZeTR4RFRBTEJnTlZCQXNNQkZSRlJVMHhJREFlQmdOVkJBTU1GMFkxSUZOVVJ5QlVSVVZOSUVwWFZDQkJkWFJvSUhZeE1JSUNJakFOQmdrcWhraUc5dzBCQVFFRkFBT0NBZzhBTUlJQ0NnS0NBZ0VBMjZGY0ExMjY5UkM2V05nUmdoSUI3WDc3MnpUVHRzMDJOc3FxTisva2VTejVGVnExRWtnMTUxTkZ1LzUzVGd6MUZHc1VpWDRPVWorZk9tdWhLOXV6a1F2MHpZWmdYWTZ6bVJvLzlQK1FnaXljdUZvN0RXcXVEd0V4NHJaaU14WHdsQTlFUjU2czhQRGRiWHlmaTNjZU1WK2FVUVpGcU1pVTZnT1RsNWQ3dU1mc2tvY1BGNGphOFpSckxsWEF6elJJUjYyVmdiUWErM3NUMC9TWjR3MU1FNGVMek8xeWIrRXg5dmE0Sm53VG9WTFNLZnNacDZqWXM5bnZBR2paOGFOMi9sekJ4OHVpWjFIUW96R3FjZjBBRWpVK0ZFWTczVW12bXl2emQ0d29RTFFsYnZ5clJ0TDkvSWtMMnlTZFE5Wm5oMmxYQmRzbUE5Y0x6NFpBWVBkbXZjanN5QmFabWgxNUVPa2N6cFZWYW4xL1ZWRDRvMjh1TERwelFWRGsvR05VWW9aSVJzdU96dUt2emloMGdrditTdEgyOXVtSGJkS1hyVWhsTVdNMXp5YXh6OGdrSGF0bitnNXVoNzBXd1Z3cVB0ZkhhTnJRMGZGaVdveUdWT0EvK1hxc0pXQTlOTEpvcmV3cDlIT1ZseUY4cXp1NXM5Y0ZPNFVHUWFzMGZGMlFSOVF2aGdDeW1LN2lXYkVGRjNQWHFVUVRMZkZzSVRnaXgzbW1lWFZZQzNPRHNQS3ZjRmhOQnFReG1lWE0wNE4yWE1MbHV6MnFwNTgxTlVKeWdXQUFmcTdsYTB5bERKMU10ZWZ5RVNEOFNCczFhdDJhOGtTRUJKQ2RDdEF1TlgycTMzSmp4UVAzQWlHdkhjS0VBamQxdWFOZVNnZEhDOTNCelQzdTBnYmgyT2tDQXdFQUFhT0I4akNCN3pBSkJnTlZIUk1FQWpBQU1COEdBMVVkSXdRWU1CYUFGTERkSzMzUUQ5RmRMbnJWRncrWkFrUVVheXhDTUIwR0ExVWREZ1FXQkJRdy9oTmdmMkFvSkFGMDg2TlY3SkdRaitCMk56QU9CZ05WSFE4QkFmOEVCQU1DQmFBd0hRWURWUjBsQkJZd0ZBWUlLd1lCQlFVSEF3RUdDQ3NHQVFVRkJ3TUNNSE1HQTFVZEh3UnNNR293YUtCbW9HU0dZbWgwZEhBNkx5OWpjbXd0ZEdWbGJTMXpkR2N0YjNKbExXWTFMbk16TG5WekxYZGxjM1F0TWk1aGJXRjZiMjVoZDNNdVkyOXRMMk55YkM4NVpHRm1OR1ZsTnkxaU9HTmtMVFJpT0RFdE9XRTBNQzAwWWpVM01HWTBOMlZoWVdVdVkzSnNNQTBHQ1NxR1NJYjNEUUVCQ3dVQUE0SUJBUUFwemtTbnNmdU5TTUh4Vm1MNzhwT1ErUnhrejF1WVNWVDBrMVc0NWl1ZlZtUDBpeGQ4aEZQY2ZiOHUxUm9IWi81OEdsNTJKUEN1ZEFCMnNjNGsvbEhOVDljS0w0dzVGOEx5YkI4dU5KWGlrQXF6dTRIRm9iUllNaVB0VlE3TThjRno1U2d2R2NseHpCQWJaeks1dTV4WnVHU2tJNnRHOWwrRDVKaFcyTGVzUnVRU0JRbmlCZ1JobXRBSkI3U1h1WjJzTktzcTA0aDdEV2NwZGpDU2ZlcnltZUNPTFFjZ3k1RjNyYWdLTUw4enl1TmVLcXR2Wm5VekpFbEtvVThHK09vN01RWE83UDVuNkhYME5MZnFxaXN2OENmU0pVWlRhMUlSY2ZGVURKcmNIdENnemluZ2FsekxMS3p5ZWxxUitZZVkrajIxandWZG5EVlpJa0ZpZDJIZSIsCiAgICAgICAgICAgICAgIk1JSUZEakNDQXZhZ0F3SUJBZ0lCQlRBTkJna3Foa2lHOXcwQkFRc0ZBRENCaERFTE1Ba0dBMVVFQmhNQ1ZWTXhDekFKQmdOVkJBZ1RBbGRCTVJnd0ZnWURWUVFLRXc5R05TQk9aWFIzYjNKcmN5QkpibU14SGpBY0JnTlZCQXNURlVObGNuUnBabWxqWVhSbElFRjFkR2h2Y21sMGVURXVNQ3dHQTFVRUF4TWxSalVnU1c1MFpYSnRaV1JwWVhSbElFTmxjblJwWm1sallYUmxJRUYxZEdodmNtbDBlVEFlRncweE9ERXlNVE14T1RVM05EbGFGdzB5T0RFeU1UQXhPVFUzTkRsYU1JR25NUXN3Q1FZRFZRUUdFd0pWVXpFVE1CRUdBMVVFQ0F3S1YyRnphR2x1WjNSdmJqRWFNQmdHQTFVRUNnd1JSalVnVG1WMGQyOXlhM01zSUVsdVl5NHhIakFjQmdOVkJBc01GVU5sY25ScFptbGpZWFJsSUVGMWRHaHZjbWwwZVRFMU1ETUdBMVVFQXd3c1JqVWdVMVJISUVsemMzVnBibWNnUTJWeWRHbG1hV05oZEdVZ1FYVjBhRzl5YVhSNUlGUkZSVTBnVmpFeEVEQU9CZ05WQkFjTUIxTmxZWFIwYkdVd2dnRWlNQTBHQ1NxR1NJYjNEUUVCQVFVQUE0SUJEd0F3Z2dFS0FvSUJBUUMxelFWekZBa3pKZERNaytibGNtUTUwNitHaFdaT29lMzJyU1dwa3p0ZEg3bllIdEU2SVR4NDRuSEVyUkxPWFhjWXNmOG5RWnlWMlJpRTVHeXh3dmRnM0NsQzlYcWZUNzAyRnhGV0xQcEQvSTUzY1JaYXNZSDNkRmZkdkR6dEVPbFRzVXJNZm83QnpmaDdaTWFNa0JjekhubzBEZFA2MWxwNnBmenNRUkxTZmRhV3hMS2tDeGMzUDJ4RFV5eDlGN3VYM2xYc1QwNDJPdWlacG9Dck11bU81M2htdnc2WnRQNm1IN2Q2ZE03bmhZaFRJR3hSTVlyekVBSEtsK0pNMEpuYWFid3h3NFVCTWt4b3p4UCtrTHZEWHJ3TEFEak1zbEV1VmVxMXI3V3dOYTMzeThhWGZCVVpwRENnSktmWXZ2UFFJVUQ1ZDZ1aTB2N3Z3QVFSZ1gvZkFnTUJBQUdqWmpCa01CMEdBMVVkRGdRV0JCU3czU3Q5MEEvUlhTNTYxUmNQbVFKRUZHc3NRakFmQmdOVkhTTUVHREFXZ0JSejF1VkZ2UU1OMFNXWjh6akdmUUxaK3ZydDZUQVNCZ05WSFJNQkFmOEVDREFHQVFIL0FnRUJNQTRHQTFVZER3RUIvd1FFQXdJQmhqQU5CZ2txaGtpRzl3MEJBUXNGQUFPQ0FnRUFCQjh5Z3NmdnBJZDJPUE1oM2puVHRFcGZjSnk4MHl1N3ZGVlNNRFEvNHhLVEJTUjBpRmNDTm1NSjhpNFBMMEU4UnFGemNzVWFHOVJxMnV5aVc3MVkvK1FpQzAveE44cFhUdWE5ekgxYVlQTEtUYTYySUI1RG5mYXgrUWNjTkNlaENBb0ovVzR5VmVZOS9uSGJTbFl0OCtlT01TZFVKZi9oY2FQdUhiTHM2ckpJOUdIbzlDTmVCdFdIMHErWHczclJBWFNyTlhNZytDUkU1NUpPVmFEZHpSVU9FZGY5NjJQZC9NUk43K1N5cHlqMmRSOXJDSi9TS3hmMEhRcjZOT0dTQWMzUWJMdW4wYnpldy8wTmx3dzhVcENYVi9BQmlCRlVCRHZJaGFwTVFxb0VyTXVQbTBDdnFCZFZDV2FmT2E4cXlsSEhPQ2tFVXhUbHh0azNXVHdFSTRSY3JIbkhWTzRlSWtzdExlOCs0SHZLdkN3WHdvRGxjbXM0NGxJelFwb1B2VmNsa1lZS0gwZDlHalkxZERTWHhZZUltN2FQZUE2VnV0UW9UZDhvektxWkZqdWVFU0pCN0pBVEMxcTVQU2lPaE5JVXIxZDlZN0NiVHBMV0FsN2t0SnQ1eVpsY0pCZDMrNXd6dHVDdHdmUW5jakVSUmw4U2V5M1V1Q2pEODM2RTdkNFpQbGRLVWFKcERLcGR6WElpaXdEV0NUTDNHMWlQQnorTzFZeVBBb1F6Nk5GVXNpSERudUlhR01mWUxvdWYwbHR1SFRCd3pjUWJrRnRIN1BlWTVRd3RzNjE3QVFCeTVsQ0ozSExkSjlIZzNDd1RYbEJxRlIrVC84dkYwbjYrQXVFMFpGam1iSllKczBtNEVPYmswSU9jZXg0ZnQzM2ZQREVGV1JKcEhJcz0iLAogICAgICAgICAgICAgICJNSUlHRnpDQ0EvK2dBd0lCQWdJQkFqQU5CZ2txaGtpRzl3MEJBUXNGQURDQnNERVlNQllHQTFVRUNoTVBSalVnVG1WMGQyOXlhM01nU1c1ak1TRXdId1lEVlFRTEV4aEdOU0JEWlhKMGFXWnBZMkYwWlNCQmRYUm9iM0pwZEhreEhUQWJCZ2txaGtpRzl3MEJDUUVXRG5KdmIzUkFiRzlqWVd4b2IzTjBNUkF3RGdZRFZRUUhFd2RUWldGMGRHeGxNUXN3Q1FZRFZRUUlFd0pYUVRFTE1Ba0dBMVVFQmhNQ1ZWTXhKakFrQmdOVkJBTVRIVVkxSUZKdmIzUWdRMlZ5ZEdsbWFXTmhkR1VnUVhWMGFHOXlhWFI1TUI0WERUSXlNRGN5TVRJeE1UUXhPVm9YRFRNeU1EY3hPREl4TVRReE9Wb3dnWVF4Q3pBSkJnTlZCQVlUQWxWVE1Rc3dDUVlEVlFRSUV3SlhRVEVZTUJZR0ExVUVDaE1QUmpVZ1RtVjBkMjl5YTNNZ1NXNWpNUjR3SEFZRFZRUUxFeFZEWlhKMGFXWnBZMkYwWlNCQmRYUm9iM0pwZEhreExqQXNCZ05WQkFNVEpVWTFJRWx1ZEdWeWJXVmthV0YwWlNCRFpYSjBhV1pwWTJGMFpTQkJkWFJvYjNKcGRIa3dnZ0lpTUEwR0NTcUdTSWIzRFFFQkFRVUFBNElDRHdBd2dnSUtBb0lDQVFDZy91TGl1NkJieklmWm5laG9hQmVwTFZWUUllRWdDVVB4ZzZpSE5BTnZsUkMzRlRFbHJpTElETEozekFrdGRkM0IxQ1N0dEc4c1M0ejNUS21OMStDMUdYSlJVWjJUbFBSU2FQQkloUHMzeEdGUmd3QlRKcFRrblkyb1pJVHBmb0RlZ0FJdVpjdmZGNXJ3YmN2bmRvMlNpQ2JOSEZ5dEQvdElqV09KKzJhOGs0VCs4dEJqYUJ4UnlnUFNReWNSNmRjaUZvMUFSSktmZVdRVjdKa2MwbnpPZDBUNkpZaDJGamt5engyRUpjYTF6eDg4ZXRJaGZSZzdYTW8zU1dMRjZYSkVvTUJHb1RlQUFuRTNvbys3S2JCbWNNWWZjV0drd2EvYk9yQkw0R0NFL3UzT1M5ejB3SW9aOC9FeGRJdnd2WGZZQ3JITzdRN21XL1RMOVZiblhRanFRaVV1NktVYXc3U25QMlZucU9tV3haeWVLR01QbnAxQ0ROemxqbzk3TlVxK1lCWFdOVU1yZEcvYWhlbWNLb0xRajZYOVZOWHJ2NXBFMnU0SGRzVEhzWExFK2JmNGd2aFdTUE9vSlIwNmQ3N0MwZXBwTUdtc2VZVElwaHZyRlliT2t5VXFKM1FQZWgwYWx5UkVSUHdabzdLV1hiaVd3d1RzMllhMElQNG5kVnhmblBKQ0FkeUxzNWRaY0NQd2FTWmNxS1MrcnVHcS9OQ2RwdjljNHFRbG9nNGNnUEphTGpkdnloZ3R0SHhLRmI4Z0x3ZW5zRTJSNWoyRUtrL2VEVlNNWkg3RE14QU1WQ093QVhDN3lVLy9qenhiTTc5b0xYSkt0R1VPcUk1THFvMTRvQlE5R045ak1hZEg3UUlmOThXVUt4b0k5akcyYjdSVlRhVkk2M3hVdVFJREFRQUJvMll3WkRBZEJnTlZIUTRFRmdRVWM5YmxSYjBERGRFbG1mTTR4bjBDMmZyNjdla3dId1lEVlIwakJCZ3dGb0FVdnQzLzc2cE5aMUlxa3VqeTFhV1lFbVpzNGJvd0VnWURWUjBUQVFIL0JBZ3dCZ0VCL3dJQkFUQU9CZ05WSFE4QkFmOEVCQU1DQVlZd0RRWUpLb1pJaHZjTkFRRUxCUUFEZ2dJQkFGOEVtRXIwNkxlZ2ppMDQxZGkyTmJHNDJvUTBKZ2FhNGR1L1Y5amxvVXAvTjRRbzV0MXVwRHJTUWNFR2RrTENndkdCRFVLSGFaV2RKU1J0b1c0T3hsTlVmT2VVMEhFa3QyNFRqd3JXMDhlWERqbW1EbnFZamhQaGVlVkpOTVAyZTArS2o1bDNuY1RXUEQvYVM4SHRaVWRnZ3BVOEw5WTh2ZzZUbDE0M2RaYWVQUUVqK0ZIZ2htUmVJa1JvSjJHVC9oWEZwMTdwMGxUVGxjamRSdi96VS9ZdnRwN0YwSkw4dGprTXF5MUFsNXhaWURXWnpuYW1LZE1VVDcxaWtNRlZIT1ZSZ0s0TCttZkxHakEzckhUL2hUV1E2RWVudFFtV3d2MSt3RzhmdlNoQkw0OFl3SUZDVzAyVnhEL3FkSmpnY0xHSjNLQjl4eE8ySUJHbzk5YlQyRDF4TFhnbnU1b2RMV01JQjNyVVIyaEtKV1JKSStoYU9EWGdFOHgrdnpIak1wUWprdjBVZDBUZEwxL1VMbkxrVzBySWlrc1JRdnRXTlhmSmUzM01uTXgrUCtjUTh3dnBDYnRjTFpWVmxucHFSbWZpTitZSzlzdHZaUzBSS09pMTBXZFIydEpwWU9VaS90SjRkUS91N2VyWVVybXUvb25WYmUwTThQOHc0Q3VEeGh5RUMzczFHazR3cHBlOVNxWmdNMk9wNEZhUkJ6dm03b3hNZzI3Um5nWjZCZEs1SkJsRFk0U1ZYbTVZeEdrS011cFRqWE1vOThwU240bXhscjVvNE1VMFlLc3JVV0VOQk0rTVBVS2IyclJScTB5eXkweHNudnIzM2hyOU9JbFJqWVlyMDZNaUdITTVZTEt4c0ptNzNZaXZPaFpLQXdoV0VIU0E2dVo3ZEN2QSIsCiAgICAgICAgICAgICAgIk1JSUdGekNDQS8rZ0F3SUJBZ0lCQVRBTkJna3Foa2lHOXcwQkFRc0ZBRENCc0RFWU1CWUdBMVVFQ2hNUFJqVWdUbVYwZDI5eWEzTWdTVzVqTVNFd0h3WURWUVFMRXhoR05TQkRaWEowYVdacFkyRjBaU0JCZFhSb2IzSnBkSGt4SFRBYkJna3Foa2lHOXcwQkNRRVdEbkp2YjNSQWJHOWpZV3hvYjNOME1SQXdEZ1lEVlFRSEV3ZFRaV0YwZEd4bE1Rc3dDUVlEVlFRSUV3SlhRVEVMTUFrR0ExVUVCaE1DVlZNeEpqQWtCZ05WQkFNVEhVWTFJRkp2YjNRZ1EyVnlkR2xtYVdOaGRHVWdRWFYwYUc5eWFYUjVNQjRYRFRFM01UQXpNVEl5TVRRMU9Wb1hEVEkzTVRBeU9USXlNVFExT1Zvd2dZUXhDekFKQmdOVkJBWVRBbFZUTVFzd0NRWURWUVFJRXdKWFFURVlNQllHQTFVRUNoTVBSalVnVG1WMGQyOXlhM01nU1c1ak1SNHdIQVlEVlFRTEV4VkRaWEowYVdacFkyRjBaU0JCZFhSb2IzSnBkSGt4TGpBc0JnTlZCQU1USlVZMUlFbHVkR1Z5YldWa2FXRjBaU0JEWlhKMGFXWnBZMkYwWlNCQmRYUm9iM0pwZEhrd2dnSWlNQTBHQ1NxR1NJYjNEUUVCQVFVQUE0SUNEd0F3Z2dJS0FvSUNBUUNnL3VMaXU2QmJ6SWZabmVob2FCZXBMVlZRSWVFZ0NVUHhnNmlITkFOdmxSQzNGVEVscmlMSURMSjN6QWt0ZGQzQjFDU3R0RzhzUzR6M1RLbU4xK0MxR1hKUlVaMlRsUFJTYVBCSWhQczN4R0ZSZ3dCVEpwVGtuWTJvWklUcGZvRGVnQUl1WmN2ZkY1cndiY3ZuZG8yU2lDYk5IRnl0RC90SWpXT0orMmE4azRUKzh0QmphQnhSeWdQU1F5Y1I2ZGNpRm8xQVJKS2ZlV1FWN0prYzBuek9kMFQ2SlloMkZqa3l6eDJFSmNhMXp4ODhldEloZlJnN1hNbzNTV0xGNlhKRW9NQkdvVGVBQW5FM29vKzdLYkJtY01ZZmNXR2t3YS9iT3JCTDRHQ0UvdTNPUzl6MHdJb1o4L0V4ZEl2d3ZYZllDckhPN1E3bVcvVEw5VmJuWFFqcVFpVXU2S1VhdzdTblAyVm5xT21XeFp5ZUtHTVBucDFDRE56bGpvOTdOVXErWUJYV05VTXJkRy9haGVtY0tvTFFqNlg5Vk5YcnY1cEUydTRIZHNUSHNYTEUrYmY0Z3ZoV1NQT29KUjA2ZDc3QzBlcHBNR21zZVlUSXBodnJGWWJPa3lVcUozUVBlaDBhbHlSRVJQd1pvN0tXWGJpV3d3VHMyWWEwSVA0bmRWeGZuUEpDQWR5THM1ZFpjQ1B3YVNaY3FLUytydUdxL05DZHB2OWM0cVFsb2c0Y2dQSmFMamR2eWhndHRIeEtGYjhnTHdlbnNFMlI1ajJFS2svZURWU01aSDdETXhBTVZDT3dBWEM3eVUvL2p6eGJNNzlvTFhKS3RHVU9xSTVMcW8xNG9CUTlHTjlqTWFkSDdRSWY5OFdVS3hvSTlqRzJiN1JWVGFWSTYzeFV1UUlEQVFBQm8yWXdaREFkQmdOVkhRNEVGZ1FVYzlibFJiMEREZEVsbWZNNHhuMEMyZnI2N2Vrd0h3WURWUjBqQkJnd0ZvQVV2dDMvNzZwTloxSXFrdWp5MWFXWUVtWnM0Ym93RWdZRFZSMFRBUUgvQkFnd0JnRUIvd0lCQVRBT0JnTlZIUThCQWY4RUJBTUNBWVl3RFFZSktvWklodmNOQVFFTEJRQURnZ0lCQUdnWGhkRmFMdnFZeXpCVHNjMmpyZkpXdm53d1F6dHdraysrUjJ2UjVTa3doeTFrZTUrZnljbWFpd0VSdE91cXFqcTBwSnBGSmlPNjFUMHdsbS92RjJIcXNNTWlidk5nclNDdkd1ckd5Q2RWVEthaFlOS3FIV3NldmhobnFqb0dXU2xtN2hnVno1d3RHUW95SW1KTWEzK3FGdk10T1pTRnBIelNsdGVpbkx1Y1ByQTRFRXVUTmgxUmpSTm1xN0owb0FsMytQRzViSzVEcHlTT2g0algxMTlHN1A5VmhYK2FMVmFuZ1lpOVprQkpnbXg0dG1zZzdDYXFnN1JGMHRJc25UZGFkOXVJK1dLdHkvdnNYRG50Yjh6em9uVGc1OUJoVzN6TWNUMXA2WHV0ejRXeUMwQkhlY3VscSs4THRMTzBHMkR4eHplaWsvVjlaMDNtT1c4YnNjamtQaDVHY1h0d1RkU1ppeWgxZXdHdHlSMEpjajZ2WXFCTGtYUXRmWDVKRVJ1Q3VGY2IxNU5FMU1yM1Y5MWtkSnMxV1BQWTdmY3dnUFZFZEJDYTRZby9Gcnd6b0t1WXFRSUU4am5MRVgrWU9BY1M4VlMxZXVyUFJsN3Y1WlpTTVUyUm5hY3ZYTDlUSi9XazMyS2dVQ09MankyTzNNbWFQWkxuYXNnRFZRR1hPZFA0UTJwcDdUUndqdlIzR0p2TENGUXR2S0JPWk8zNUVodkYwQXdBeGk1UG1Ud1NMM2szemRZbFlBREl5eW8xWU1oaVMvRlF1ZW8wNmR0eVNoc29TUHRtbzdKdGh1czl4S3hveVFWaWgxMVVkRGllUjlaZGlrTlJYODA1dzFqYzVPMERXRmtxOUFLRHhMWUtVa0UvTXh1dlh6WGxzOVJGSFN3S012emZ4YTByIgogICAgICAgICAgIF0sCiAgICAgICAgICAgInVzZSI6InNpZyIKICAgICAgICB9CiAgICAgXQogIH0=
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: f5-license-proxy
+  labels:
+    {{- include "f5-license-proxy.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: f5-license-proxy
+  template:
+    metadata:
+      labels:
+        app: f5-license-proxy
+      annotations:
+        pod.last-updated: {{ now | quote }}
+    spec:
+      securityContext:
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      {{ if .Values.flp.imagePullSecrets }}
+      imagePullSecrets:
+        - name: {{ .Values.flp.imagePullSecrets }}
+      {{ end }}
+      containers:
+        # fLp Container
+        - name: flp
+          image: "{{ .Values.flp.image.repository | required ".Values.flp.image.repository is required." }}/{{ .Values.flp.image.name }}:{{ .Values.flp.image.tag }}"
+          imagePullPolicy: {{ .Values.flp.image.pullPolicy }}
+          ports:
+            - containerPort: {{ .Values.flp.port }}
+          env:
+            - name: VAULT_INITIAL_DELAY_SECS
+              value: "{{ .Values.flp.vaultInitialDelay }}"
+            - name: DB_RETRY_ATTEMPTS
+              value: "{{ .Values.flp.postgresRetryAttempts }}"
+            - name: VAULT_RETRY_ATTEMPTS
+              value: "{{ .Values.flp.vaultRetryAttempts }}"
+            - name: VAULT_CLIENT_CERT_DIR
+              value: "{{ .Values.flp.flpVaultClientDir }}"
+            - name: VAULT_CERT_WATCHER_ENABLED
+              value: "{{ .Values.flp.vaultCertWatcherEnabled }}"
+            - name: VAULT_CERT_WATCHER_INTERVAL_SEC
+              value: "{{ .Values.flp.vaultCertWatcherIntervalSec }}"
+            - name: F5_CERT_URL
+              value: {{ .Values.flp.f5CertUrl }}
+            - name: F5_ENTITLEMENT_URL
+              value: {{ .Values.flp.f5EntitlementUrl }}
+            - name: F5_INITIAL_CONFIG_URL
+              value: {{ .Values.flp.f5InitialConfigUrl }}
+            - name: MODE_OF_OPERATION
+              value: {{ .Values.flp.modeOfOperation }}
+            - name: SIGN_VERIFICATION_CERT_PATH
+              value: {{ .Values.flp.signVerificationCertPath }}
+            - name: VOLUME_PATH
+              value: {{ .Values.flp.volumePath }}
+            - name: DATABASE_VENDOR_NAME
+              value: {{ .Values.flp.databaseVendorName }}
+            - name: PGDATABASE
+              value: {{ .Values.flp.pgDatabase }}
+            - name: PGHOST
+              value:  {{ .Values.flp.pgHost }}
+            - name: PGPORT
+              value: "{{ .Values.postgresql.port }}"
+            - name: PGUSER
+              valueFrom:
+                secretKeyRef:
+                  name: postgresql-secret
+                  key: PGUSER
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgresql-secret
+                  key: PGPASSWORD
+            - name: PGSSLROOTCERT
+              value: /vol/local/pg-certs/ca.crt
+            - name: PGSSLCERT
+              value: /vol/local/pg-certs/tls.crt
+            - name: PGSSLKEY
+              value: /vol/local/pg-certs/tls.key
+            - name: VAULT_ADDR
+              value: {{ .Values.flp.vaultAddr }}
+            - name: VAULT_HOST
+              value: {{ .Values.flp.vaultHost }}
+            - name: VAULT_PORT
+              value: "{{ .Values.vault.vaultPort }}"
+            - name: IS_TLS_ENABLED
+              value: "{{ .Values.flp.isTlsEnabled }}"
+            - name: JWT_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: flp-jwt-secret
+                  key: jwt_secret
+            - name: TLS_CA_CERT
+              value: "{{ .Values.flp.flpServerDir }}/ca.crt"
+            - name: TLS_SERVER_CERT
+              value: "{{ .Values.flp.flpServerDir }}/tls.crt"
+            - name: TLS_SERVER_KEY
+              value: "{{ .Values.flp.flpServerDir }}/tls.key"
+            - name: TLS_SERVER_PORT
+              value: "{{ .Values.flp.port }}"
+            - name: TLS_SERVER_HOST
+              value: "{{ .Values.flp.tlsServerHost }}"
+          {{- if eq (lower (toString ( .Values.flp.f5RootCert))) "true" }}
+            - name: F5_ROOT_CERT_AUTH_FILE_PATH
+              value: "{{ .Values.flp.flpServerDir }}/f5RootSecret/ca.crt"
+            - name: F5_CA_CERT_LOCATION
+              value: "{{ .Values.flp.f5CaCertLocation }}"
+        {{ end }}
+          {{- if eq (lower (toString .Values.flp.isProxyEnabled)) "true" }}
+            - name: IS_PROXY_ENABLED
+              value: "{{ lower (toString ( .Values.flp.isProxyEnabled)) }}"
+            - name: PROXY_HOST
+              valueFrom:
+                secretKeyRef:
+                  name: flp-secret
+                  key: host
+            - name: PROXY_PORT
+              valueFrom:
+                secretKeyRef:
+                  name: flp-secret
+                  key: port
+            - name: PROXY_PROTOCOL
+              valueFrom:
+                secretKeyRef:
+                  name: flp-secret
+                  key: protocol
+          {{ end }}
+          {{- if and (eq (lower (toString .Values.flp.isProxyEnabled)) "true") (eq (lower (toString .Values.flp.isProxyTlsEnabled)) "true") }}
+            - name: IS_PROXY_TLS_ENABLED
+              value: "{{ lower (toString ( .Values.flp.isProxyTlsEnabled)) }}"
+            - name: PROXY_ROOT_CERT_PATH
+              value: "{{ .Values.flp.flpServerDir }}/flpSslSecret/ca.crt"
+          {{ end }}
+          {{- if and (eq (lower (toString .Values.flp.isProxyEnabled)) "true") (eq (lower (toString .Values.flp.isProxyAuthEnabled)) "true") }}
+            - name: IS_PROXY_AUTH_ENABLED
+              value: "{{ lower (toString ( .Values.flp.isProxyAuthEnabled)) }}"
+            - name: PROXY_AUTH_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: flp-secret
+                  key: username
+            - name: PROXY_AUTH_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: flp-secret
+                  key: password
+          {{ end }}
+          resources:
+            requests:
+              cpu: "{{ .Values.flp.resources.requests.cpu }}"
+              memory: "{{ .Values.flp.resources.requests.memory }}"
+            limits:
+              cpu: "{{ .Values.flp.resources.limits.cpu }}"
+              memory: "{{ .Values.flp.resources.limits.memory }}"
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          livenessProbe:
+            httpGet:
+              path: /license-proxy/v1/health
+              port:  {{ .Values.flp.port | int }}
+              scheme: HTTPS
+            initialDelaySeconds: 300
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 3
+          volumeMounts:
+            - name: vault-ssl
+              mountPath: "{{ .Values.vault.vaultSslDir }}"
+            - name: flp-mtls
+              mountPath: "{{ .Values.flp.flpServerDir }}"
+            - name: flp-vault-client-cert
+              mountPath: "{{ .Values.flp.flpVaultClientDir }}"
+            - name: local-storage
+              mountPath: /vol/local/db
+            - name: flp-jwks
+              mountPath: /vol/local/certs
+            - name: postgresql-mtls
+              mountPath: /vol/local/pg-certs
+              readOnly: true
+          {{- if and (eq (lower (toString .Values.flp.isProxyEnabled)) "true") (eq  (lower (toString .Values.flp.isProxyTlsEnabled)) "true") }}
+            - name: flp-ssl-secret
+              mountPath: "{{ .Values.flp.flpServerDir }}/flpSslSecret"
+          {{ end }}
+          {{- if eq (lower (toString .Values.flp.f5RootCert)) "true" }}
+            - name: f5-root-cert
+              mountPath: "{{ .Values.flp.flpServerDir }}/f5RootSecret"
+          {{ end }}
+        # Vault Container
+        - name: vault
+          image: "{{ .Values.vault.image.repository | required ".Values.vault.image.repository is required." }}/{{ .Values.vault.image.name }}:{{ .Values.vault.image.tag }}"
+          imagePullPolicy: "{{ .Values.vault.image.pullPolicy }}"
+          command: [ "vault", "server", "-config=/etc/vault/config/vault.hcl" ]
+          env:
+            - name: VAULT_ADDR
+              value: "{{ .Values.vault.vaultAddr }}"
+            - name: VAULT_CACERT
+              value: "{{ .Values.vault.vaultSslDir }}/ca.crt"
+            - name: VAULT_CLIENT_CERT
+              value: "{{ .Values.vault.vaultSslDir }}/tls.crt"
+            - name: VAULT_CLIENT_KEY
+              value: "{{ .Values.vault.vaultSslDir }}/tls.key"
+          resources:
+            requests:
+              cpu: "{{ .Values.vault.resources.requests.cpu }}"
+              memory: "{{ .Values.vault.resources.requests.memory }}"
+            limits:
+              cpu: "{{ .Values.vault.resources.limits.cpu }}"
+              memory: "{{ .Values.vault.resources.limits.memory }}"
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              add:
+                - IPC_LOCK
+              drop:
+                - ALL
+          volumeMounts:
+            - name: vault-ssl
+              mountPath: "{{ .Values.vault.vaultSslDir }}"
+            - name: vault-data
+              mountPath: "{{ .Values.vault.vaultDataDir }}"
+            - name: vault-config
+              mountPath: "{{ .Values.vault.vaultConfigDir }}"
+
+        # Vault-init Container
+        - name: vault-init
+          image: "{{ .Values.vaultInit.image.repository | required ".Values.vaultInit.image.repository is required." }}/{{ .Values.vaultInit.image.name }}:{{ .Values.vaultInit.image.tag }}"
+          imagePullPolicy: "{{ .Values.vaultInit.image.pullPolicy }}"
+          command: ["sh", "-c", "sh vault-init/unseal.sh & tail -f /dev/null"]
+          env:
+              - name: RETRY_WAIT_TIME
+                value: "{{ .Values.vault.retryWaitTime }}"
+              - name: VAULT_ADDR
+                value: "{{ .Values.vault.vaultAddr }}"
+              - name: VAULT_CACERT
+                value: "{{ .Values.vault.vaultSslDir }}/ca.crt"
+              - name: VAULT_CLIENT_CERT
+                value: "{{ .Values.vault.vaultSslDir }}/tls.crt"
+              - name: VAULT_CLIENT_KEY
+                value: "{{ .Values.vault.vaultSslDir }}/tls.key"
+              - name: CERT_ROTATION_ENABLED
+                value: "{{ .Values.vaultInit.certRotationEnabled }}"
+              - name: CERT_CHECK_INTERVAL
+                value: "{{ .Values.vaultInit.certCheckInterval }}"
+              - name: CERT_RENEW_THRESHOLD_PERCENT
+                value: "{{ .Values.vaultInit.certRenewThresholdPercent }}"
+          resources:
+            requests:
+              cpu: "{{ .Values.vaultInit.resources.requests.cpu }}"
+              memory: "{{ .Values.vaultInit.resources.requests.memory }}"
+            limits:
+              cpu: "{{ .Values.vaultInit.resources.limits.cpu }}"
+              memory: "{{ .Values.vaultInit.resources.limits.memory }}"
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              add:
+                - IPC_LOCK
+              drop:
+                - ALL
+          volumeMounts:
+            - name: vault-ssl
+              mountPath: "{{ .Values.vault.vaultSslDir }}"
+            - name: vault-data
+              mountPath: "{{ .Values.vault.vaultDataDir }}"
+            - name: flp-vault-client-cert
+              mountPath: "{{ .Values.flp.flpVaultClientDir }}"
+            - name: vault-init-tmp
+              mountPath: "/tmp"
+
+
+        # PostgreSQL Container
+        - name: postgresql
+          image: "{{ .Values.postgresql.image.repository | required ".Values.postgresql.image.repository is required." }}/{{ .Values.postgresql.image.name }}:{{ .Values.postgresql.image.tag }}"
+          imagePullPolicy: {{ .Values.postgresql.image.pullPolicy }}
+          ports:
+            - containerPort: {{ .Values.postgresql.port }}
+          env:
+            - name: POSTGRES_DB
+              value: "{{ .Values.postgresql.databaseName }}"
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: postgresql-secret
+                  key: PGUSER
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgresql-secret
+                  key: PGPASSWORD
+          resources:
+            requests:
+              cpu: "{{ .Values.postgresql.resources.requests.cpu }}"
+              memory: "{{ .Values.postgresql.resources.requests.memory }}"
+            limits:
+              cpu: "{{ .Values.postgresql.resources.limits.cpu }}"
+              memory: "{{ .Values.postgresql.resources.limits.memory }}"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          livenessProbe:
+            exec:
+              command:
+                - /bin/sh
+                - -c
+                - "pg_isready -h localhost -U postgres -d postgres -p 5432"
+            initialDelaySeconds: 120
+            periodSeconds: 10
+            failureThreshold: 3
+          volumeMounts:
+            - name: postgresql-mtls
+              mountPath: "{{ .Values.postgresql.sslCertDir }}"
+            - name: postgresql-data
+              mountPath: "{{ .Values.postgresql.DataDir }}" 
+            - name: postgresql-tmp
+              mountPath: "/tmp"
+            - name: postgresql-conf
+              mountPath: "/opt/bitnami/postgresql/conf"
+            - name: postgresql-bitnami-tmp
+              mountPath: "/opt/bitnami/postgresql/tmp"
+      volumes:
+        - name: flp-vault-client-cert
+          persistentVolumeClaim:
+            claimName: "{{ .Values.PersistentVolumesClaim.flpVaultClientDir }}"
+        - name: vault-ssl
+          secret:
+            secretName: vault-ssl-secret
+        - name: vault-data
+          persistentVolumeClaim:
+            claimName: "{{ .Values.PersistentVolumesClaim.vaultDataDir }}"
+        - name: vault-config
+          configMap:
+            name: vault-config
+
+        # PostgreSQL Volumes
+        - name: postgresql-mtls
+          secret:
+            secretName: postgresql-mtls-secret
+        - name: postgresql-data
+          persistentVolumeClaim:
+            claimName: "{{ .Values.PersistentVolumesClaim.postgresqlDataDir }}"
+        - emptyDir: {}
+          name: postgresql-conf
+        - emptyDir: {}
+          name: postgresql-bitnami-tmp
+        - emptyDir: {}
+          name: postgresql-tmp
+        - emptyDir: {}
+          name: vault-init-tmp
+
+        # flp Volumes
+        - name: flp-mtls
+          secret:
+            secretName:  flp-mtls-secret
+        - name: local-storage
+          emptyDir: {}
+        - name: flp-jwks
+          secret:
+            secretName: flp-jwks
+      {{- if and (eq (lower (toString .Values.flp.isProxyEnabled)) "true") (eq (lower (toString .Values.flp.isProxyTlsEnabled)) "true") }}
+        - name: flp-ssl-secret
+          secret:
+            secretName: flp-ssl-secret
+      {{ end }}
+      {{- if and (eq (lower (toString .Values.flp.f5RootCert)) "true") }}
+        - name: f5-root-cert
+          secret:
+            secretName: f5-root-cert
+      {{ end }}
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: postgresql-data-pv
+  annotations:
+   "helm.sh/resource-policy": keep
+  labels:
+    volumeType: postgresql-data-pv
+    {{- include "f5-license-proxy.labels" . | nindent 4 }}
+spec:
+  capacity:
+    storage: 2Gi
+  volumeMode: Filesystem
+  storageClassName: standard
+  persistentVolumeReclaimPolicy: Retain
+  accessModes:
+    - ReadWriteOnce
+  hostPath:
+    path: "{{ .Values.volumes.postgresqlDataDir }}"
+
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: vault-data-pv
+  annotations:
+   "helm.sh/resource-policy": keep
+  labels:
+    volumeType: vault-data-pv
+    {{- include "f5-license-proxy.labels" . | nindent 4 }}
+spec:
+  capacity:
+    storage: 1Gi
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: standard
+  hostPath:
+    path: "{{ .Values.volumes.vaultDataDir }}"
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: flp-vault-client-pv
+  annotations:
+   "helm.sh/resource-policy": keep
+  labels:
+    volumeType: flp-vault-client
+    {{- include "f5-license-proxy.labels" . | nindent 4 }}
+spec:
+  capacity:
+    storage: 1Gi
+  accessModes:
+   - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: standard
+  hostPath:
+    path: "{{ .Values.volumes.flpVaultClientDir }}"
+
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postgresql-data-pvc
+  labels:
+    {{- include "f5-license-proxy.labels" . | nindent 4 }}
+  annotations:
+   "helm.sh/resource-policy": keep
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 2Gi
+  storageClassName: standard
+  selector:
+    matchLabels:
+      volumeType: postgresql-data-pv
+
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: vault-data-pvc
+  labels:
+    {{- include "f5-license-proxy.labels" . | nindent 4 }}
+  annotations:
+   "helm.sh/resource-policy": keep
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+  storageClassName: standard
+  selector:
+    matchLabels:
+      volumeType: vault-data-pv
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: flp-vault-client-pvc
+  labels:
+    {{- include "f5-license-proxy.labels" . | nindent 4 }}
+  annotations:
+   "helm.sh/resource-policy": keep
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+  storageClassName: standard
+  selector:
+    matchLabels:
+      volumeType: flp-vault-client
+

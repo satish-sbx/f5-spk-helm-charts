@@ -1,0 +1,108 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: f5-spk-portlists.k8s.f5net.com
+spec:
+  group: k8s.f5net.com
+  versions:
+    - name: v1
+      served: true
+      storage: true
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - name: Ready
+          jsonPath: .status.conditions[?(@.type=="Programmed")].status
+          type: string
+          description: Current status of this custom resource
+        - name: Message
+          jsonPath: .status.conditions[?(@.type=="Programmed")].message
+          type: string
+          description: Message describing status of this custom resource
+        - name: Age
+          jsonPath: .metadata.creationTimestamp
+          type: date
+          description: Age of this custom resource
+      schema:
+        openAPIV3Schema:
+          type: object
+          required:
+          - spec
+          properties:
+            status:
+              type: object
+              properties:
+                conditions:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      type:
+                        description: Current status of this custom resource
+                        type: string
+                      status:
+                        description: Status of the current condition
+                        type: string
+                      observedGeneration:
+                        type: integer
+                        format: int32
+                        default: 0
+                      reason:
+                        description: reason for the condition status
+                        type: string
+                      message:
+                        description: Message describing status of this custom resource
+                        type: string
+                      lastTransitionTime:
+                        description: latest time when this condition was updated
+                        type: string
+                currentStatus:
+                  description: DEPRECATED Current status of this custom resource
+                  type: string
+                  enum: [DEPLOYING, WAITING, SUCCESS, FAILED]
+                message:
+                  description: DEPRECATED Message describing status of this custom resource
+                  type: string
+                generationId:
+                  description: DEPRECATED
+                  type: integer
+                  format: int32
+                  default: 0
+            spec:
+              type: object
+              description: >
+                Specifies the CRD fields. For a blank/default spec use `spec: {}`
+              properties:
+                ports:
+                  type: array
+                  description: >
+                    Specifies the list of ports list.
+                    Items can be individual ports or port ranges.
+                  minItems: 1
+                  items:
+                    type: string
+                    description: >
+                      Specifies a port or a port range in the ports list.
+                    pattern: "^(6553[0-5]|655[0-2][0-9]|65[0-4][0-9]{2}|6[0-4][0-9]{3}|[1-5][0-9]{4}|[1-9][0-9]{0,3})$|^(6553[0-5]|655[0-2][0-9]|65[0-4][0-9]{2}|6[0-4][0-9]{3}|[1-5][0-9]{4}|[1-9][0-9]{0,3})-(6553[0-5]|655[0-2][0-9]|65[0-4][0-9]{2}|6[0-4][0-9]{3}|[1-5][0-9]{4}|[1-9][0-9]{0,3})$"
+                    maxLength: 128
+                    minLength: 0
+                portLists:
+                  type: array
+                  description: >
+                    Specifies a string which refers to custom resource portlist that consists of either ports or child port lists.
+                  minItems: 1
+                  items:
+                    type: string
+                    description: >
+                      Specifies the name of custom resource (CR) object that is referenced as part of this port list. This enables the creation of nested or aggregated port lists by including other port list objects in the current list.
+                    pattern: "^[0-9a-zA-Z._-]*$"
+                    minLength: 0
+                    maxLength: 255
+  names:
+    kind: F5SPKPortList
+    plural: f5-spk-portlists
+    singular: f5-spk-portlist
+    # shortNames:
+    # - portlist
+  scope: Namespaced
+

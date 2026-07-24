@@ -1,0 +1,36 @@
+{{- if and .Values.customResource.createDefaults (not .Values.customResource.disableScrapeClass) }}
+---
+apiVersion: metrics.f5.net/v1alpha1
+kind: ScrapeClass
+metadata:
+  name: default-scrape-class.{{ .Release.Namespace }}
+spec:
+  {{- if .Values.customResource.allowedNamespaces }}
+  allowedNamespaces:
+  {{- toYaml .Values.customResource.allowedNamespaces | nindent 4 }}
+  {{- end }}
+  {{- if .Values.customResource.controllerNamespace }}
+  controllerNamespace: {{ .Values.customResource.controllerNamespace }}
+  {{- end }}
+  scope: Cluster
+{{- end }}
+---
+{{- if .Values.customResource.createDefaults }}
+apiVersion: metrics.f5.net/v1alpha1
+kind: ScrapeTemplate
+metadata:
+  name: default-scrape-template
+  namespace: {{ .Release.Namespace }}
+  metadata:
+    annotations:
+      io.observer/wildcard-exclude: "bdos_counters_stat,bdos_hist256_stat,bdos_hist64_stat,bdos_signature_corr_stat"
+spec:
+  {{- if not .Values.customResource.disableScrapeClass }}
+  scrapeClass: default-scrape-class.{{ .Release.Namespace }}
+  {{- end }}
+  jobs:
+    - name: default-job
+      table: '*'
+      every: 1m
+      timeout: 1m
+{{- end }}

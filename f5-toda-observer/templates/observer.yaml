@@ -1,0 +1,13 @@
+{{- $wholeValues := include "wholeValues" . | fromYaml }}
+
+{{- range $wholeValues.topology }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .name }}-config
+  namespace: {{ $wholeValues.release.Namespace }}
+data:
+  config.yaml: |-
+{{ toYaml .config | indent 4 }}
+{{- end }}

@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cwc-state-cm
+data:
+  # Send telemetry report API arguments
+  next_observation_start_time: ""
+  next_observation_end_time: ""
+  next_operating_environment: ""
+  next_metrics_data: ""
+  curr_metrics_data: ""
+  curr_observation_end_time: ""
+  curr_observation_start_time: ""
+  curr_operating_environment: ""

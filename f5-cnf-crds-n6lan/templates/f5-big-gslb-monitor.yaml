@@ -1,0 +1,755 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: f5-big-gslb-monitors.k8s.f5net.com
+spec:
+  group: k8s.f5net.com
+  versions:
+    - name: v1
+      served: true
+      storage: true
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - name: Ready
+          jsonPath: .status.conditions[?(@.type=="Programmed")].status
+          type: string
+          description: Current status of this custom resource
+        - name: Message
+          jsonPath: .status.conditions[?(@.type=="Programmed")].message
+          type: string
+          description: Message describing status of this custom resource
+        - name: Age
+          jsonPath: .metadata.creationTimestamp
+          type: date
+          description: Age of this custom resource
+      schema:
+        openAPIV3Schema:
+          type: object
+          required:
+            - spec
+          properties:
+            status:
+              type: object
+              properties:
+                conditions:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      type:
+                        description: Current status of this custom resource
+                        type: string
+                      status:
+                        description: Status of the current condition
+                        type: string
+                      observedGeneration:
+                        type: integer
+                        format: int32
+                        default: 0
+                      reason:
+                        description: reason for the condition status
+                        type: string
+                      message:
+                        description: Message describing status of this custom resource
+                        type: string
+                      lastTransitionTime:
+                        description: latest time when this condition was updated
+                        type: string
+                currentStatus:
+                  description: DEPRECATED Current status of this custom resource
+                  type: string
+                  enum: [DEPLOYING, WAITING, SUCCESS, FAILED]
+                message:
+                  description: DEPRECATED Message describing status of this custom resource
+                  type: string
+                generationId:
+                  description: DEPRECATED
+                  type: integer
+                  format: int32
+                  default: 0
+            spec:
+              type: object
+              description: >
+                Defines the CRD configuration. If set to `spec: {}`, default behavior is applied.
+                Child resources can override these defaults. For example, a Virtual Server will use the GSLB Server's
+                monitor unless a custom one is specified, and a GSLB Pool's member will inherit the Virtual Server's monitor
+                unless explicitly overridden.
+              required:
+                - type
+              properties:
+                type:
+                  type: string
+                  enum: [bigip, gateway-icmp, http, https, tcp, tcp-half-open, udp]
+                  default: bigip
+                  minLength: 0
+                  maxLength: 255
+                  description: >
+                    Specifies the type of the GSLB Monitor.
+                    Type of monitor can be one of bigip, gateway-icmp, http, https, tcp, tcp-half-open, or udp.
+                destination:
+                  type: object
+                  default: {}
+                  description: >
+                    Specifies the IP address and service port of the resource that is the destination of
+                    this GSLB Monitor.
+                  properties:
+                    address:
+                      type: string
+                      minLength: 0
+                      maxLength: 45
+                      default: ""
+                      oneOf:
+                        - pattern: '^(([0-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-5])\.){3}([0-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-5])$'
+                        - pattern: "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$"
+                        - pattern: "^$"
+                      description: >
+                        Specifies the IP address of the resource that is the destination of
+                        this GSLB Monitor. It overrides the destination address in the Virtual Server or GSLB Pool's member.
+                    port:
+                      type: integer
+                      default: 0
+                      minimum: 0
+                      maximum: 65535
+                      description: >
+                        Specifies the service port of the resource that is the destination of
+                        this GSLB Monitor. It overrides the destination port in the Virtual Server or GSLB Pool's member.
+                bigip:
+                  type: object
+                  default: {}
+                  description: >
+                    The BIG-IP monitor is a GSLB monitor that gathers performance metrics from Core BIG-IP.
+                  properties:
+                    interval:
+                      type: integer
+                      default: 30
+                      minimum: 1
+                      maximum: 86400
+                      description: >
+                        Specifies, in seconds, the frequency at which the system issues the monitor check.
+                    timeout:
+                      type: integer
+                      default: 90
+                      minimum: 1
+                      maximum: 86400
+                      description: >
+                        Specifies the maximum amount of time that the GSLB Engine will wait for a Prober
+                        to send a probe reply before marking a target down with a reason of 'timed out'.
+                    ignoreDownResponse:
+                      type: boolean
+                      default: false
+                      enum: [true, false]
+                      description: >
+                        Specifies whether the monitor ignores down responses for the duration of the monitor
+                        timeout. The monitor timeout period is measured from the time of the last 'up' response.
+                gatewayIcmp:
+                  type: object
+                  default: {}
+                  description: >
+                    This type of GSLB Monitor issues ICMP echo requests (commonly called pings)
+                    to target hosts and waits for an echo reply response.
+                  properties:
+                    interval:
+                      type: integer
+                      default: 30
+                      minimum: 1
+                      maximum: 86400
+                      description: >
+                        Specifies, in seconds, the frequency at which the system issues the monitor check.
+                    timeout:
+                      type: integer
+                      default: 120
+                      minimum: 1
+                      maximum: 86400
+                      description: >
+                        Specifies the maximum amount of time that the GSLB Engine will wait for a Prober
+                        to send a probe reply before marking a target down with a reason of 'timed out'.
+                    probeInterval:
+                      type: integer
+                      default: 1
+                      minimum: 0
+                      maximum: 4294967295
+                      description: >
+                        Specifies the number of seconds the Prober process waits before
+                        sending out a subsequent probe attempt when a probe fails and multiple
+                        probe attempts have been requested. This field requires the usage of
+                        a 'recv' Receive String, otherwise only one probe attempt occurs.
+                    probeTimeout:
+                      type: integer
+                      default: 5
+                      minimum: 0
+                      maximum: 4294967295
+                      description: >
+                        Specifies the maximum amount of time that the Prober will wait for a
+                        response from the target before informing the GSLB Engine of the result of the monitor probe.
+                    probeAttempts:
+                      type: integer
+                      default: 3
+                      minimum: 0
+                      maximum: 4294967295
+                      description: >
+                        Specifies the number of times the Prober attempts to probe the host server,
+                        after which the system considers the host server down or unavailable. This field
+                        requires the usage of a Receive String, otherwise only one probe attempt occurs.
+                    ignoreDownResponse:
+                      type: boolean
+                      default: false
+                      enum: [true, false]
+                      description: >
+                        Specifies whether the monitor ignores down responses for the duration of the monitor
+                        timeout. The monitor timeout period is measured from the time of the last 'up' response.
+                    transparent:
+                      type: boolean
+                      default: false
+                      enum: [true, false]
+                      description: >
+                        Specifies whether the monitor operates in transparent mode. A monitor in
+                        transparent mode directs traffic through the associated GSLB Pool's members or
+                        nodes (usually a router or firewall) to the destination (that is,
+                        it probes the 'address' and 'port' combination specified in the monitor).
+                        If the monitor cannot successfully reach the specified destination, the GSLB Pool's
+                        member or node through which the monitor traffic was sent is marked down.
+                http:
+                  type: object
+                  default: {}
+                  description: >
+                    This type of GSLB Monitor verifies the HTTP service by attempting to receive specific content
+                    from a Web page.
+                  properties:
+                    interval:
+                      type: integer
+                      default: 30
+                      minimum: 1
+                      maximum: 86400
+                      description: >
+                        Specifies, in seconds, the frequency at which the system issues the monitor check.
+                    timeout:
+                      type: integer
+                      default: 120
+                      minimum: 1
+                      maximum: 86400
+                      description: >
+                        Specifies the maximum amount of time that the GSLB Engine will wait for a Prober
+                        to send a probe reply before marking a target down with a reason of 'timed out'.
+                    probeTimeout:
+                      type: integer
+                      default: 5
+                      minimum: 0
+                      maximum: 4294967295
+                      description: >
+                        Specifies the maximum amount of time that the Prober will wait for a
+                        response from the target before informing the GSLB Engine of the result of the monitor probe.
+                    ignoreDownResponse:
+                      type: boolean
+                      default: false
+                      enum: [true, false]
+                      description: >
+                        Specifies whether the monitor ignores down responses for the duration of the monitor
+                        timeout. The monitor timeout period is measured from the time of the last 'up' response.
+                    sendString:
+                      type: string
+                      default: "GET /"
+                      minLength: 1
+                      maxLength: 255
+                      pattern: ".*"
+                      description: >
+                        Specifies the text string that the monitor sends to the target object.
+                    receiveString:
+                      type: string
+                      default: ""
+                      minLength: 0
+                      maxLength: 255
+                      pattern: ".*"
+                      description: >
+                        Specifies the regular expression representing the text string that the monitor
+                        looks for in the returned resource. The most common receive expressions contain
+                        a text string that is included in an HTML file on your site. The text string
+                        can be regular text, HTML tags, or image names. GSLB versions of the HTTP, HTTPS,
+                        and TCP monitors perform case-sensitive regular expression matching.
+                        However, LTM versions of the same monitors perform case-insensitive regular expression matching.
+                    statusCode:
+                      type: string
+                      default: ""
+                      minLength: 0
+                      maxLength: 255
+                      pattern: '(^$)|^(\b[1-9][0-9xX]{2}\b\s+)*\b[1-9][0-9xX]{2}\b$'
+                      description: >
+                        Specifies the status codes that the monitor looks for in the returned resource.
+                        The default value is none. The status code can be a number within the range
+                        100-999. Multiple values can be specified in a space separated, quoted string
+                        like "200 300". Users can also specify wildcard values like "2XX 4xx 300".
+                        If you do not specify a value for send, recv and recvStatusCode options,
+                        the monitor performs a simple service check and connect only.
+                    secretRef:
+                      type: object
+                      description: >
+                        Reference to a Kubernetes Secret containing authentication credentials for HTTP monitoring.
+                        The Kubernetes Secret must be in the same namespace as the monitor.
+                      properties:
+                        name:
+                          type: string
+                          minLength: 1
+                          maxLength: 253
+                          pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$'
+                          description: >
+                            Specifies the name of the Kubernetes Secret containing the authentication credentials.
+                        usernameField:
+                          type: string
+                          default: "username"
+                          minLength: 0
+                          maxLength: 255
+                          pattern: ".*"
+                          description: >
+                            Specifies the field name in the referenced Kubernetes Secret that contains the username.
+                            If not specified, defaults to 'username'.
+                        passwordField:
+                          type: string
+                          default: "password"
+                          minLength: 0
+                          maxLength: 255
+                          pattern: ".*"
+                          description: >
+                            Specifies the field name in the referenced Kubernetes Secret that contains the password.
+                            If not specified, defaults to 'password'.
+                      required:
+                        - name
+                    reverse:
+                      type: boolean
+                      default: false
+                      enum: [true, false]
+                      description: >
+                        Specifies whether the monitor operates in reverse mode.
+                        When the monitor is in reverse mode, a successful check marks the monitored
+                        object down instead of up. You can use the Reverse mode only if you configure
+                        'sendString' and 'receiveString' options.
+                    transparent:
+                      type: boolean
+                      default: false
+                      enum: [true, false]
+                      description: >
+                        Specifies whether the monitor operates in transparent mode. A monitor in
+                        transparent mode directs traffic through the associated GSLB Pool's members or
+                        nodes (usually a router or firewall) to the destination (that is,
+                        it probes the 'address' and 'port' combination specified in the monitor).
+                        If the monitor cannot successfully reach the specified destination, the GSLB Pool's
+                        member or node through which the monitor traffic was sent is marked down.
+                https:
+                  type: object
+                  default: {}
+                  description: >
+                    This type of GSLB Monitor verifies the HTTPS service by attempting to receive specific
+                    content from a payload protected by Secure Socket Layer (SSL) encryption.
+                  properties:
+                    interval:
+                      type: integer
+                      default: 30
+                      minimum: 1
+                      maximum: 86400
+                      description: >
+                        Specifies, in seconds, the frequency at which the system issues the monitor check.
+                    timeout:
+                      type: integer
+                      default: 120
+                      minimum: 1
+                      maximum: 86400
+                      description: >
+                        Specifies the maximum amount of time that the GSLB Engine will wait for a Prober
+                        to send a probe reply before marking a target down with a reason of 'timed out'.
+                    probeTimeout:
+                      type: integer
+                      default: 5
+                      minimum: 0
+                      maximum: 4294967295
+                      description: >
+                        Specifies the maximum amount of time that the Prober will wait for a
+                        response from the target before informing the GSLB Engine of the result of the monitor probe.
+                    ignoreDownResponse:
+                      type: boolean
+                      default: false
+                      enum: [true, false]
+                      description: >
+                        Specifies whether the monitor ignores down responses for the duration of the monitor
+                        timeout. The monitor timeout period is measured from the time of the last 'up' response.
+                    sendString:
+                      type: string
+                      default: "GET /"
+                      minLength: 1
+                      maxLength: 255
+                      pattern: ".*"
+                      description: >
+                        Specifies the text string that the monitor sends to the target object.
+                    receiveString:
+                      type: string
+                      default: ""
+                      minLength: 0
+                      maxLength: 255
+                      pattern: ".*"
+                      description: >
+                        Specifies the regular expression representing the text string that the monitor
+                        looks for in the returned resource. The most common receive expressions contain
+                        a text string that is included in an HTML file on your site. The text string
+                        can be regular text, HTML tags, or image names. GSLB versions of the HTTP, HTTPS,
+                        and TCP monitors perform case-sensitive regular expression matching.
+                        However, LTM versions of the same monitors perform case-insensitive regular expression matching.
+                    statusCode:
+                      type: string
+                      default: ""
+                      minLength: 0
+                      maxLength: 255
+                      pattern: '(^$)|^(\b[1-9][0-9xX]{2}\b\s+)*\b[1-9][0-9xX]{2}\b$'
+                      description: >
+                        Specifies the status codes that the monitor looks for in the returned resource.
+                        The default value is none. The status code can be a number within the range
+                        100-999. Multiple values can be specified in a space separated, quoted string
+                        like "200 300". Users can also specify wildcard values like "2XX 4xx 300".
+                        If you do not specify a value for send, recv and recvStatusCode options,
+                        the monitor performs a simple service check and connect only.
+                    cipherList:
+                      type: string
+                      default: DEFAULT:!EXPORT
+                      minLength: 1
+                      maxLength: 255
+                      pattern: ".*"
+                      description: >
+                        Specifies the list of ciphers for this monitor. The default list is DEFAULT:+SHA:+3DES:+kEDH:!EXPORT.
+                    secretRef:
+                      type: object
+                      description: >
+                        Reference to a Kubernetes Secret containing authentication credentials for HTTPS monitoring.
+                        The Kubernetes Secret must be in the same namespace as the GSLB Monitor.
+                      properties:
+                        name:
+                          type: string
+                          minLength: 1
+                          maxLength: 253
+                          pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$'
+                          description: >
+                            Specifies the name of the Kubernetes Secret containing the authentication credentials.
+                        usernameField:
+                          type: string
+                          default: "username"
+                          minLength: 0
+                          maxLength: 255
+                          pattern: ".*"
+                          description: >
+                            Specifies the field name in the referenced Kubernetes Secret that contains the username.
+                            If not specified, defaults to 'username'.
+                        passwordField:
+                          type: string
+                          default: "password"
+                          minLength: 0
+                          maxLength: 255
+                          pattern: ".*"
+                          description: >
+                            Specifies the field name in the referenced Kubernetes Secret that contains the password.
+                            If not specified, defaults to 'password'.
+                      required:
+                        - name
+                    compatibility:
+                      type: boolean
+                      default: true
+                      enum: [true, false]
+                      description: >
+                        Specifies, when enabled, that the SSL options setting (in OpenSSL) is set to ALL.
+                    clientCertificate:
+                      type: string
+                      enum: ["", ca-bundle.crt, default.crt, f5-ca-bundle.crt, f5-irule.crt]
+                      default: ""
+                      minLength: 0
+                      maxLength: 255
+                      description: >
+                        Specifies a fully-qualified path for a client certificate that the monitor sends to the target SSL server.
+                    clientKey:
+                      type: string
+                      enum: ["", default.key, f5-api_com.key]
+                      default: ""
+                      minLength: 0
+                      maxLength: 255
+                      description: >
+                        Specifies a key for a client certificate that the monitor sends to the target SSL server.
+                    sniServerName:
+                      type: string
+                      default: ""
+                      minLength: 0
+                      maxLength: 255
+                      pattern: ".*"
+                      description: >
+                        Specifies the SNI server name that the GSLB Monitor sends to the target object.
+                    reverse:
+                      type: boolean
+                      default: false
+                      enum: [true, false]
+                      description: >
+                        Specifies whether the monitor operates in reverse mode.
+                        When the monitor is in reverse mode, a successful check marks the monitored
+                        object down instead of up. You can use the Reverse mode only if you configure
+                        'sendString' and 'receiveString' options.
+                    transparent:
+                      type: boolean
+                      default: false
+                      enum: [true, false]
+                      description: >
+                        Specifies whether the monitor operates in transparent mode. A monitor in
+                        transparent mode directs traffic through the associated GSLB Pool's members or
+                        nodes (usually a router or firewall) to the destination (that is,
+                        it probes the 'address' and 'port' combination specified in the monitor).
+                        If the monitor cannot successfully reach the specified destination, the GSLB Pool's
+                        member or node through which the monitor traffic was sent is marked down.
+                tcp:
+                  type: object
+                  default: {}
+                  description: >
+                    This type of GSLB Monitor verifies the health of servers by performing a
+                    with the server and then promptly closing the connection.
+                  properties:
+                    interval:
+                      type: integer
+                      default: 30
+                      minimum: 1
+                      maximum: 86400
+                      description: >
+                        Specifies, in seconds, the frequency at which the system issues the monitor check.
+                    timeout:
+                      type: integer
+                      default: 120
+                      minimum: 1
+                      maximum: 86400
+                      description: >
+                        Specifies the maximum amount of time that the GSLB Engine will wait for a Prober
+                        to send a probe reply before marking a target down with a reason of 'timed out'.
+                    probeTimeout:
+                      type: integer
+                      default: 5
+                      minimum: 0
+                      maximum: 4294967295
+                      description: >
+                        Specifies the maximum amount of time that the Prober will wait for a
+                        response from the target before informing the GSLB Engine of the result of the monitor probe.
+                    ignoreDownResponse:
+                      type: boolean
+                      default: false
+                      enum: [true, false]
+                      description: >
+                        Specifies whether the monitor ignores down responses for the duration of the monitor
+                        timeout. The monitor timeout period is measured from the time of the last 'up' response.
+                    sendString:
+                      type: string
+                      default: ""
+                      minLength: 0
+                      maxLength: 255
+                      pattern: ".*"
+                      description: >
+                        Specifies the text string that the monitor sends to the target object.
+                    receiveString:
+                      type: string
+                      default: ""
+                      minLength: 0
+                      maxLength: 255
+                      pattern: ".*"
+                      description: >
+                        Specifies the regular expression representing the text string that the monitor
+                        looks for in the returned resource. The most common receive expressions contain
+                        a text string that is included in an HTML file on your site. The text string
+                        can be regular text, HTML tags, or image names. GSLB versions of the HTTP, HTTPS,
+                        and TCP monitors perform case-sensitive regular expression matching.
+                        However, LTM versions of the same monitors perform case-insensitive regular expression matching.
+                    reverse:
+                      type: boolean
+                      default: false
+                      enum: [true, false]
+                      description: >
+                        Specifies whether the monitor operates in reverse mode.
+                        When the monitor is in reverse mode, a successful check marks the monitored
+                        object down instead of up. You can use the Reverse mode only if you configure
+                        'sendString' and 'receiveString' options.
+                    transparent:
+                      type: boolean
+                      default: false
+                      enum: [true, false]
+                      description: >
+                        Specifies whether the monitor operates in transparent mode. A monitor in
+                        transparent mode directs traffic through the associated GSLB Pool's members or
+                        nodes (usually a router or firewall) to the destination (that is,
+                        it probes the 'address' and 'port' combination specified in the monitor).
+                        If the monitor cannot successfully reach the specified destination, the GSLB Pool's
+                        member or node through which the monitor traffic was sent is marked down.
+                tcpHalfOpen:
+                  type: object
+                  default: {}
+                  description: >
+                    This type of GSLB Monitor performs a health check by sending a TCP SYN packet to a GSLB Pool's member
+                    and verifying a SYN-ACK response, without completing the full three-way handshake.
+                  properties:
+                    interval:
+                      type: integer
+                      default: 30
+                      minimum: 1
+                      maximum: 86400
+                      description: >
+                        Specifies, in seconds, the frequency at which the system issues the monitor check.
+                    timeout:
+                      type: integer
+                      default: 120
+                      minimum: 1
+                      maximum: 86400
+                      description: >
+                        Specifies the maximum amount of time that the GSLB Engine will wait for a Prober
+                        to send a probe reply before marking a target down with a reason of 'timed out'.
+                    probeInterval:
+                      type: integer
+                      default: 1
+                      minimum: 0
+                      maximum: 4294967295
+                      description: >
+                        Specifies the number of seconds the Prober process waits before
+                        sending out a subsequent probe attempt when a probe fails and multiple
+                        probe attempts have been requested. This field requires the usage of
+                        a 'revc' Receive String, otherwise only one probe attempt occurs.
+                    probeTimeout:
+                      type: integer
+                      default: 5
+                      minimum: 0
+                      maximum: 4294967295
+                      description: >
+                        Specifies the maximum amount of time that the Prober will wait for a
+                        response from the target before informing the GSLB Engine of the result of the monitor probe.
+                    probeAttempts:
+                      type: integer
+                      default: 3
+                      minimum: 0
+                      maximum: 4294967295
+                      description: >
+                        Specifies the number of times the Prober attempts to probe the host server,
+                        after which the system considers the host server down or unavailable. This field
+                        requires the usage of a Receive String, otherwise only one probe attempt occurs.
+                    ignoreDownResponse:
+                      type: boolean
+                      default: false
+                      enum: [true, false]
+                      description: >
+                        Specifies whether the monitor ignores down responses for the duration of the monitor
+                        timeout. The monitor timeout period is measured from the time of the last 'up' response.
+                    transparent:
+                      type: boolean
+                      default: false
+                      enum: [true, false]
+                      description: >
+                        Specifies whether the monitor operates in transparent mode. A monitor in
+                        transparent mode directs traffic through the associated GSLB Pool's members or
+                        nodes (usually a router or firewall) to the destination (that is,
+                        it probes the 'address' and 'port' combination specified in the monitor).
+                        If the monitor cannot successfully reach the specified destination, the GSLB Pool's
+                        member or node through which the monitor traffic was sent is marked down.
+                udp:
+                  type: object
+                  default: {}
+                  description: >
+                    This type of GSLB Monitor verifies the UDP service by attempting to send UDP packets to a GSLB Pool,
+                    GSLB Pool's member, or Virtual Server, and receiving a reply.
+                  properties:
+                    interval:
+                      type: integer
+                      default: 30
+                      minimum: 1
+                      maximum: 86400
+                      description: >
+                        Specifies, in seconds, the frequency at which the system issues the monitor check.
+                    timeout:
+                      type: integer
+                      default: 120
+                      minimum: 1
+                      maximum: 86400
+                      description: >
+                        Specifies the maximum amount of time that the GSLB Engine will wait for a Prober
+                        to send a probe reply before marking a target down with a reason of 'timed out'.
+                    probeInterval:
+                      type: integer
+                      default: 1
+                      minimum: 0
+                      maximum: 4294967295
+                      description: >
+                        Specifies the number of seconds the Prober process waits before
+                        sending out a subsequent probe attempt when a probe fails and multiple
+                        probe attempts have been requested. This field requires the usage of
+                        a 'revc' Receive String, otherwise only one probe attempt occurs.
+                    probeTimeout:
+                      type: integer
+                      default: 10
+                      minimum: 0
+                      maximum: 4294967295
+                      description: >
+                        Specifies the maximum amount of time that the Prober will wait for a
+                        response from the target before informing the GSLB Engine of the result of the monitor probe.
+                    probeAttempts:
+                      type: integer
+                      default: 3
+                      minimum: 0
+                      maximum: 4294967295
+                      description: >
+                        Specifies the number of times the Prober attempts to probe the host server,
+                        after which the system considers the host server down or unavailable. This field
+                        requires the usage of a Receive String, otherwise only one probe attempt occurs.
+                    ignoreDownResponse:
+                      type: boolean
+                      default: false
+                      enum: [true, false]
+                      description: >
+                        Specifies whether the monitor ignores down responses for the duration of the monitor
+                        timeout. The monitor timeout period is measured from the time of the last 'up' response.
+                    sendString:
+                      type: string
+                      default: "default send string"
+                      minLength: 0
+                      maxLength: 255
+                      pattern: ".*"
+                      description: >
+                        Specifies the text string that the monitor sends to the target object.
+                    receiveString:
+                      type: string
+                      default: ""
+                      minLength: 0
+                      maxLength: 255
+                      pattern: ".*"
+                      description: >
+                        Specifies the regular expression representing the text string that the monitor
+                        looks for in the returned resource. The most common receive expressions contain
+                        a text string that is included in an HTML file on your site. The text string
+                        can be regular text, HTML tags, or image names. GSLB versions of the HTTP, HTTPS,
+                        and TCP monitors perform case-sensitive regular expression matching.
+                        However, LTM versions of the same monitors perform case-insensitive regular expression matching.
+                    reverse:
+                      type: boolean
+                      default: false
+                      enum: [true, false]
+                      description: >
+                        Specifies whether the monitor operates in reverse mode.
+                        When the monitor is in reverse mode, a successful check marks the monitored
+                        object down instead of up. You can use the Reverse mode only if you configure
+                        'sendString' and 'receiveString' options.
+                    transparent:
+                      type: boolean
+                      default: false
+                      enum: [true, false]
+                      description: >
+                        Specifies whether the monitor operates in transparent mode. A monitor in
+                        transparent mode directs traffic through the associated GSLB Pool's members or
+                        nodes (usually a router or firewall) to the destination (that is,
+                        it probes the 'address' and 'port' combination specified in the monitor).
+                        If the monitor cannot successfully reach the specified destination, the GSLB Pool's
+                        member or node through which the monitor traffic was sent is marked down.
+                    debug:
+                      type: boolean
+                      default: false
+                      enum: [true, false]
+                      description: >
+                        Specifies whether the monitor sends error messages and additional information
+                        to a log file created and labeled specifically for this monitor. You can use
+                        the log information to help diagnose and troubleshoot unsuccessful health checks.
+
+  names:
+    kind: F5BigGslbMonitor
+    plural: f5-big-gslb-monitors
+    singular: f5-big-gslb-monitor
+    shortNames:
+      - gslbmon
+  scope: Namespaced

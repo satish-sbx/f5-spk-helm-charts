@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "afm.logsConfigName" . }}
+  labels:
+    logging.f5.com/loglevel-name: {{ include "afm.name" . }}
+  annotations:
+    logging.f5.com/containers: {{ .Values.afm.pccd.name }}
+data:
+  .minlevel.yaml: |
+{{- $cm := (lookup "v1" "ConfigMap" .Release.Namespace (include "afm.logsConfigName" .)) }}
+{{- $existing := "" }}
+{{- if $cm }}
+  {{- if hasKey $cm.data ".minlevel.yaml" }}
+    {{- $existing = index $cm.data ".minlevel.yaml" }}
+  {{- end }}
+{{- end }}
+{{ $existing | trim | indent 4 }}

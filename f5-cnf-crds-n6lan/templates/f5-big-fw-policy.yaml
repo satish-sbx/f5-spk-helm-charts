@@ -1,0 +1,389 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: "CustomResourceDefinition"
+metadata:
+  name: f5-big-fw-policies.k8s.f5net.com
+spec:
+  group: k8s.f5net.com
+  versions:
+    - name: v1
+      served: true
+      storage: true
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - name: Ready
+          jsonPath: .status.conditions[?(@.type=="Programmed")].status
+          type: string
+          description: Current status of this custom resource
+        - name: Message
+          jsonPath: .status.conditions[?(@.type=="Programmed")].message
+          type: string
+          description: Message describing status of this custom resource
+        - name: Age
+          jsonPath: .metadata.creationTimestamp
+          type: date
+          description: Age of this custom resource
+      schema:
+        openAPIV3Schema:
+          type: object
+          properties:
+            status:
+              type: object
+              properties:
+                conditions:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      type:
+                        description: Current status of this custom resource
+                        type: string
+                      status:
+                        description: Status of the current condition
+                        type: string
+                      observedGeneration:
+                        type: integer
+                        format: int32
+                        default: 0
+                      reason:
+                        description: reason for the condition status
+                        type: string
+                      message:
+                        description: Message describing status of this custom resource
+                        type: string
+                      lastTransitionTime:
+                        description: latest time when this condition was updated
+                        type: string
+                currentStatus:
+                  description: DEPRECATED Current status of this custom resource
+                  type: string
+                  enum: [DEPLOYING, WAITING, SUCCESS, FAILED]
+                message:
+                  description: DEPRECATED Message describing status of this custom resource
+                  type: string
+                generationId:
+                  description: DEPRECATED
+                  type: integer
+                  format: int32
+                  default: 0
+            spec:
+              type: object
+              properties:
+                description:
+                  type: string
+                  default: ""
+                rule:
+                  type: array
+                  default: []
+                  items:
+                    type: object
+                    required:
+                       - name
+                    # Either action or ruleList is required;
+                    # ruleList and other attributes are mutually exclusive.
+                    oneOf:
+                      - properties:
+                          ruleList:
+                            maxLength: 0
+                          action:
+                            minLength: 1
+                      - properties:
+                          ruleList:
+                            minLength: 1
+                          action:
+                            maxLength: 0
+                          source:
+                            properties:
+                              vlans:
+                                maxItems: 0
+                              zones:
+                                maxItems: 0
+                              addresses:
+                                maxItems: 0
+                              addressLists:
+                                maxItems: 0
+                              ports:
+                                maxItems: 0
+                              portLists:
+                                maxItems: 0
+                              geos:
+                                maxItems: 0
+                              fqdns:
+                                maxItems: 0
+                          destination:
+                            properties:
+                              zones:
+                                maxItems: 0
+                              addresses:
+                                maxItems: 0
+                              addressLists:
+                                maxItems: 0
+                              ports:
+                                maxItems: 0
+                              portLists:
+                                maxItems: 0
+                              geos:
+                                maxItems: 0
+                              fqdns:
+                                maxItems: 0
+                          # Default values if not specified in the CR.
+                          logging:
+                            enum: [false]
+                          ipProtocol:
+                            enum: ["any"]
+                          servicePolicy:
+                            maxLength: 0
+                    # If ipProtocol is not tcp/udp/sctp,
+                    # ports/portlists should be not configured
+                    anyOf:
+                      - properties:
+                          ipProtocol:
+                            enum: ["3pc","a/n","ah","any","argus","aris","ax.25","bbn-rcc",
+                               "bna","br-sat-mon","cbt","cftp","chaos","compaq-peer",
+                               "cphb","cpnx","crdup","crtp","dccp","dcn","ddp","ddx",
+                               "dgp","dsr","egp","eigrp","emcon","encap","esp","etherip",
+                               "fc","fire","ggp","gmtp","gre","hmp","hopopt","i-nlsp",
+                               "iatp","icmp","idpr","idpr-cmtp","idrp","ifmp","igmp",
+                               "igp","il","ip","ipcomp","ipcv","ipip","iplt","ippc",
+                               "ipv6","ipv6-frag","ipv6-icmp","ipv6-nonxt","ipv6-opts",
+                               "ipv6-route","ipx-in-ip","irtp","isis","iso-ip","iso-tp4",
+                               "kryptolan","l2tp","larp","leaf-1","leaf-2","merit-inp",
+                               "mfe-nsp","micp","mobile","mpls-in-ip","mtp","mux","narp",
+                               "netblt","nsfnet-igp","nvp","ospf","pgm","pim","pipe","pnni",
+                               "prm","ptp","pup","pvp","qnx","rdp","rsvp","rsvp-e2e-ignore",
+                               "rvd","sat-expak","sat-mon","scc-sp","scps","sdrp",
+                               "secure-vmtp","skip","sm","smp","snp","sprite-rpc","sps",
+                               "srp","sscopmce","st","stp","sun-nd","swipe","tcf",
+                               "tlsp","tp++","trunk-1","trunk-2","ttp","udplite",
+                               "uti","vines","visa","vmtp","vrrp","wb-expak","wb-mon",
+                               "wsn","xnet","xns-idp","xtp"]
+                          source:
+                            properties:
+                              ports:
+                                maxItems: 0
+                              portLists:
+                                maxItems: 0
+                          destination:
+                            properties:
+                              ports:
+                                maxItems: 0
+                              portLists:
+                                maxItems: 0
+                      - properties:
+                          ipProtocol:
+                            enum: ["tcp", "udp", "sctp"]
+                          source:
+                            properties:
+                              ports:
+                                minItems: 0
+                              portLists:
+                                minItems: 0
+                          destination:
+                            properties:
+                              ports:
+                                minItems: 0
+                              portLists:
+                                minItems: 0
+                    # If a rule specifies any VLAN ZONE (either source or destination)
+                    # then the rule cannot specify source VLANs
+                    anyOf:
+                      - properties:
+                          source:
+                            properties:
+                              vlans:
+                                minItems: 0
+                              zones:
+                                maxItems: 0
+                          destination:
+                            properties:
+                              zones:
+                                maxItems: 0
+                      - properties:
+                          source:
+                            properties:
+                              vlans:
+                                maxItems: 0
+                              zones:
+                                minItems: 0
+                          destination:
+                            properties:
+                              zones:
+                                minItems: 0
+                    properties:
+                      name:
+                        type: string
+                        maxLength: 255
+                        pattern: "^[0-9a-zA-Z._-]+$"
+                      description:
+                        type: string
+                        default: ""
+                      ipProtocol:
+                        type: string
+                        default: "any"
+                        enum: ["3pc","a/n","ah","any","argus","aris","ax.25","bbn-rcc",
+                               "bna","br-sat-mon","cbt","cftp","chaos","compaq-peer",
+                               "cphb","cpnx","crdup","crtp","dccp","dcn","ddp","ddx",
+                               "dgp","dsr","egp","eigrp","emcon","encap","esp","etherip",
+                               "fc","fire","ggp","gmtp","gre","hmp","hopopt","i-nlsp",
+                               "iatp","icmp","idpr","idpr-cmtp","idrp","ifmp","igmp",
+                               "igp","il","ip","ipcomp","ipcv","ipip","iplt","ippc",
+                               "ipv6","ipv6-frag","ipv6-icmp","ipv6-nonxt","ipv6-opts",
+                               "ipv6-route","ipx-in-ip","irtp","isis","iso-ip","iso-tp4",
+                               "kryptolan","l2tp","larp","leaf-1","leaf-2","merit-inp",
+                               "mfe-nsp","micp","mobile","mpls-in-ip","mtp","mux","narp",
+                               "netblt","nsfnet-igp","nvp","ospf","pgm","pim","pipe","pnni",
+                               "prm","ptp","pup","pvp","qnx","rdp","rsvp","rsvp-e2e-ignore",
+                               "rvd","sat-expak","sat-mon","scc-sp","scps","sctp","sdrp",
+                               "secure-vmtp","skip","sm","smp","snp","sprite-rpc","sps",
+                               "srp","sscopmce","st","stp","sun-nd","swipe","tcf","tcp",
+                               "tlsp","tp++","trunk-1","trunk-2","ttp","udp","udplite",
+                               "uti","vines","visa","vmtp","vrrp","wb-expak","wb-mon",
+                               "wsn","xnet","xns-idp","xtp"]
+                      source:
+                        type: object
+                        default: {}
+                        properties:
+                          vlans:
+                            type: array
+                            default: []
+                            items:
+                              type: string
+                              maxLength: 255
+                              pattern: "^[0-9a-zA-Z._-]+$"
+                          zones:
+                            type: array
+                            default: []
+                            items:
+                              type: string
+                              maxLength: 255
+                              pattern: "^[0-9a-zA-Z._-]+$"
+                          addresses:
+                            type: array
+                            default: []
+                            items:
+                              type: string
+                              pattern: ^(([0-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-5])\.){3}([0-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-5])((\/(([0-9])|([1-2][0-9])|(3[0-2])))|(-(([0-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-5])\.){3}([0-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-5])))?$|^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))((\/(12[0-8]|1[0-1][0-9]|[1-9][0-9]|[0-9]))|(-(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))))?$
+                          addressLists:
+                            type: array
+                            default: []
+                            items:
+                              type: string
+                              maxLength: 255
+                              pattern: "^[0-9a-zA-Z._-]+$"
+                          ports:
+                            type: array
+                            default: []
+                            items:
+                              type: string
+                              pattern: "^([0-9]{1,4}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])(-([0-9]{1,4}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]))?$"
+                          portLists:
+                            type: array
+                            default: []
+                            items:
+                              type: string
+                              maxLength: 255
+                              pattern: "^[0-9a-zA-Z._-]+$"
+                          geos:
+                            type: array
+                            default: []
+                            items:
+                              type: string
+                              maxLength: 255
+                              pattern: "^[a-zA-Z]{2}:[^ ](.*[^ ])?$|^[a-zA-Z]{2}$"
+                          fqdns:
+                            type: array
+                            default: []
+                            items:
+                              type: string
+                              maxLength: 254
+                              pattern: "^([a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\\.)*[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\\.?$"
+                          namespaces:
+                            type: array
+                            default: []
+                            description: "Kubernetes namespaces to match for firewall rules"
+                            items:
+                              type: string
+                              maxLength: 63
+                              pattern: "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+                      destination:
+                        type: object
+                        default: {}
+                        properties:
+                          zones:
+                            type: array
+                            default: []
+                            items:
+                              type: string
+                              maxLength: 255
+                              pattern: "^[0-9a-zA-Z._-]+$"
+                          addresses:
+                            type: array
+                            default: []
+                            items:
+                              type: string
+                              pattern: ^(([0-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-5])\.){3}([0-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-5])((\/(([0-9])|([1-2][0-9])|(3[0-2])))|(-(([0-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-5])\.){3}([0-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-5])))?$|^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))((\/(12[0-8]|1[0-1][0-9]|[1-9][0-9]|[0-9]))|(-(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))))?$
+                          addressLists:
+                            type: array
+                            default: []
+                            items:
+                              type: string
+                              maxLength: 255
+                              pattern: "^[0-9a-zA-Z._-]+$"
+                          ports:
+                            type: array
+                            default: []
+                            items:
+                              type: string
+                              pattern: "^([0-9]{1,4}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])(-([0-9]{1,4}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]))?$"
+                          portLists:
+                            type: array
+                            default: []
+                            items:
+                              type: string
+                              maxLength: 255
+                              pattern: "^[0-9a-zA-Z._-]+$"
+                          geos:
+                            type: array
+                            default: []
+                            items:
+                              type: string
+                              maxLength: 255
+                              pattern: "^[a-zA-Z]{2}:[^ ](.*[^ ])?$|^[a-zA-Z]{2}$"
+                          fqdns:
+                            type: array
+                            default: []
+                            items:
+                              type: string
+                              maxLength: 254
+                              pattern: "^([a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\\.)*[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\\.?$"
+                          namespaces:
+                            type: array
+                            default: []
+                            description: "Kubernetes namespaces to match for firewall rules"
+                            items:
+                              type: string
+                              maxLength: 63
+                              pattern: "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+                      action:
+                        type: string
+                        enum: ["accept", "accept-decisively", "reject", "drop"]
+                      logging:
+                        type: boolean
+                        default: false
+                      servicePolicy:
+                        type: string
+                        maxLength: 255
+                        pattern: "^[0-9a-zA-Z._-]+$"
+                      ruleList:
+                        type: string
+                        maxLength: 255
+                        pattern: "^[0-9a-zA-Z._-]*$"
+                        default: ""
+  names:
+    kind: F5BigFwPolicy
+    plural: f5-big-fw-policies
+    singular: f5-big-fw-policy
+    shortNames:
+    - fwpol
+  scope: Namespaced
+

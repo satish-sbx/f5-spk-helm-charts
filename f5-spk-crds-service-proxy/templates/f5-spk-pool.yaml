@@ -1,0 +1,591 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: f5-spk-pools.k8s.f5net.com
+spec:
+  group: k8s.f5net.com
+  versions:
+    - name: v1
+      served: true
+      storage: true
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - name: Ready
+          jsonPath: .status.conditions[?(@.type=="Programmed")].status
+          type: string
+          description: Current status of this custom resource
+        - name: Message
+          jsonPath: .status.conditions[?(@.type=="Programmed")].message
+          type: string
+          description: Message describing status of this custom resource
+        - name: Age
+          jsonPath: .metadata.creationTimestamp
+          type: date
+          description: Age of this custom resource
+      schema:
+        openAPIV3Schema:
+          type: object
+          required:
+            - spec
+          properties:
+            status:
+              type: object
+              properties:
+                conditions:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      type:
+                        description: Current status of this custom resource
+                        type: string
+                      status:
+                        description: Status of the current condition
+                        type: string
+                      observedGeneration:
+                        type: integer
+                        format: int32
+                        default: 0
+                      reason:
+                        description: reason for the condition status
+                        type: string
+                      message:
+                        description: Message describing status of this custom resource
+                        type: string
+                      lastTransitionTime:
+                        description: latest time when this condition was updated
+                        type: string
+                currentStatus:
+                  description: DEPRECATED Current status of this custom resource
+                  type: string
+                  enum: [DEPLOYING, WAITING, SUCCESS, FAILED]
+                message:
+                  description: DEPRECATED Message describing status of this custom resource
+                  type: string
+                generationId:
+                  description: DEPRECATED
+                  type: integer
+                  format: int32
+                  default: 0
+            apiVersion:
+              description: >
+                APIVersion defines the versioned schema of this representation
+                of an object. Servers should convert recognized schemas to the latest
+                internal value, and may reject unrecognized values. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+              type: string
+            kind:
+              description: >
+                Kind is a string value representing the REST resource this
+                object represents. Servers may infer this from the endpoint the client
+                submits requests to. Cannot be updated. In CamelCase. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+              type: string
+            spec:
+              type: object
+              description: "Network Function (NF) pool: List of NF endpoints. For a blank/default spec use spec: {}"
+              properties:
+                tenant:
+                  type: string
+                  description: The name of the Tenant that owns the pool that was created. Maximum length is 255 characters.
+                  default: ""
+                  maxLength: 255
+                  pattern: '^$|^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$'
+                namespace:
+                  type: string
+                  description: The Tenant Namespace in which the pool was created. Maximum length is 255 characters.
+                  default: ""
+                  maxLength: 255
+                  pattern: "^[0-9a-zA-Z._-]*$"
+                minActiveMembers:
+                  type: integer
+                  default: 0
+                  minimum: 0
+                  maximum: 65535
+                  description: >
+                    The minimum number of members that must be available for a priority group to activate.
+                vrf:
+                  type: string
+                  default: ""
+                  maxLength: 255
+                  pattern: "^$|^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
+                  description: >
+                    The name of the VRF (tenant) all pool members are in. It is a
+                    soft-reference to a VRF CR. If not specified, the pool members will exist in the default route domain.
+                members:
+                  type: array
+                  description: Specifies the list of the server endpoints in this pool.
+                  default: []
+                  items:
+                    type: object
+                    description: Specifies a server endpoint defined by the address and port.
+                    required:
+                    - address
+                    - port
+                    properties:
+                      address:
+                        type: string
+                        description: Specifies the IP4 or IPV6 address of this server endpoint, for the monitor to check, on behalf of the pools or pool members with which the monitor is associated.
+                        maxLength: 46
+                        minLength: 7
+                        oneOf:
+                          # ipv4 with no prefix
+                          - pattern: ^(([0-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-5])\.){3}([0-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-5])$
+                          # ipv6 with no prefix
+                          - pattern: ^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$
+                      port:
+                        type: integer
+                        description: Specifies the port for the monitor to check, on behalf of the pools or pool members with which the monitor is associated.
+                        minimum: 0
+                        maximum: 65535
+                      priorityGroup:
+                        type: integer
+                        default: 0
+                        minimum: 0
+                        maximum: 8
+                        description: Priority group assignment for this pool member. Higher priority groups are used first.
+                dynamicMembers:
+                  type: array
+                  description: >
+                    Specifies a list of kubernetes services containing endpoints. Any endpoints associated with the specified services will be dynamically added to this pool as members, once for each target port in the service.
+                  default: []
+                  items:
+                    type: object
+                    description: Specifies a kubernetes service containing endpoints to be dynamically added to this pool as members.
+                    required:
+                    - serviceName
+                    properties:
+                      serviceNamespace:
+                        type: string
+                        description: The namespace of the kubernetes service from which to discover endpoints dynamically. If this field is empty, it defaults to the same namespace as the pool. If the referenced service is in a different namespace than the pool, it MUST be given the annotation "k8s.f5.com/allow-cross-namespace-refs"="true".
+                        default: ""
+                        maxLength: 63
+                        minLength: 0
+                        pattern: '^([a-z0-9]([-a-z0-9]*[a-z0-9])?)?$'
+                      serviceName:
+                        type: string
+                        description: The name of the kubernetes service from which to discover endpoints dynamically.
+                        maxLength: 63
+                        minLength: 1
+                        pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?$'
+                monitors:
+                  description: Specifies the list of monitors to check the status of pool members at a set interval.
+                  type: object
+                  default: {}
+                  properties:
+                  # https://my.f5.com/manage/s/article/K29224049
+                    http2:
+                      description: Specifies the HTTP/2 monitors to monitor the health of the HTTP/2 service of your server pools.
+                      type: array
+                      default: []
+                      items:
+                        type: object
+                        description: Specifies a Hyper text transfer protocol (HTTP/2) monitor for the HTTP2 monitors.
+                        default: {}
+                        properties:
+                          interval:
+                            type: integer
+                            description: >
+                              The frequency, in seconds, at which the system issues
+                              the monitor check when either the resource is down or
+                              the status of the resource is unknown.
+                            format: int32
+                            default: 5
+                            minimum: 0
+                            maximum: 4294967295
+                          timeout:
+                            type: integer
+                            description: >
+                              The number of seconds the target has to respond to the 
+                              monitor request.
+                            default: 16
+                            minimum: 0
+                            maximum: 4294967295
+                          upInterval:
+                            type: integer
+                            description: >
+                              The frequency, in seconds, at which the system issues the monitor check when the resource is up. The default which is Disabled (value 0) specifies that the system uses the interval specified above to check the health of the resource.
+                            default: 0
+                            minimum: 0
+                            maximum: 4294967295
+                          timeUntilUp:
+                            type: integer
+                            description: >
+                              The amount of time, in seconds, after the first
+                              successful response before a node is marked up.
+                            default: 0
+                            minimum: 0
+                            maximum: 4294967295
+                          sendString:
+                            type: string
+                            description: Specifies the string that the monitor sends to the target server/service.
+                            default: "GET / HTTP/1.1"
+                            pattern: '^(GET|POST|PUT|DELETE|HEAD|OPTIONS|TRACE|CONNECT) (/.*)?( HTTP/(1\.0|1\.1|2\.0|3\.0))?(\r\n)?$'
+                            maxLength: 64000
+                            minLength: 0
+                          receiveString:
+                            type: string
+                            description: >
+                              Specifies the regular expression, when matched, indicated the target is up.
+                            default: '200'
+                            pattern: '^.*$'
+                            maxLength: 64000
+                            minLength: 0
+                          receiveDisableString:
+                            type: string
+                            description: >
+                              Specifies the regular expression, when regular expression matched, disables the target.
+                            default: ''
+                            maxLength: 64000
+                            pattern: '^.*$'
+                            minLength: 0
+                          serversslProfileName:
+                            type: string
+                            description: Specifies the server-side SSL profile used by the HTTP2 monitor.
+                            default: ''
+                            maxLength: 255
+                            minLength: 0
+                            pattern: "^$|^[a-z][a-z0-9-]*$"
+                    http:
+                      description: Specifies the HTTP monitors to monitor the health of the HTTP service of your server pools.
+                      type: array
+                      default: []
+                      items:
+                        type: object
+                        description: Specifies a Hyper text transfer protocol (HTTP) monitor for the HTTP monitors.
+                        default: {}
+                        properties:
+                          interval:
+                            type: integer
+                            description: >
+                              The frequency, in seconds, at which the system issues
+                              the monitor check when either the resource is down or
+                              the status of the resource is unknown.
+                            format: int64
+                            default: 5
+                            minimum: 0
+                            maximum: 4294967295
+                          timeout:
+                            type: integer
+                            description: >
+                              The number of seconds the target has to respond to the 
+                              monitor request.
+                            default: 16
+                            minimum: 0
+                            maximum: 4294967295
+                          sendString:
+                            type: string
+                            description: Specifies the string that the monitor sends to the target server/service.
+                            default: "GET / HTTP/1.0\r\n\r\n"
+                            pattern: '^[\s\S]*$'
+                            maxLength: 64000
+                            minLength: 0
+                          receiveString:
+                            type: string
+                            description: >
+                              Specifies the regular expression, when matched, indicated the target is up.
+                            default: '200'
+                            pattern: '^[\s\S]*$'
+                            maxLength: 64000
+                            minLength: 0
+                          receiveDisableString:
+                            type: string
+                            description: >
+                              Specifies the regular expression, when regular expression matched, disables the target.
+                            default: ''
+                            maxLength: 64000
+                            pattern: '^[\s\S]*$'
+                            minLength: 0
+                          username:
+                            type: string
+                            description: >
+                              The username to use when authenticating to the target server/service.
+                            default: ''
+                            pattern: '^.*$'
+                            maxLength: 255
+                            minLength: 0
+                          password:
+                            type: string
+                            description: >
+                              The password to use when authenticating to the target server/service.
+                            default: ''
+                            pattern: '^.*$'
+                            maxLength: 255
+                            minLength: 0
+                    icmp:
+                      description: Specifies the icmp monitors to monitor the health of the icmp service of your server pools.
+                      type: array
+                      default: []
+                      items:
+                        type: object
+                        description: Specifies a Internet Control Message Protocol (ICMP) monitor for the ICMP monitors.
+                        default: {}
+                        properties:
+                          interval:
+                            type: integer
+                            description: >
+                              The frequency, in seconds, at which the system issues
+                              the monitor check when either the resource is down or
+                              the status of the resource is unknown.
+                            format: int32
+                            default: 5
+                            minimum: 0
+                            maximum: 4294967295
+                          timeout:
+                            type: integer
+                            description: >
+                              The number of seconds the target has to respond to the 
+                              monitor request.
+                            default: 16
+                            minimum: 0
+                            maximum: 4294967295
+                    tcp:
+                      description: Specifies the tcp monitors to monitor the health of the tcp service of your server pools.
+                      type: array
+                      default: []
+                      items:
+                        type: object
+                        description: Specifies a transport control protocol (TCP) monitor for the TCP monitors.
+                        default: {}
+                        properties:
+                          interval:
+                            type: integer
+                            description: >
+                              The frequency, in seconds, at which the system issues
+                              the monitor check when either the resource is down or
+                              the status of the resource is unknown.
+                            format: int32
+                            default: 5
+                            minimum: 0
+                            maximum: 4294967295
+                          timeout:
+                            type: integer
+                            description: >
+                              The number of seconds the target has to respond to the 
+                              monitor request.
+                            default: 16
+                            minimum: 0
+                            maximum: 4294967295
+                          sendString:
+                            type: string
+                            description: >
+                              Specifies the string that the monitor sends to the target server/service.
+                            default: ''
+                            pattern: '^.*$'
+                            minLength: 0
+                            maxLength: 64000
+                          receiveString:
+                            type: string
+                            description: >
+                              Specifies the regular expression, when matched, indicated the target is up.
+                            default: ''
+                            pattern: '^.*$'
+                            minLength: 0
+                            maxLength: 64000
+                          receiveDisableString:
+                            type: string
+                            description: >
+                              Specifies the regular expression, when regular expression matched, disables the target.
+                            default: ''
+                            pattern: '^.*$'
+                            minLength: 0
+                            maxLength: 64000
+                    dns:
+                      description: Specifies the dns monitors to monitor the health of the dns service of your server pools.
+                      type: array
+                      default: []
+                      items:
+                        type: object
+                        description: >
+                          Specifies the configuration for an each individual DNS monitor used to check the health of the DNS service.
+                        required:
+                          - queryName
+                        properties:
+                          interval:
+                            type: integer
+                            description: >
+                              The frequency, in seconds, at which the system issues
+                              the monitor check when either the resource is down or
+                              the status of the resource is unknown.
+                            default: 5
+                            minimum: 0
+                            maximum: 4294967295
+                          timeout:
+                            type: integer
+                            description: >
+                              The number of seconds the target has to respond to the 
+                              monitor request.
+                            default: 16
+                            minimum: 0
+                            maximum: 4294967295
+                          upInterval:
+                            type: integer
+                            description: >
+                              The frequency, in seconds, at which the system issues
+                              the monitor check when the resource is up. The default which
+                              is Disabled (value 0) specifies that the system uses the interval 
+                              specified above to check the health of the resource.
+                            default: 0
+                            minimum: 0
+                            maximum: 4294967295
+                          timeUntilUp:
+                            type: integer
+                            description: >
+                              The amount of time, in seconds, after the first
+                              successful response before a node is marked up.
+                            default: 0
+                            minimum: 0
+                            maximum: 4294967295
+                          aliasAddress:
+                            type: string
+                            description: >
+                              The IP address of the resource that is the destination
+                              of this monitor.
+                            oneOf:
+                              # ipv4 with no prefix
+                              - pattern: ^(([0-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-5])\.){3}([0-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-5])$
+                              # ipv6 with no prefix
+                              - pattern: ^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$
+                            minLength: 2
+                            maxLength: 39
+                            default: "::"
+                          aliasPort:
+                            type: integer
+                            description: >
+                              The port of the resource that is the destination
+                              of this monitor.
+                            default: 0
+                            minimum: 0
+                            maximum: 65535
+                          reverse:
+                            type: boolean
+                            enum: [true, false]
+                            description: >
+                              Enables the monitor to operate in reverse mode. When the
+                              monitor is in reverse mode, a successful receive
+                              string match marks the monitored object down
+                              instead of up.
+                            default: false
+                          recursionDesired:
+                            type: boolean
+                            enum: [true, false]
+                            description: >
+                              Specifies whether the Recursion Desired (RD) flag is set
+                              in DNS query packets sent by the monitor. When enabled,
+                              the DNS server is asked to perform recursive resolution.
+                              This is required for monitoring recursive DNS servers.
+                            default: false
+                          queryName:
+                            type: string
+                            description: The query name that the monitor send a DNS query for.
+                            # Pattern rules:
+                            # - The domain name should be a-z | A-Z | 0-9 and hyphen(-)
+                            # - The domain name should between 1 and 63 characters long
+                            # - Last Tld must be at least two characters, and a maximum of 6 characters (only letters)
+                            # - The domain name should not start or end with hyphen (-) (e.g. -google.com or google-.com)
+                            # - The domain name can be a subdomain (e.g. mkyong.blogspot.com)
+                            # - Last Tld could have . in the end
+                            pattern: ^([a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)*([a-zA-Z]{2,6}\.?)$
+                            maxLength: 255
+                            minLength: 0
+                          queryType:
+                            type: string
+                            description: Specifies the type of DNS query that the monitor sends.
+                            enum: [a, aaaa]
+                            default: a
+                          answerContains:
+                            type: string
+                            description: >
+                              The record types required in the answer section of the
+                              response in order to mark the status of a node up.
+                            enum: [query-type, any-type, anything]
+                            default: query-type
+                          acceptRcode:
+                            type: string
+                            description: The RCODE required in the response for an _up_ status.
+                            enum: [no-error, anything]
+                            default: no-error
+                          recvAddress:
+                            type: string
+                            description: >
+                              The ip address that the monitor looks for in the dns
+                              response's resource record sections.
+                            default: "::"
+                            oneOf:
+                              # ipv4 with no prefix
+                              - pattern: (^$)|(^(([0-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-5])\.){3}([0-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-5])$)
+                              # ipv6 with no prefix
+                              - pattern: (^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$)
+                            minLength: 2
+                            maxLength: 39
+                    inband:
+                      description: Specifies the inband monitors to monitor the health of the server pools using passive monitoring based on actual traffic.
+                      type: array
+                      default: []
+                      items:
+                        type: object
+                        description: >
+                          Specifies the configuration for an individual inband monitor used to check the health of pool members based on actual traffic.
+                        default: {}
+                        properties:
+                          failures:
+                            type: integer
+                            description: >
+                              The number of failed attempts before marking a pool member down.
+                            default: 5
+                            minimum: 0
+                            maximum: 4294967295
+                          failureInterval:
+                            type: integer
+                            description: >
+                              The time interval, in seconds, in which all failures are counted.
+                            default: 30
+                            minimum: 0
+                            maximum: 4294967295
+                          responseTime:
+                            type: integer
+                            description: >
+                              The interval, in seconds, in which a pool member must respond with data.
+                            default: 10
+                            minimum: 0
+                            maximum: 4294967295
+                          retryTime:
+                            type: integer
+                            description: >
+                              The wait time, in seconds, before retrying whether a pool member is up.
+                            default: 300
+                            minimum: 0
+                            maximum: 4294967295
+                    tcpHalfOpen:
+                      description: Specifies the tcp half-open monitors to monitor the health of the tcp service of your server pools.
+                      type: array
+                      default: []
+                      items:
+                        type: object
+                        description: Specifies a transport control protocol (TCP half-open) monitor for the TCP half-open monitors.
+                        default: {}
+                        properties:
+                          interval:
+                            type: integer
+                            description: >
+                              The frequency, in seconds, at which the system issues
+                              the monitor check when either the resource is down or
+                              the status of the resource is unknown.
+                            format: int64
+                            default: 5
+                            minimum: 0
+                            maximum: 4294967295
+                          timeout:
+                            type: integer
+                            description: >
+                              The number of seconds the target has to respond to the 
+                              monitor request.
+                            default: 16
+                            minimum: 0
+                            maximum: 4294967295
+  names:
+    kind: F5SPKPool
+    plural: f5-spk-pools
+    singular: f5-spk-pool
+    shortNames:
+    - pool
+  scope: Namespaced

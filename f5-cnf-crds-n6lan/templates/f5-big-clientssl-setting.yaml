@@ -1,0 +1,440 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: f5-big-clientssl-settings.k8s.f5net.com
+spec:
+  group: k8s.f5net.com
+  versions:
+    - name: v1
+      served: true
+      storage: true
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - name: Ready
+          jsonPath: .status.conditions[?(@.type=="Programmed")].status
+          type: string
+          description: Current status of this custom resource
+        - name: Message
+          jsonPath: .status.conditions[?(@.type=="Programmed")].message
+          type: string
+          description: Message describing status of this custom resource
+        - name: Age
+          jsonPath: .metadata.creationTimestamp
+          type: date
+          description: Age of this custom resource
+      schema:
+        openAPIV3Schema:
+          type: object
+          required:
+          - spec
+          properties:
+            status:
+              type: object
+              properties:
+                conditions:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      type:
+                        description: Current status of this custom resource
+                        type: string
+                      status:
+                        description: Status of the current condition
+                        type: string
+                      observedGeneration:
+                        type: integer
+                        format: int32
+                        default: 0
+                      reason:
+                        description: reason for the condition status
+                        type: string
+                      message:
+                        description: Message describing status of this custom resource
+                        type: string
+                      lastTransitionTime:
+                        description: latest time when this condition was updated
+                        type: string
+                currentStatus:
+                  description: DEPRECATED Current status of this custom resource
+                  type: string
+                  enum: [DEPLOYING, WAITING, SUCCESS, FAILED]
+                message:
+                  description: DEPRECATED Message describing status of this custom resource
+                  type: string
+                generationId:
+                  description: DEPRECATED
+                  type: integer
+                  format: int32
+                  default: 0
+            spec:
+              type: object
+              description: >
+                Specifies the CRD fields. For a blank/default spec use `spec: {}`
+              properties:
+                tenant:
+                  type: string
+                  description: The name of the Tenant that owns the client SSL profile.
+                  default: ""
+                  maxLength: 255
+                  pattern: '^$|^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$'
+                namespace:
+                  type: string
+                  description: The Tenant Namespace in which the client SSL profile was created.
+                  default: ""
+                  maxLength: 255
+                  pattern: "^[0-9a-zA-Z._-]*$"
+                enableTls13:
+                  type: boolean
+                  description: >
+                    Enables or disables TLS 1.3 protocol support. The default is enabled.
+                  default: true
+                  enum: [true, false]
+                enableTls12:
+                  type: boolean
+                  description: >
+                    Enables or disables TLS 1.2 protocol support. The default is enabled.
+                  default: true
+                  enum: [true, false]
+                enableTls11:
+                  type: boolean
+                  description: >
+                    Enables or disables TLS 1.1 protocol support. The default is disabled.
+                  default: false
+                  enum: [true, false]
+                enableDtls12:
+                  type: boolean
+                  description: Enables or disables DTLS 1.2 protocol support. The default is disabled.
+                  default: false
+                  enum: [true, false]
+                enableDtls10:
+                  type: boolean
+                  description: Enables or disables DTLS 1.0 protocol support. The default is disabled.
+                  default: false
+                  enum: [true, false]
+                sniDefault:
+                  type: boolean
+                  description: Indicates whether this is the default client SSL profile for SNI matching.
+                  default: false
+                  enum: [true, false]
+                serverNames:
+                  type: array
+                  description: List of host names, or an entire domain for SNI matching to select this client SSL profile.
+                  default: []
+                  items:
+                    type: string
+                    maxLength: 255
+                    default: ""
+                    pattern: "^.*$"
+                    description: Host name or domain for SNI matching to select this client SSL profile.
+                dhGroups:
+                  type: string
+                  description: Specifies the Diffie Hellman groups used to negotiate SSL/TLS connections
+                  maxLength: 255
+                  default: ""
+                  pattern: "^.*$"
+                signatureAlgorithms:
+                  type: string
+                  description: Specifies the signature algorithms used to negotiate SSL/TLS connections using this client SSL profile.
+                  maxLength: 255
+                  default: ""
+                  pattern: "^.*$"
+                trustedCa:
+                  description: Specifies the file URI of the root Certificate Authorities (CAs) to use for client certificate verification
+                  type: string
+                  maxLength: 255
+                  default: ""
+                  pattern: "^.*$"
+                enableClientAuthentication:
+                  description: >
+                    Enables or disables client certificate authentication. The default is disabled.
+                  type: boolean
+                  default: false
+                  enum: [true, false]
+                peerCertMode:
+                  description: Specifies the way the system handles client certificates. The default is to ignore them.
+                  type: string
+                  default: "ignore"
+                  enum: ["ignore", "require", "request"]
+                authenticateDepth:
+                  type: integer
+                  description: Client certificate verification depth. The default is a depth of 9.
+                  minimum: 0
+                  maximum: 15
+                  default: 9
+                authenticateOnce:
+                  type: boolean
+                  description: Client certificate verification frequency. The default is true, meaning the system authenticates the client once for a SSL session.
+                  default: true
+                  enum: [true, false]
+                crl:
+                  description: Specifies the file URI of the certificate revocation list (CRL) to use for client certificate verification
+                  type: string
+                  maxLength: 255
+                  default: ""
+                  pattern: "^.*$"
+                crlAllowExpired:
+                  type: boolean
+                  description: Determines whether to allow use of expired CRLs for client certificate verification
+                  default: false
+                  enum: [true, false]
+                ciphers:
+                  type: string
+                  description: >
+                    Specifies OpenSSL-style cipher string to be used with this client SSL profile.
+                  default: 'DEFAULT'
+                  pattern: "^.*$"
+                  minLength: 1
+                  maxLength: 1024
+                keyCertPairs:
+                  type: array
+                  description: >
+                    List of key and certificate pairs to use with this profile.
+                  default: []
+                  items:
+                    type: object
+                    description: A key and certificate pair to be used with this profile.
+                    properties:
+                      key:
+                        type: string
+                        description: >
+                          Specifies the private key. Supported formats are
+                          Embedded PEM, Vault Path, or File Path
+                        default: ""
+                        pattern: "[/s/S]*"
+                        minLength: 0
+                        maxLength: 8192
+                      cert:
+                        type: string
+                        description: >
+                          Specifies the content of certificate and
+                          intermediate CA(s) if any. Supported formats are
+                          Embedded PEM or File Path
+                        default: ""
+                        pattern: "[/s/S]*"
+                        minLength: 0
+                        maxLength: 8192
+                      secretRef:
+                        description: >
+                          Specifies the name of the Kubernetes secret that contains
+                          the certificate and key pair.
+                        type: object
+                        default: {}
+                        properties:
+                          name:
+                            description: Specifies the name of the Kubernetes secret containing the key-cert pair.
+                            type: string
+                            minLength: 0
+                            maxLength: 253
+                            pattern: '^[0-9a-zA-Z.\-_]*$'
+                            default: ""
+                          keyField:
+                            description: >
+                              Specifies the key field in the Kubernetes secret
+                              that contains the cert key.
+                            type: string
+                            pattern: '^[0-9a-zA-Z.\-_]*$'
+                            minLength: 1
+                            maxLength: 253
+                            default: "tls.key"
+                          certField:
+                            description: >
+                              Specifies the cert field in the Kubernetes secret
+                              that contains the certificate.
+                            type: string
+                            pattern: '^[0-9a-zA-Z.\-_]*$'
+                            minLength: 1
+                            maxLength: 253
+                            default: "tls.crt"
+                enableSessionTicket:
+                  description: >
+                    Enables or disables Session Ticket support. The default is enabled.
+                  type: boolean
+                  default: true
+                  enum: [true, false]
+                enableRenegotiation:
+                  description: >
+                    Enables or disables Renegotiation support on this profile. The default is disabled.
+                  type: boolean
+                  default: false
+                  enum: [true, false]
+                renegotiationMode:
+                  description: >
+                    Specifies the secure renegotiation mode when renegotiation support is enabled.
+                  type: string
+                  default: "require"
+                  enum: ["request", "require", "require-strict"]
+                renegotiatePeriod:
+                  description: Specifies whether the system renegotiates the SSL session after a specified amount of time in seconds has passed. A value of 0 (zero) specifies that system does not renegotiate based on time interval.
+                  type: integer
+                  default: 0
+                  minimum: 0
+                  maximum: 4294967295
+                renegotiateSize:
+                  description: Specifies whether the system renegotiates the SSL session after a specified amount of data in megabytes has been exchanged. A value of 0 (zero) specifies that system does not renegotiate based on amount of data exchanged.
+                  type: integer
+                  default: 0
+                  minimum: 0
+                  maximum: 4294967295
+                renegotiateMaxRecordDelay:
+                  description: Specifies the number of delayed records the system allows during SSL renegotiation. A value of 0 (zero) specifies an unlimited number of delayed records. A value greater than 15 will be treated as unlimited.
+                  type: integer
+                  default: 0
+                  minimum: 0
+                  maximum: 4294967295
+                allowNonssl:
+                  description: Enables or disables passthrough of non SSL connections. The default is disabled.
+                  type: boolean
+                  default: false
+                  enum: [true, false]
+                fileWatchMode:
+                  description: Specifies the watcher mode for SSL files. The default is none.
+                  type: string
+                  default: "none"
+                  enum: ["none", "secret-store", "shared-volume", "SSL_FILE_WATCH_MODE_NONE", "SSL_FILE_WATCH_MODE_KUBERNETES_SECRET_STORE", "SSL_FILE_WATCH_MODE_FILES_IN_SHARED_VOLUME"]
+                enableForwardProxy:
+                  description: Enables or disables SSL forward proxy configuration. The default is disabled.
+                  type: boolean
+                  default: false
+                  enum: [true, false]
+                enableForwardProxyBypass:
+                  description: Enables or disables bypass when SSL forward proxy is enabled
+                  type: boolean
+                  default: false
+                  enum: [true, false]
+                enableForwardProxyVerifiedHS:
+                  description: Enables or disables verified handshake when SSL forward proxy is enabled
+                  type: boolean
+                  default: true
+                  enum: [true, false]
+                forwardProxyDefaultAction:
+                  description: Sets the default action taken when SSL forward proxy and bypass are enabled
+                  type: string
+                  default: "SSL_FORWARD_PROXY_DEFAULT_ACTION_INTERCEPT"
+                  enum: ["SSL_FORWARD_PROXY_DEFAULT_ACTION_BYPASS", "SSL_FORWARD_PROXY_DEFAULT_ACTION_INTERCEPT"]
+                forwardProxyCaKeyCertPairs:
+                  type: array
+                  description: >
+                    List of CA certificate-key pairs to use for signing forged certificates.
+                  default: []
+                  maxItems: 2
+                  items:
+                    type: object
+                    description: A CA key and certificate pair to use for signing forged certifcates.
+                    properties:
+                      key:
+                        type: string
+                        description: >
+                          Specifies the private key. Supported formats are
+                          Embedded PEM, Vault Path, or File Path
+                        default: ""
+                        pattern: "[/s/S]*"
+                        minLength: 0
+                        maxLength: 8192
+                      cert:
+                        type: string
+                        description: >
+                          Specifies the content of certificate and
+                          intermediate CA(s) if any. Supported formats are
+                          Embedded PEM or File Path
+                        default: ""
+                        pattern: "[/s/S]*"
+                        minLength: 0
+                        maxLength: 8192
+                      secretRef:
+                        description: >
+                          Specifies the name of the Kubernetes secret that contains
+                          the certificate and key pair.
+                        type: object
+                        default: {}
+                        properties:
+                          name:
+                            description: Specifies the name of the Kubernetes secret containing the key-cert pair.
+                            type: string
+                            minLength: 0
+                            maxLength: 253
+                            pattern: '^[0-9a-zA-Z.\-_]*$'
+                            default: ""
+                          keyField:
+                            description: >
+                              Specifies the key field in the Kubernetes secret
+                              that contains the cert key.
+                            type: string
+                            pattern: '^[0-9a-zA-Z.\-_]*$'
+                            minLength: 1
+                            maxLength: 253
+                            default: "tls.key"
+                          certField:
+                            description: >
+                              Specifies the cert field in the Kubernetes secret
+                              that contains the certificate.
+                            type: string
+                            pattern: '^[0-9a-zA-Z.\-_]*$'
+                            minLength: 1
+                            maxLength: 253
+                            default: "tls.crt"
+                forwardProxyServerKeys:
+                  type: array
+                  description: List of SSL Forward Proxy keys to use for SSL Forward Proxy connections.
+                  default: []
+                  items:
+                    type: string
+                    description: SSL Forward Proxy key to use for SSL Forward Proxy connections.
+                    default: ""
+                    pattern: "^.*$"
+                    minLength: 0
+                    maxLength: 1024
+                forwardProxyForgedCertLifespan:
+                  type: integer
+                  description: Specifies the lifespan for the SSL forward proxy forged certificate, in days. The default value is 30 days.
+                  minimum: 1
+                  maximum: 365
+                  default: 30
+                forwardProxyCertExtensions:
+                  type: array
+                  description: Specifies the list of extensions of the web server certificate to be included in the generated certificate using SSL Forward Proxy.
+                  default: ["BasicConstraints", "SubjectAltName"]
+                  maxItems: 6
+                  items:
+                    type: string
+                    description: A certficate extension to include in the generated certificate using SSL Forward Proxy.
+                    default: "BasicConstraints"
+                    enum: ["BasicConstraints", "ExtendedKeyUsage", "KeyUsage", "SubjectAltName", "SubjectDirectoryAttributes", "TlsFeature"]
+                handshakeTimeout:
+                  type: integer
+                  description: Specifies the duration in time that the system tries to establish an SSL connection before halting the operation in seconds.
+                  default: 10
+                  minimum: 0
+                  maximum: 4294967295
+                alertTimeout:
+                  type: integer
+                  description: Specifies the duration in time for the system to try to close an SSL connection before resetting the connection in seconds.
+                  default: -1
+                  minimum: -1
+                  maximum: 2147483647
+                cacheSize:
+                  description: Specifies the number of sessions in the SSL session cache in sessions.
+                  type: integer
+                  default: 262144
+                  minimum: 0
+                  maximum: 4294967295
+                enableC3d:
+                  description: Enables or disables SSL Client Certificate Constrained Delegation configuration. The default is disabled.
+                  type: boolean
+                  default: false
+                  enum: [true, false]
+                c3dClientFallbackCertificate:
+                  description: Specifies the name of the certificate file that is used as the client certificate when the client does not send one during SSL handshake.
+                  type: string
+                  default: ""
+                  pattern: "^.*$"
+                  minLength: 0
+                  maxLength: 1024
+  names:
+    kind: F5BigClientsslSetting
+    plural: f5-big-clientssl-settings
+    singular: f5-big-clientssl-setting
+    shortNames:
+    - clientssl
+  scope: Namespaced

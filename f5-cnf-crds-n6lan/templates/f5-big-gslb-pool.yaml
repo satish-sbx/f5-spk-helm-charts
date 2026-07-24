@@ -1,0 +1,1079 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: f5-big-gslb-pools.k8s.f5net.com
+spec:
+  group: k8s.f5net.com
+  versions:
+    - name: v1
+      served: true
+      storage: true
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - name: Ready
+          jsonPath: .status.conditions[?(@.type=="Programmed")].status
+          type: string
+          description: Current status of this custom resource
+        - name: Message
+          jsonPath: .status.conditions[?(@.type=="Programmed")].message
+          type: string
+          description: Message describing status of this custom resource
+        - name: Age
+          jsonPath: .metadata.creationTimestamp
+          type: date
+          description: Age of this custom resource
+      schema:
+        openAPIV3Schema:
+          type: object
+          properties:
+            status:
+              type: object
+              properties:
+                conditions:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      type:
+                        description: Current status of this custom resource
+                        type: string
+                      status:
+                        description: Status of the current condition
+                        type: string
+                      observedGeneration:
+                        type: integer
+                        format: int32
+                        default: 0
+                      reason:
+                        description: reason for the condition status
+                        type: string
+                      message:
+                        description: Message describing status of this custom resource
+                        type: string
+                      lastTransitionTime:
+                        description: latest time when this condition was updated
+                        type: string
+                currentStatus:
+                  description: DEPRECATED Current status of this custom resource
+                  type: string
+                  enum: [DEPLOYING, WAITING, SUCCESS, FAILED]
+                message:
+                  description: DEPRECATED Message describing status of this custom resource
+                  type: string
+                generationId:
+                  description: DEPRECATED
+                  type: integer
+                  format: int32
+                  default: 0
+            spec:
+              type: object
+              required:
+                - type
+              properties:
+                type:
+                  type: string
+                  enum: [a, aaaa, cname, mx, naptr, srv]
+                  description: >
+                    Specifies the type of the GSLB Pool. The options are: a, aaaa, cname, mx, naptr, and srv.
+                  minLength: 0
+                  maxLength: 255
+                enabled:
+                  type: boolean
+                  default: true
+                  enum: [true, false]
+                  description: >
+                    Specifies whether the GSLB Pool and its resources are available for load balancing.
+                manualResume:
+                  type: boolean
+                  default: false
+                  enum: [true, false]
+                  description: >
+                    Specifies whether the manual resume function is enabled for this GSLB Pool. If
+                    you leave this option disabled (the default), then a member of
+                    this GSLB Pool automatically becomes available for load balancing when
+                    its status changes from down to up. When the manual-resume option
+                    is enabled, if the status of a member of this GSLB Pool changes from up
+                    to down, the GSLB Pool's member remains disabled indefinitely until you
+                    manually re-enable it.
+                ttl:
+                  type: integer
+                  default: 30
+                  minimum: 0
+                  maximum: 4294967295
+                  description: >
+                    Specifies the number of seconds that the IP address, once found,
+                    is valid. Once the time-to-live (TTL) expires, the client has to
+                    request the IP address resolution again.
+                verifyMemberAvailability:
+                  type: boolean
+                  default: true
+                  enum: [true, false]
+                  description: >
+                    Specifies that the system verifies the availability of the GSLB Pool's members.
+                loadBalancingMethods:
+                  type: object
+                  default: {}
+                  description: >
+                    Specifies the preferred load balancing method that the system uses to load balance name resolution
+                    requests among the members of this GSLB Pool.
+                  properties:
+                    preferred:
+                      type: string
+                      enum: [return-to-dns, round-robin, ratio, global-availability, drop-packet, fallback-ip, topology]
+                      default: round-robin
+                      description: >
+                        Specifies the load balancing mode that the system tries first.
+                      minLength: 0
+                      maxLength: 255
+                    alternate:
+                      type: string
+                      enum: [return-to-dns, none, round-robin, ratio, global-availability, drop-packet, fallback-ip, topology]
+                      default: round-robin
+                      description: >
+                        Specifies the load balancing mode that the system tries if the 'preferred' method is unsuccessful
+                        in picking a GSLB Pool's member.
+                      minLength: 0
+                      maxLength: 255
+                    fallback:
+                      type: string
+                      enum: [return-to-dns, none, round-robin, ratio, global-availability, drop-packet, fallback-ip, topology]
+                      default: return-to-dns
+                      description: >
+                        Specifies the load balancing mode that the system tries if both the 'preferred'
+                        and 'alternate' methods are unsuccessful in selecting a GSLB Pool's member.
+                        The fallback method ignores resource availability status and may direct
+                        traffic to GSLB Pool's members that are offline or unresponsive.
+                      minLength: 0
+                      maxLength: 255
+                minimumUpMembers:
+                  type: object
+                  default: {}
+                  description: >
+                    Specifies how many GSLB Pool's members must be available to consider this GSLB Pool as up.
+                  properties:
+                    mode:
+                      type: string
+                      enum: [disabled, number, percent]
+                      default: disabled
+                      minLength: 0
+                      maxLength: 255
+                      description: >
+                        Specifies the mode for the minMembersUpValue which can be disabled, a fixed number, or a percentage.
+                    value:
+                      type: integer
+                      default: 0
+                      minimum: 0
+                      maximum: 65535
+                      description: >
+                        Specifies the minimum number (or percentage between 1-100) of GSLB Pool's members
+                        required to mark the GSLB Pool as up.
+                # type-specific configuration for A-type pool
+                a:
+                  type: object
+                  default: {}
+                  description: >
+                    Specifies that this GSLB Pool will be used to generate responses to queries of type A.
+                  properties:
+                    maximumAnswersReturned:
+                      type: integer
+                      default: 1
+                      minimum: 1
+                      maximum: 500
+                      description: >
+                        Specifies the maximum number of available Virtual Servers that the system lists in a response.
+                    fallbackIp:
+                      type: string
+                      nullable: true
+                      default: null
+                      minLength: 0
+                      maxLength: 15
+                      oneOf:
+                        - pattern: '^(([0-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-5])\.){3}([0-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-5])$'
+                        - pattern: "^$"
+                      description: >
+                        Specifies the IPv4 address to which the system directs requests when
+                        it cannot use one of its pools. Used only if the "fallback-ip" load balancing mode is selected.
+                    monitorRule:
+                      type: object
+                      default: {}
+                      description: >
+                        Specifies the GSLB Monitor(s) and conditions needed to use a GSLB Pool's member for load
+                        balancing.
+                      properties:
+                        monitors:
+                          type: array
+                          default: []
+                          items:
+                            type: string
+                            description: >
+                              Specifies the name of an individual GSLB Monitor used to
+                              determine the availability of a GSLB Pool's member for load
+                              balancing.
+                            default: ""
+                            minLength: 0
+                            maxLength: 255
+                            pattern: ".*"
+                          description: >
+                            Specifies the list of GSLB Monitors that the system uses to
+                            determine whether it can use this GSLB Pool's member for load
+                            balancing.
+                        availabilityRequirements:
+                          type: string
+                          enum: [all, at-least, m-from-n]
+                          default: all
+                          description: >
+                            Specifies, if you activate more than one GSLB Monitor, the number of
+                            GSLB Monitors that must receive successful responses in order for the
+                            pool to be considered available for load balancing.
+                            all:      Requiring all of the specified GSLB Monitors to indicate availability
+                                      before the GSLB Pool's member is considered up.
+                            at-least: Requiring the minimum number of the specified GSLB Monitors
+                                      indicating availability before the GSLB Pool's member is considered up.
+                            m-from-n: Requiring the minimum number of probes indicating availability for this GSLB Pool's member
+                                      to be declared up and the number of Probers to be used.
+                                      Note: Only one GSLB Monitor can be specified in this mode.
+                        minimumSuccess:
+                          type: integer
+                          default: 0
+                          minimum: 0
+                          maximum: 4294967295
+                          description: >
+                            When using "at-least", this is the minimum number of GSLB Monitors
+                            that must return success for the resource to be considered up.
+                        requiredSuccessfulProbers:
+                          type: integer
+                          default: 0
+                          minimum: 0
+                          maximum: 4294967295
+                          description: >
+                            When using "m-from-n", this is the number of Probers that must return
+                            success for the resource to be considered up.
+                        totalProbers:
+                          type: integer
+                          default: 0
+                          minimum: 0
+                          maximum: 4294967295
+                          description: >
+                            When using "m-from-n", this is the number of probes, each from a different
+                            Prober, to be used for probing the resource.
+                    limitSettings:
+                      type: object
+                      default: {}
+                      description: >
+                        Specifies resource thresholds or limits at the GSLB Pool level which the system uses
+                        to manage availability based on cumulative Virtual Server load.
+                      properties:
+                        bitsEnabled:
+                          type: boolean
+                          default: false
+                          enum: [true, false]
+                          description: >
+                            Specifies whether the bitsPerSecond limit setting is enabled for this GSLB Pool.
+                        bitsPerSecond:
+                          type: integer
+                          default: 0
+                          minimum: 0
+                          maximum: 1000000000
+                          description: >
+                            Specifies the maximum allowable data throughput rate, in bits per second,
+                            for the Virtual Servers in this pool. If the network traffic volume exceeds
+                            this value, the GSLB Pool is marked as unavailable.
+                            Valid values are 0 - 1000000000.
+                        packetsEnabled:
+                          type: boolean
+                          default: false
+                          enum: [true, false]
+                          description: >
+                            Specifies whether the packetsPerSecond limit setting is enabled for this GSLB Pool.
+                        packetsPerSecond:
+                          type: integer
+                          default: 0
+                          minimum: 0
+                          maximum: 1000000000
+                          description: >
+                            Specifies the maximum allowable data transfer rate, in packets per second,
+                            for the Virtual Servers in this pool. If the network traffic volume exceeds
+                            this value, the GSLB Pool is marked as unavailable.
+                            Valid values are 0 - 1000000000.
+                        currentConnectionsEnabled:
+                          type: boolean
+                          default: false
+                          enum: [true, false]
+                          description: >
+                            Specifies whether the currentConnections limit setting is enabled for this GSLB Pool.
+                        currentConnections:
+                          type: integer
+                          default: 0
+                          minimum: 0
+                          maximum: 1000000000
+                          description: >
+                            Specifies the maximum number of current connections allowed for the Virtual Servers in this GSLB Pool.
+                            If the current connections exceed this value, the GSLB Pool is marked as unavailable.
+                            Valid values are 0 - 1000000000.
+                    members:
+                      type: array
+                      default: []
+                      description: >
+                        Specifies a list of this GSLB Pool's members specified by the name of a Virtual Server with an IPv4 address on a given GSLB Server.
+                      items:
+                        type: object
+                        description: >
+                          Describes an individual GSLB Pool's member, including its associated GSLB Server and Virtual Server names.
+                        required:
+                          - serverName
+                          - virtualServerName
+                        properties:
+                          serverName:
+                            type: string
+                            minLength: 1
+                            maxLength: 255
+                            pattern: ".*"
+                            description: >
+                              Specifies the name of the GSLB Server associated with this GSLB Pool member.
+                          virtualServerName:
+                            type: string
+                            minLength: 1
+                            maxLength: 255
+                            pattern: ".*"
+                            description: >
+                              Specifies the name of the Virtual Server corresponding to the GSLB Pool member.
+                          enabled:
+                            type: boolean
+                            default: true
+                            enum: [true, false]
+                            description: >
+                              Specifies whether the GSLB Pool member is available for load balancing.
+                          ratio:
+                            type: integer
+                            default: 1
+                            minimum: 0
+                            maximum: 65535
+                            description: >
+                              Specifies the weight of the GSLB Pool member for load balancing purposes when
+                              ratio load balancing is used.
+                          memberOrder:
+                            type: integer
+                            default: 1
+                            minimum: 0
+                            maximum: 65535
+                            description: >
+                              Specifies the order number of the GSLB Pool member. This value
+                              is used for prioritization in load balancing.
+                          monitorRule:
+                            type: object
+                            default: {}
+                            description: >
+                              Specifies the GSLB Monitor(s) and availability requirements needed to mark a GSLB Pool member's resource as available for load
+                              balancing.
+                            properties:
+                              monitors:
+                                type: array
+                                default: []
+                                items:
+                                  type: string
+                                  default: ""
+                                  description: >
+                                    Specifies the name of an individual GSLB Monitor used to
+                                    determine the availability of a GSLB Pool member for load
+                                    balancing.
+                                  minLength: 0
+                                  maxLength: 255
+                                  pattern: ".*"
+                                description: >
+                                  Specifies the list of GSLB Monitors that the system uses to
+                                  determine whether it can use this GSLB Pool member for load
+                                  balancing.
+                              availabilityRequirements:
+                                type: string
+                                enum: [all, at-least, m-from-n, inherit-from-parent]
+                                default: inherit-from-parent
+                                description: >
+                                  Specifies, if you activate more than one GSLB Monitor, the number of
+                                  GSLB Monitors that must receive successful responses in order for the
+                                  pool to be considered available for load balancing.
+                                  all:      Requiring all of the specified GSLB Monitors to indicate availability
+                                            before the GSLB Pool's member is considered up.
+                                  at-least: Requiring the minimum number of the specified GSLB Monitors
+                                            indicating availability before the GSLB Pool's member is considered up.
+                                  m-from-n: Requiring the minimum number of probes indicating availability for this GSLB Pool member
+                                            to be declared up and the number of Probers to be used.
+                                            Note: Only one GSLB Monitor can be specified in this mode.
+                                  inherit-from-parent: Inherit availability requirement mode from parent.
+                              minimumSuccess:
+                                type: integer
+                                default: 0
+                                minimum: 0
+                                maximum: 4294967295
+                                description: >
+                                  When using "at-least", this is the minimum number of GSLB Monitors
+                                  that must return success for the resource to be considered up.
+                              requiredSuccessfulProbers:
+                                type: integer
+                                default: 0
+                                minimum: 0
+                                maximum: 4294967295
+                                description: >
+                                  When using "m-from-n", this is the number of Probers that must return
+                                  success for the resource to be considered up.
+                              totalProbers:
+                                type: integer
+                                default: 0
+                                minimum: 0
+                                maximum: 4294967295
+                                description: >
+                                  When using "m-from-n", this is the number of probes, each from a different
+                                  Prober, to be used to probe a given resource.
+                          limitSettings:
+                            type: object
+                            default: {}
+                            description: >
+                              Specifies resource thresholds or limits at the GSLB Pool level which the system uses
+                              to manage GSLB Pool members based on cumulative Virtual Server load.
+                            properties:
+                              bitsEnabled:
+                                type: boolean
+                                default: false
+                                enum: [true, false]
+                                description: >
+                                  Specifies whether the bitsPerSecond limit setting is enabled for this GSLB Pool member.
+                              bitsPerSecond:
+                                type: integer
+                                default: 0
+                                minimum: 0
+                                maximum: 1000000000
+                                description: >
+                                  Specifies the maximum allowable data throughput rate, in bits per second,
+                                  for the Virtual Servers in the GSLB Pool member. If the network traffic volume exceeds
+                                  this value, the system marks the GSLB Pool member as unavailable.
+                                  Valid values are 0 - 1000000000.
+                              packetsEnabled:
+                                type: boolean
+                                default: false
+                                enum: [true, false]
+                                description: >
+                                  Specifies whether the packetsPerSecond limit setting is enabled for this GSLB Pool member.
+                              packetsPerSecond:
+                                type: integer
+                                default: 0
+                                minimum: 0
+                                maximum: 1000000000
+                                description: >
+                                  Specifies the maximum allowable data transfer rate, in packets per second,
+                                  for the Virtual Servers in the GSLB Pool member. If the network traffic volume exceeds
+                                  this value, the system marks the GSLB Pool member as unavailable.
+                                  Valid values are 0 - 1000000000.
+                              currentConnectionsEnabled:
+                                type: boolean
+                                default: false
+                                enum: [true, false]
+                                description: >
+                                  Specifies whether the currentConnections limit setting is enabled for this GSLB Pool member.
+                              currentConnections:
+                                type: integer
+                                default: 0
+                                minimum: 0
+                                maximum: 1000000000
+                                description: >
+                                  Specifies the maximum number of current connections allowed for the Virtual Servers in the GSLB Pool member.
+                                  If the current connections exceed this value, the system marks the GSLB Pool member as unavailable.
+                                  Valid values are 0 - 1000000000.
+                aaaa:
+                  type: object
+                  default: {}
+                  description: >
+                    Specifies that this GSLB Pool will be used to generate responses to queries of type AAAA.
+                  properties:
+                    maximumAnswersReturned:
+                      type: integer
+                      default: 1
+                      minimum: 1
+                      maximum: 500
+                      description: >
+                        Specifies the maximum number of available Virtual Servers that the system lists in a response.
+                    fallbackIp:
+                      type: string
+                      nullable: true
+                      default: null
+                      minLength: 0
+                      maxLength: 45
+                      oneOf:
+                        - pattern: "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$"
+                        - pattern: "^$"
+                      description: >
+                        Specifies the IP address of the Virtual Server to which the system directs requests when
+                        it cannot use one of its GSLB Pools. Used only if the "fallback-ip"
+                        load balancing method is selected.
+                    monitorRule:
+                      type: object
+                      default: {}
+                      description: >
+                        Specifies the GSLB Monitor(s) and conditions needed to use a GSLB Pool's member for load
+                        balancing.
+                      properties:
+                        monitors:
+                          type: array
+                          default: []
+                          items:
+                            type: string
+                            description: >
+                              Specifies the name of an individual GSLB Monitor used to
+                              confirm the availability of a GSLB Pool's member for load
+                              balancing.
+                            default: ""
+                            minLength: 0
+                            maxLength: 255
+                            pattern: ".*"
+                          description: >
+                            Specifies the list of GSLB Monitors that the system uses to
+                            determine whether it can use this GSLB Pool's member for load
+                            balancing.
+                        availabilityRequirements:
+                          type: string
+                          enum: [all, at-least, m-from-n]
+                          default: all
+                          description: >
+                            Specifies, if you activate more than one GSLB Monitor, the number of
+                            GSLB Monitors that must receive successful responses in order for the
+                            pool to be considered available for load balancing.
+                            all:      Requiring all of the specified GSLB Monitors to indicate availability
+                                      before the GSLB Pool's member is considered up.
+                            at-least: Requiring the minimum number of the specified GSLB Monitors
+                                      indicating availability before the GSLB Pool's member is considered up.
+                            m-from-n: Requiring the minimum number of probes indicating availability for this GSLB Pool's member
+                                      to be declared up and the number of Probers to be used.
+                                      Note: Only one GSLB Monitor can be specified in this mode.
+                        minimumSuccess:
+                          type: integer
+                          default: 0
+                          minimum: 0
+                          maximum: 4294967295
+                          description: >
+                            When using "at-least", this is the minimum number of GSLB Monitors
+                            that must return success for the resource to be considered up.
+                        requiredSuccessfulProbers:
+                          type: integer
+                          default: 0
+                          minimum: 0
+                          maximum: 4294967295
+                          description: >
+                            When using "m-from-n", this is the number of Probers that must return
+                            success for the resource to be considered up.
+                        totalProbers:
+                          type: integer
+                          default: 0
+                          minimum: 0
+                          maximum: 4294967295
+                          description: >
+                            When using "m-from-n", this is the number of probes, each from a different
+                            Prober, to be used for probing the resource.
+                    limitSettings:
+                      type: object
+                      default: {}
+                      description: >
+                        Specifies resource thresholds or limits at the GSLB Pool level which the system uses
+                        to manage availability based on cumulative Virtual Server load.
+                      properties:
+                        bitsEnabled:
+                          type: boolean
+                          default: false
+                          enum: [true, false]
+                          description: >
+                            Specifies whether the bitsPerSecond limit setting is enabled for this GSLB Pool.
+                        bitsPerSecond:
+                          type: integer
+                          default: 0
+                          minimum: 0
+                          maximum: 1000000000
+                          description: >
+                            Specifies the maximum allowable data throughput rate, in bits per second,
+                            for the Virtual Servers in the GSLB Pool. If the network traffic volume exceeds
+                            this value, the system marks the GSLB Pool as unavailable.
+                            Valid values are 0 - 1000000000.
+                        packetsEnabled:
+                          type: boolean
+                          default: false
+                          enum: [true, false]
+                          description: >
+                            Specifies whether the packetsPerSecond limit setting is enabled for this GSLB Pool.
+                        packetsPerSecond:
+                          type: integer
+                          default: 0
+                          minimum: 0
+                          maximum: 1000000000
+                          description: >
+                            Specifies the maximum allowable data transfer rate, in packets per second,
+                            for the Virtual Servers in the GSLB Pool. If the network traffic volume exceeds
+                            this value, the system marks the GSLB Pool as unavailable.
+                            Valid values are 0 - 1000000000.
+                        currentConnectionsEnabled:
+                          type: boolean
+                          default: false
+                          enum: [true, false]
+                          description: >
+                            Specifies whether the currentConnections limit setting is enabled for this GSLB Pool.
+                        currentConnections:
+                          type: integer
+                          default: 0
+                          minimum: 0
+                          maximum: 1000000000
+                          description: >
+                            Specifies the maximum number of current connections allowed for the Virtual Servers in the GSLB Pool.
+                            If the current connections exceed this value, the GSLB Pool is marked as unavailable.
+                            Valid values are 0 - 1000000000.
+                    members:
+                      type: array
+                      default: []
+                      description: >
+                        Specifies a list of this GSLB Pool's members specified by the name of a Virtual Server with an IPv6 address on a given GSLB Server.
+                      items:
+                        type: object
+                        description: >
+                          Describes an individual GSLB Pool's member, including its associated GSLB Server and Virtual Server names.
+                        required:
+                          - serverName
+                          - virtualServerName
+                        properties:
+                          serverName:
+                            type: string
+                            minLength: 1
+                            maxLength: 255
+                            pattern: ".*"
+                            description: >
+                              Specifies the name of the GSLB Server associated with this GSLB Pool's member.
+                          virtualServerName:
+                            type: string
+                            minLength: 1
+                            maxLength: 255
+                            pattern: ".*"
+                            description: >
+                              Specifies the name of the Virtual Server associated with this GSLB Pool's member.
+                          enabled:
+                            type: boolean
+                            default: true
+                            enum: [true, false]
+                            description: >
+                              Specifies whether the GSLB Pool's member is available for load balancing.
+                          ratio:
+                            type: integer
+                            default: 1
+                            minimum: 0
+                            maximum: 65535
+                            description: >
+                              Specifies the weight of the GSLB Pool's member for load balancing purposes when
+                              ratio load balancing is used.
+                          memberOrder:
+                            type: integer
+                            default: 1
+                            minimum: 0
+                            maximum: 65535
+                            description: >
+                              Specifies the order number of the GSLB Pool's member. This value
+                              is used for prioritization in load balancing.
+                          monitorRule:
+                            type: object
+                            default: {}
+                            description: >
+                              Specifies the GSLB Monitor(s) and availability requirements needed to mark a GSLB Pool's member's resource as available for load
+                              balancing.
+                            properties:
+                              monitors:
+                                type: array
+                                default: []
+                                items:
+                                  type: string
+                                  description: >
+                                    Specifies the name of an individual GSLB Monitor used to
+                                    determine the availability of a GSLB Pool's member for load
+                                    balancing.
+                                  default: ""
+                                  minLength: 0
+                                  maxLength: 255
+                                  pattern: ".*"
+                                description: >
+                                  Specifies the list of GSLB Monitors that the system uses to
+                                  determine whether it can use this GSLB Pool's member for load
+                                  balancing.
+                              availabilityRequirements:
+                                type: string
+                                enum: [all, at-least, m-from-n, inherit-from-parent]
+                                default: inherit-from-parent
+                                description: >
+                                  Specifies, if you activate more than one GSLB Monitor, the number of
+                                  GSLB Monitors that must receive successful responses in order for the
+                                  pool to be considered available for load balancing.
+                                  all:      Requiring all of the specified GSLB Monitors to indicate availability
+                                            before the GSLB Pool's member is considered up.
+                                  at-least: Requiring the minimum number of the specified GSLB Monitors
+                                            indicating availability before the GSLB Pool's member is considered up.
+                                  m-from-n: Requiring the minimum number of probes indicating availability for this GSLB Pool's member
+                                            to be declared up and the number of Probers to be used.
+                                            Note: Only one GSLB Monitor can be specified in this mode.
+                                  inherit-from-parent: Inherit availability requirement mode from parent.
+                              minimumSuccess:
+                                type: integer
+                                default: 0
+                                minimum: 0
+                                maximum: 4294967295
+                                description: >
+                                  When using "at-least", this is the minimum number of GSLB Monitors
+                                  that must return success for the resource to be considered up.
+                              requiredSuccessfulProbers:
+                                type: integer
+                                default: 0
+                                minimum: 0
+                                maximum: 4294967295
+                                description: >
+                                  When using "m-from-n", this is the number of Probers that must return
+                                  success for the resource to be considered up.
+                              totalProbers:
+                                type: integer
+                                default: 0
+                                minimum: 0
+                                maximum: 4294967295
+                                description: >
+                                  When using "m-from-n", this is the number of probes, each from a different
+                                  Prober, to be used to probe a given resource.
+                          limitSettings:
+                            type: object
+                            default: {}
+                            description: >
+                              Specifies resource thresholds or limits at the GSLB Pool level which the system uses
+                              to manage GSLB Pool's members based on cumulative Virtual Server load.
+                            properties:
+                              bitsEnabled:
+                                type: boolean
+                                default: false
+                                enum: [true, false]
+                                description: >
+                                  Specifies whether the bitsPerSecond limit setting is enabled for this GSLB Pool's member.
+                              bitsPerSecond:
+                                type: integer
+                                default: 0
+                                minimum: 0
+                                maximum: 1000000000
+                                description: >
+                                  Specifies the maximum allowable data throughput rate, in bits per second,
+                                  for the Virtual Servers in the GSLB Pool's member. If the network traffic volume exceeds
+                                  this value, the system marks the GSLB Pool's member as unavailable.
+                                  Valid values are 0 - 1000000000.
+                              packetsEnabled:
+                                type: boolean
+                                default: false
+                                enum: [true, false]
+                                description: >
+                                  Specifies whether the packetsPerSecond limit setting is enabled for this GSLB Pool's member.
+                              packetsPerSecond:
+                                type: integer
+                                default: 0
+                                minimum: 0
+                                maximum: 1000000000
+                                description: >
+                                  Specifies the maximum allowable data transfer rate, in packets per second,
+                                  for the Virtual Servers in the GSLB Pool's member. If the network traffic volume exceeds
+                                  this value, the system marks the GSLB Pool's member as unavailable.
+                                  Valid values are 0 - 1000000000.
+                              currentConnectionsEnabled:
+                                type: boolean
+                                default: false
+                                enum: [true, false]
+                                description: >
+                                  Specifies whether the currentConnections limit setting is enabled for this GSLB Pool's member.
+                              currentConnections:
+                                type: integer
+                                default: 0
+                                minimum: 0
+                                maximum: 1000000000
+                                description: >
+                                  Specifies the maximum number of current connections allowed for the Virtual Servers in the GSLB Pool's member.
+                                  If the current connections exceed this value, the system marks the GSLB Pool's member as unavailable.
+                                  Valid values are 0 - 1000000000.
+                cname:
+                  type: object
+                  default: {}
+                  description: >
+                    Specifies that this GSLB Pool will be used to generate responses to queries of type CNAME.
+                  properties:
+                    members:
+                      type: array
+                      default: []
+                      description: >
+                        Specifies a list of this GSLB Pool's members referencing a GSLB WideIP or a domain name used to load balance a CNAME chase.
+                      items:
+                        type: object
+                        description: >
+                          Describes an individual GSLB Pool's member of the CNAME GSLB Pool, including its GSLB WideIP name and status.
+                        required:
+                          - name
+                        properties:
+                          name:
+                            type: string
+                            minLength: 1
+                            maxLength: 255
+                            pattern: ".*"
+                            description: >
+                              The name of a GSLB WideIP or a static domain name.
+                          enabled:
+                            type: boolean
+                            default: true
+                            enum: [true, false]
+                            description: >
+                              Specifies whether this CNAME GSLB Pool member is enabled for load balancing.
+                          ratio:
+                            type: integer
+                            default: 1
+                            minimum: 0
+                            maximum: 65535
+                            description: >
+                              Specifies the weight of the GSLB Pool member for load balancing purposes when
+                              ratio load balancing is used.
+                          memberOrder:
+                            type: integer
+                            default: 1
+                            minimum: 0
+                            maximum: 65535
+                            description: >
+                              Specifies the order number of the GSLB Pool's member. This value
+                              is used for prioritization in load balancing.
+                          staticTarget:
+                            type: boolean
+                            default: false
+                            enum: [true, false]
+                            description: >
+                              Specifies the GSLB Pool's member's name specifies a static CNAME rather
+                              than a name linked to a GSLB WideIP defined on the system. This
+                              may be required if the target DNAME is not owned by the
+                              organization or configured on GSLB. One side-effect of using a
+                              static target is that the GSLB Pool's member is always considered
+                              available for load balancing.
+                mx:
+                  type: object
+                  default: {}
+                  description: >
+                    Specifies that this GSLB Pool will be used to generate responses to queries of type MX.
+                  properties:
+                    maximumAnswersReturned:
+                      type: integer
+                      default: 1
+                      minimum: 1
+                      maximum: 500
+                      description: >
+                        Specifies the maximum number of available Virtual Servers that the system lists in a response.
+                    members:
+                      type: array
+                      default: []
+                      description: >
+                        Specifies a list of this GSLB Pool's members referencing a GSLB WideIP of type A or AAAA.
+                      items:
+                        type: object
+                        description: >
+                          Describes an individual MX GSLB Pool's member, including its GSLB WideIP name and status.
+                        required:
+                          - name
+                        properties:
+                          name:
+                            type: string
+                            minLength: 1
+                            maxLength: 255
+                            pattern: ".*"
+                            description: >
+                              Specifies the name of the A-Type or AAAA-Type GSLB WideIP for this member in the GSLB Pool.
+                          enabled:
+                            type: boolean
+                            default: true
+                            enum: [true, false]
+                            description: >
+                              Specifies whether this MX GSLB Pool member is enabled for load balancing.
+                          ratio:
+                            type: integer
+                            default: 1
+                            minimum: 0
+                            maximum: 65535
+                            description: >
+                              Specifies the weight of the GSLB Pool member for load balancing purposes when
+                              ratio load balancing is used.
+                          memberOrder:
+                            type: integer
+                            default: 1
+                            minimum: 0
+                            maximum: 65535
+                            description: >
+                              Specifies the order number of the GSLB Pool's member. This value
+                              is used for prioritization in load balancing.
+                          priority:
+                            type: integer
+                            default: 10
+                            minimum: 0
+                            maximum: 65535
+                            description: >
+                              Specifies the priority RDATA field value for the GSLB Pool's member when selected.
+                naptr:
+                  type: object
+                  default: {}
+                  description: >
+                    Specifies that this GSLB Pool will be used to generate responses to queries of type NAPTR.
+                  properties:
+                    maximumAnswersReturned:
+                      type: integer
+                      default: 1
+                      minimum: 1
+                      maximum: 500
+                      description: >
+                        Specifies the maximum number of available GSLB Pool's members that the system lists in a response.
+                    members:
+                      type: array
+                      default: []
+                      description: >
+                        Specifies the GSLB Pool's members and their properties for the NAPTR GSLB Pool.
+                      items:
+                        type: object
+                        description: >
+                          Describes an individual NAPTR GSLB Pool's member, including its flags and service details.
+                        required:
+                          - name
+                          - flags
+                          - service
+                        properties:
+                          name:
+                            type: string
+                            minLength: 1
+                            maxLength: 255
+                            pattern: ".*"
+                            description: >
+                              The name of the specified GSLB Pool's member which is a GSLB WideIP that matches the flag type specified.
+                              If the flag type is 's', the GSLB WideIP must be a GSLB WideIP of type srv.
+                              If the flag type is 'a', the GSLB WideIP must be a GSLB WideIP of type a.
+                          enabled:
+                            type: boolean
+                            default: true
+                            enum: [true, false]
+                            description: >
+                              Specifies whether this NAPTR GSLB Pool member is enabled for load balancing.
+                          ratio:
+                            type: integer
+                            default: 1
+                            minimum: 0
+                            maximum: 65535
+                            description: >
+                              Specifies the weight of the GSLB Pool member for load balancing purposes when
+                              ratio load balancing is used.
+                          memberOrder:
+                            type: integer
+                            default: 1
+                            minimum: 0
+                            maximum: 65535
+                            description: >
+                              Specifies the order number of the GSLB Pool's member. This value
+                              is used for prioritization in load balancing.
+                          flags:
+                            type: string
+                            enum: [a, s]
+                            description: >
+                              Specifies the response resource record's flags RDATA field
+                              value when this GSLB Pool's member is picked. Either 'a' or 's' may be
+                              specified for this attribute as GSLB supports only these
+                              record types.
+                          order:
+                            type: integer
+                            default: 10
+                            minimum: 0
+                            maximum: 65535
+                            description: >
+                              Specifies the order RDATA field value for this GSLB Pool's member when selected.
+                          preference:
+                            type: integer
+                            default: 10
+                            minimum: 0
+                            maximum: 65535
+                            description: >
+                              Specifies the preference RDATA field value for this GSLB Pool's member when selected.
+                          service:
+                            type: string
+                            pattern: ".*"
+                            minLength: 1
+                            maxLength: 255
+                            description: >
+                              Specifies the service RDATA field value for this GSLB Pool's member when selected.
+                srv:
+                  type: object
+                  default: {}
+                  description: >
+                    Specifies that this GSLB Pool will be used to generate responses to queries of type SRV.
+                  properties:
+                    maximumAnswersReturned:
+                      type: integer
+                      default: 1
+                      minimum: 1
+                      maximum: 500
+                      description: >
+                        Specifies the maximum number of available GSLB Pool's members that the system lists in a response.
+                    members:
+                      type: array
+                      default: []
+                      description: >
+                        Describes an individual SRV GSLB Pool's members, including its name, port, and associated properties.
+                      items:
+                        type: object
+                        description: >
+                          Describes an individual SRV GSLB Pool's member, including its name, port, and associated properties.
+                        required:
+                          - name
+                          - port
+                        properties:
+                          name:
+                            type: string
+                            minLength: 1
+                            maxLength: 255
+                            pattern: ".*"
+                            description: >
+                              Specifies the name of a type A or type AAAA GSLB WideIP for this GSLB Pool's member in the GSLB Pool.
+                          enabled:
+                            type: boolean
+                            default: true
+                            enum: [true, false]
+                            description: >
+                              Specifies whether this SRV GSLB Pool's member is available for load balancing.
+                          ratio:
+                            type: integer
+                            default: 1
+                            minimum: 0
+                            maximum: 65535
+                            description: >
+                              Specifies the weight of the GSLB Pool member for load balancing purposes when
+                              ratio load balancing is used.
+                          memberOrder:
+                            type: integer
+                            default: 1
+                            minimum: 0
+                            maximum: 65535
+                            description: >
+                              Specifies the order number of the GSLB Pool member. This value
+                              is used for prioritization in load balancing.
+                          priority:
+                            type: integer
+                            default: 10
+                            minimum: 0
+                            maximum: 65535
+                            description: >
+                              Specifies the priority RDATA field value for this GSLB Pool's member when selected.
+                          port:
+                            type: integer
+                            minimum: 0
+                            maximum: 65535
+                            description: >
+                              Specifies the port RDATA field value for this GSLB Pool's member when selected.
+                          weight:
+                            type: integer
+                            default: 10
+                            minimum: 0
+                            maximum: 65535
+                            description: >
+                              Specifies the weight RDATA field value for this GSLB Pool's member when selected.
+
+  names:
+    kind: F5BigGslbPool
+    plural: f5-big-gslb-pools
+    singular: f5-big-gslb-pool
+    shortNames:
+      - gslbpool
+  scope: Namespaced

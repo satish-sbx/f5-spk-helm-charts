@@ -1,0 +1,6 @@
+apiVersion: v2
+name: flp-setup
+type: application
+version: 1.29.0-0.10.31
+description: Helm chart for flp-setup
+appVersion: "1.16.0"

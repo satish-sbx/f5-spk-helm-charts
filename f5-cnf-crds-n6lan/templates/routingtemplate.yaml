@@ -1,0 +1,104 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: routingtemplates.k8s.f5net.com
+# def_webhook_conversion_annotation
+spec:
+  group: k8s.f5net.com
+  versions:
+    - name: v1alpha1
+      served: true
+      # One and only one version must be marked as the storage version.
+      storage: true
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - name: Ready
+          jsonPath: .status.conditions[?(@.type=="Programmed")].status
+          type: string
+          description: Current status of this custom resource
+        - name: Message
+          jsonPath: .status.conditions[?(@.type=="Programmed")].message
+          type: string
+          description: Message describing status of this custom resource
+        - name: Age
+          jsonPath: .metadata.creationTimestamp
+          type: date
+          description: Age of this custom resource
+      schema:
+        openAPIV3Schema:
+          type: object
+          properties:
+            status:
+              type: object
+              properties:
+                conditions:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      type:
+                        description: Current status of this custom resource
+                        type: string
+                      status:
+                        description: Status of the current condition
+                        type: string
+                      observedGeneration:
+                        type: integer
+                        format: int32
+                        default: 0
+                      reason:
+                        description: reason for the condition status
+                        type: string
+                      message:
+                        description: Message describing status of this custom resource
+                        type: string
+                      lastTransitionTime:
+                        description: latest time when this condition was updated
+                        type: string
+                currentStatus:
+                  description: DEPRECATED Current status of this custom resource
+                  type: string
+                  enum: [DEPLOYING, WAITING, SUCCESS, FAILED]
+                message:
+                  description: DEPRECATED Message describing status of this custom resource
+                  type: string
+                generationId:
+                  description: DEPRECATED
+                  type: integer
+                  format: int32
+                  default: 0
+            spec:
+              type: object
+              required: ["body"]
+              x-kubernetes-validations:
+                - rule: "self == oldSelf"
+                  message: "RoutingTemplate updates are not allowed. Please delete and recreate."
+              properties:
+                body:
+                  type: string
+                  minLength: 1
+                  description: Go template body used to render ocNOS CLI.
+                  x-kubernetes-validations:
+                    - rule: "!self.contains('os.Exit')"
+                      message: "Template contains forbidden operation: os.Exit"
+                    - rule: "!self.contains('syscall.')"
+                      message: "Template contains forbidden operation: syscall."
+                    - rule: "!self.contains('exec.Command')"
+                      message: "Template contains forbidden operation: exec.Command"
+                    - rule: "!self.contains('os.Remove')"
+                      message: "Template contains forbidden operation: os.Remove"
+                    - rule: "!self.contains('os.RemoveAll')"
+                      message: "Template contains forbidden operation: os.RemoveAll"
+                    - rule: "!self.contains('ioutil.WriteFile')"
+                      message: "Template contains forbidden operation: ioutil.WriteFile"
+                    - rule: "!self.contains('os.WriteFile')"
+                      message: "Template contains forbidden operation: os.WriteFile"
+          
+  names:
+    kind: RoutingTemplate
+    plural: routingtemplates
+    singular: routingtemplate
+    # shortNames:
+    # - rt
+  scope: Namespaced

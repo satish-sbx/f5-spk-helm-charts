@@ -1,0 +1,44 @@
+{{- if and .Values.enabled }}
+apiVersion: metrics.f5.net/v1alpha1
+kind: ScrapeClass
+metadata:
+  name: bdosd-scrapeclass-cr
+spec:
+  scope: Cluster
+  matchers:
+    - name: "__bucket_namespace__"
+      operator: "Equal"
+      value: "{{ .Release.Namespace }}"
+{{- end }}
+---
+{{- if and .Values.enabled }}
+apiVersion: metrics.f5.net/v1alpha1
+kind: ScrapeTemplate
+metadata:
+  name: bdosd-scrapetemplate-cr
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: {{ include "bdosd.appName" . }}
+  annotations:
+    io.observer.export.target: '{"addr":"{{ include "bdosd.appName" . }}.{{ .Release.Namespace }}.svc.cluster.local:{{ .Values.bdosd.statscollector_sidecar.grpc.port }}","servername":"{{ include "bdosd.appName" . }}"}'
+spec:
+  scrapeClass: "bdosd-scrapeclass-cr"
+  jobs:
+    {{- range splitList "," (include "bdosd.scrapeTableNames" .) }}
+    - name: {{ . }}
+      table: {{ . }}
+      aggregation: SemiAggregated
+      every: {{ $.Values.bdosd.statscollector_sidecar.config.collection_interval | default "3" }}s
+      {{- if eq . "dos_stat" }}
+      metricNames:
+        - f5.dos.attack_detected
+        - f5.dos.stats.count
+        - f5.dos.stats.rate
+        - f5.dos.stats.1m
+      {{- end }}
+      {{- if eq . "tmm_stat" }}
+      metricNames:
+        - f5.tmm.cpu_utilization.5secs
+      {{- end }}
+    {{- end }}
+{{- end }}

@@ -1,0 +1,107 @@
+{{- $CNF_CONFIGMAP_NAME := "tmm-k8s-routes-configmap" -}}
+{{- $POD_NAMESPACE := .Release.Namespace -}}
+{{- $TMM_K8S_ROUTES_PREHOOK_ROLE := "" -}}
+{{- $TMM_K8S_ROUTES_PREHOOK_CLUSTER_ROLE := "" -}}
+{{- $TMM_K8S_ROUTES_PREHOOK_SVC_ACCT := "" -}}
+{{- if .Values.dpf.enabled -}}
+{{- $TMM_K8S_ROUTES_PREHOOK_ROLE = printf "%s-%s" .Release.Name "tmm-k8s-routes-prehook-role" | trunc 63 | trimSuffix "-" -}}
+{{- $TMM_K8S_ROUTES_PREHOOK_CLUSTER_ROLE = printf "%s-%s" .Release.Name "tmm-k8s-routes-prehook-cluster-role" | trunc 63 | trimSuffix "-" -}}
+{{- $TMM_K8S_ROUTES_PREHOOK_SVC_ACCT = include "tmm.k8sRoutesPrehookServiceAccount" . -}}
+{{- else}}
+{{- $TMM_K8S_ROUTES_PREHOOK_ROLE = "tmm-k8s-routes-prehook-role" -}}
+{{- $TMM_K8S_ROUTES_PREHOOK_CLUSTER_ROLE = include "tmm.nameWithNamespace" (dict "prefix" "tmm-k8s-routes-prehook-cluster-role" "context" .) -}}
+{{- $TMM_K8S_ROUTES_PREHOOK_SVC_ACCT = "tmm-k8s-routes-prehook-sa" -}}
+{{- end }}
+
+{{- if and .Values.enabled .Values.tmm.add_k8s_routes }}
+{{- if .Values.tmm.create_k8s_routes_sa }}
+{{- if .Capabilities.APIVersions.Has "config.openshift.io/v1" }}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ $TMM_K8S_ROUTES_PREHOOK_CLUSTER_ROLE}}
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    "helm.sh/hook": pre-install, pre-upgrade
+    "helm.sh/hook-weight": "1"
+    "helm.sh/hook-delete-policy": before-hook-creation, hook-succeeded
+rules:
+- apiGroups: ["config.openshift.io"]
+  resources: ["networks"]
+  verbs: ["get"]
+{{- else }}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ $TMM_K8S_ROUTES_PREHOOK_CLUSTER_ROLE }}
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    "helm.sh/hook": pre-install, pre-upgrade
+    "helm.sh/hook-weight": "1"
+    "helm.sh/hook-delete-policy": before-hook-creation, hook-succeeded
+rules:
+- apiGroups: [""]
+  resources: ["configmaps"]
+  resourceNames: ["kubeadm-config", "node-local-dns"]
+  verbs: ["get"]
+{{- end }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+{{- if .Values.dpf.enabled }}
+  name: {{ printf "%s-%s" .Release.Name "tmm-k8s-routes-prehook-cluster-binding" }}
+{{- else}}
+  name: {{ include "tmm.nameWithNamespace" (dict "prefix" "tmm-k8s-routes-prehook-cluster-binding" "context" .) }}
+{{- end }}
+  annotations:
+    "helm.sh/hook": pre-install, pre-upgrade
+    "helm.sh/hook-weight": "2"
+    "helm.sh/hook-delete-policy": before-hook-creation, hook-succeeded
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ $TMM_K8S_ROUTES_PREHOOK_CLUSTER_ROLE }}
+subjects:
+- kind: ServiceAccount
+  name: {{ $TMM_K8S_ROUTES_PREHOOK_SVC_ACCT }}
+  namespace: {{ .Release.Namespace }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $TMM_K8S_ROUTES_PREHOOK_ROLE }}
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    "helm.sh/hook": pre-install, pre-upgrade
+    "helm.sh/hook-weight": "1"
+    "helm.sh/hook-delete-policy": before-hook-creation, hook-succeeded
+rules:
+- apiGroups: [""]
+  resources: ["configmaps"]
+  resourceNames: ["tmm-k8s-routes-configmap"]
+  verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+{{- if .Values.dpf.enabled }}
+  name: {{ printf "%s-%s" .Release.Name "tmm-k8s-routes-prehook-binding" }}
+{{- else}}
+  name: tmm-k8s-routes-prehook-binding
+{{- end }}
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    "helm.sh/hook": pre-install, pre-upgrade
+    "helm.sh/hook-weight": "2"
+    "helm.sh/hook-delete-policy": before-hook-creation, hook-succeeded
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $TMM_K8S_ROUTES_PREHOOK_ROLE }}
+subjects:
+- kind: ServiceAccount
+  name: {{ $TMM_K8S_ROUTES_PREHOOK_SVC_ACCT }}
+  namespace: {{ .Release.Namespace }}
+{{- end }}
+{{- end }}

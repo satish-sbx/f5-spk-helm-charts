@@ -1,0 +1,132 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: f5-big-context-globals.k8s.f5net.com
+spec:
+  group: k8s.f5net.com
+  versions:
+    - name: v1
+      served: true
+      storage: true
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - name: Ready
+          jsonPath: .status.conditions[?(@.type=="Programmed")].status
+          type: string
+          description: Current status of this custom resource
+        - name: Message
+          jsonPath: .status.conditions[?(@.type=="Programmed")].message
+          type: string
+          description: Message describing status of this custom resource
+        - name: Age
+          jsonPath: .metadata.creationTimestamp
+          type: date
+          description: Age of this custom resource
+      schema:
+        openAPIV3Schema:
+          type: object
+          properties:
+            metadata:
+              type: object
+              properties:
+                name:
+                  type: string
+                  pattern: "^global-context$"
+            status:
+              type: object
+              properties:
+                conditions:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      type:
+                        description: Current status of this custom resource
+                        type: string
+                      status:
+                        description: Status of the current condition
+                        type: string
+                      observedGeneration:
+                        type: integer
+                        format: int32
+                        default: 0
+                      reason:
+                        description: reason for the condition status
+                        type: string
+                      message:
+                        description: Message describing status of this custom resource
+                        type: string
+                      lastTransitionTime:
+                        description: latest time when this condition was updated
+                        type: string
+                currentStatus:
+                  description: DEPRECATED Current status of this custom resource
+                  type: string
+                  enum: [DEPLOYING, WAITING, SUCCESS, FAILED]
+                message:
+                  description: DEPRECATED Message describing status of this custom resource
+                  type: string
+                generationId:
+                  description: DEPRECATED
+                  type: integer
+                  format: int32
+                  default: 0
+            spec:
+              type: object
+              oneOf:
+                - properties:
+                    firewall:
+                      properties:
+                        defaultActionLog:
+                          enum: [true]
+                    logProfile:
+                      minLength: 1
+                - properties:
+                    firewall:
+                      properties:
+                        defaultActionLog:
+                          enum: [false]
+                    logProfile:
+                      minLength: 0
+              properties:
+                logProfile:
+                  type: string
+                  description: Specifies the F5BigLogProfile Custom Resource (CR) using the metadata.name parameter.
+                  default: ""
+                  maxLength: 255
+                  pattern: "^[0-9a-zA-Z._-]*$"
+                ipIntelligencePolicy:
+                  description: The global ip intelligence policy, which is applied before handling the traffic in a Secure Context
+                  type: string
+                  default: ""
+                  maxLength: 255
+                  pattern: "^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*)*$"
+                firewall:
+                  type: object
+                  description: Specifies firewall rules and policies for traffic control, default actions, and logging configurations.
+                  required:
+                    - defaultAction
+                    - defaultActionLog
+                  properties:
+                    enforcedPolicy:
+                      description: The global firewall policy, which is applied before handling the traffic in a Secure Context
+                      type: string
+                      default: ""
+                      maxLength: 255
+                      pattern: "^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*)*$"
+                    defaultAction:
+                      description: The default action to apply on traffic not matching any firewall rule in any context (e.g. Global Context or Secure Context)
+                      type: string
+                      enum: ["accept", "reject", "drop"]
+                    defaultActionLog:
+                      description: Whether an HSL message should be generated when applying the defaultAction
+                      enum: [true, false]
+                      type: boolean
+  names:
+    kind: F5BigContextGlobal
+    plural: f5-big-context-globals
+    singular: f5-big-context-global
+    # shortNames:
+    # - globalctx
+  scope: Namespaced

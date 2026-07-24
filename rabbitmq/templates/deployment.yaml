@@ -1,0 +1,266 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: "f5-{{ .Values.image.name }}"
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "rabbitmq.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "rabbitmq.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "rabbitmq.selectorLabels" . | nindent 8 }}
+      {{- if .Values.pod.annotations }}
+      annotations:
+        {{ toYaml .Values.pod.annotations | nindent 8 }}
+      {{- end }}
+    spec:
+      {{- if and .Values.imageCredentials .Values.imageCredentials.name }}
+      imagePullSecrets:
+        - name: {{ .Values.imageCredentials.name }}
+      {{- else }}
+      imagePullSecrets: []
+      {{- end }}
+      {{- if .Values.nodeSelector }}
+      nodeSelector:
+        {{ toYaml .Values.nodeSelector | nindent 8 }}
+      {{- end }}
+      {{- if .Values.tolerations }}
+      tolerations:
+        {{ toYaml .Values.tolerations | nindent 8 }}
+      {{- end }}
+      {{- if .Values.affinity }}
+      affinity:
+        {{ toYaml .Values.affinity | nindent 8 }}
+      {{- end }}
+      serviceAccountName:
+        {{ include "rabbitmq.serviceAccountName" . | nindent 8 }}
+
+      containers:
+      - name: rabbitmq-server
+        image: "{{ .Values.image.repository | required ".Values.image.repository is required." }}/{{ .Values.image.name }}:{{ .Values.image.tag }}"
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        securityContext:
+          privileged: false
+          runAsNonRoot: true
+          runAsUser: 2000
+          runAsGroup: 3000
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+        env:
+          - name: NAMESPACE
+            valueFrom:
+              fieldRef:
+                fieldPath: metadata.namespace
+          - name: NODE
+            valueFrom:
+              fieldRef:
+                fieldPath: spec.nodeName
+          - name: POD_NAME
+            valueFrom:
+              fieldRef:
+                apiVersion: v1
+                fieldPath: metadata.name
+          - name: POD_IP
+            valueFrom:
+              fieldRef:
+                apiVersion: v1
+                fieldPath: status.podIP
+          - name: CRASHAGENT_SRC_DIR
+            value: {{ .Values.global.core.mountPath | default "/var/crash" | quote }}
+          - name: CRASHAGENT_DEST_DIR
+            value: "/var/crashagent/cores"
+          - name: CRASHAGENT_STREAMING
+            value: {{ .Values.global.core.streaming | quote }}
+          - name: CRASHAGENT_COREMON_ADDR
+            value: {{ .Values.global.core.coremonAddr | default "0.0.0.0:8088" | quote }}
+          - name: CONTAINER_NAME
+            value: {{ .Values.image.name | quote }}
+          - name: CONTAINER_IMAGE_VERSION
+            value: {{ .Values.image.tag | quote }}
+          {{- if .Values.fluentbit_sidecar.enabled }}
+          - name: FLUENTBIT_ENABLED
+            value: "true"
+          {{- end }}
+          - name: RABBITMQ_ENABLED_PLUGINS_FILE
+            value: /var/lib/rabbitmq/enabled_plugins
+          - name: QK_GRPC_PORT
+            value: "{{ .Values.f5_csm_qkview.grpc_port }}"
+          - name: QK_TLS_CA_BUNDLE
+            value: "/tls/rabbitqkview/grpc/svr/ca.crt"
+          - name: QK_TLS_CERT_FILE
+            value: "/tls/rabbitqkview/grpc/svr/tls.crt"
+          - name: QK_TLS_KEY_FILE
+            value: "/tls/rabbitqkview/grpc/svr/tls.key"
+          - name: QK_TLS_CERT_RETRY_WAIT
+            value: "5s"
+        lifecycle:
+          preStop:
+            exec:
+              command: ["/usr/bin/crashagent", "-wait"]
+        ports:
+        - name: amqp
+          containerPort: 5672
+          protocol: TCP
+        - containerPort: {{ .Values.f5_csm_qkview.grpc_port }}
+          name: grpc-port
+          protocol: TCP
+        # management, prometheus, epmd in future purpose
+        #- name: management
+        #  containerPort: 15672
+        #  protocol: TCP
+        #- name: prometheus
+        #  containerPort: 15692
+        #  protocol: TCP
+        #- name: epmd
+        #  containerPort: 4369
+        #  protocol: TCP
+        resources: {{- toYaml .Values.resources | nindent 10 }}
+        volumeMounts:
+          - name: tls-rabbitqkview-grpc-svr-volume
+            mountPath: /tls/rabbitqkview/grpc/svr
+            readOnly: true
+          - name: rabbitmq-config
+            mountPath: /etc/rabbitmq/conf.d
+          - name: tls-rabbit-amqp-svr-volume
+            mountPath: /tls/rabbit/amqp/svr
+          {{- if .Values.fluentbit_sidecar.enabled }}
+          - name: f5-log-pipes
+            mountPath: /var/run/f5
+          {{- end }}
+          {{- if not .Values.global.core.streaming }}
+          - name: f5-core-store
+            mountPath: /var/crashagent/cores
+            readOnly: false
+          {{- end }}
+          - name: kernel-cores
+            mountPath: {{ .Values.global.core.mountPath | default "/var/crash" }}
+            subPath: {{ .Values.image.name }}-cores
+          - name: rabbitmq-vol
+            mountPath: /tmp
+            subPath: tmp
+          - name: rabbitmq-vol
+            mountPath: /var/log
+            subPath: varlog
+          - name: rabbitmq-vol
+            mountPath: /run
+            subPath: run
+          - name: rabbitmq-vol
+            mountPath: /var/lib/rabbitmq
+            subPath: lib
+      {{- if .Values.fluentbit_sidecar.enabled }}
+      - image: "{{ .Values.fluentbit_sidecar.image.repository }}/{{ .Values.fluentbit_sidecar.image.name }}:{{ .Values.fluentbit_sidecar.image.tag }}"
+        name: {{ .Values.fluentbit_sidecar.name }}
+        imagePullPolicy: {{ .Values.fluentbit_sidecar.image.pullPolicy }}
+        securityContext:
+          privileged: false
+          runAsNonRoot: true
+          runAsUser: 2000
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+        stdin: true
+        tty: true
+        env:
+          - name: CRASHAGENT_SRC_DIR
+            value: {{ .Values.global.core.mountPath | default "/var/crash" | quote }}
+          - name: CRASHAGENT_DEST_DIR
+            value: "/var/crashagent/cores"
+          - name: CRASHAGENT_STREAMING
+            value: {{ .Values.global.core.streaming | quote }}
+          - name: CRASHAGENT_COREMON_ADDR
+            value: {{ .Values.global.core.coremonAddr | default "0.0.0.0:8088" | quote }}
+          - name: CONTAINER_NAME
+            value: {{ .Values.fluentbit_sidecar.name | quote }}
+          - name: CONTAINER_IMAGE_VERSION
+            value: {{ .Values.fluentbit_sidecar.image.tag | quote }}
+          - name: QK_TLS_CA_BUNDLE
+            value: /tls/rabbit/fluentbit/tcp/clt/ca.crt
+          - name: QK_TLS_CERT_FILE
+            value: /tls/rabbit/fluentbit/tcp/clt/tls.crt
+          - name: QK_TLS_KEY_FILE
+            value: /tls/rabbit/fluentbit/tcp/clt/tls.key
+          - name: NAMESPACE
+            valueFrom:
+              fieldRef:
+                fieldPath: metadata.namespace
+          - name: NODE
+            valueFrom:
+              fieldRef:
+                fieldPath: spec.nodeName
+          - name: POD_NAME
+            valueFrom:
+              fieldRef:
+                fieldPath: metadata.name
+          - name: POD
+            valueFrom:
+              fieldRef:
+                fieldPath: metadata.name
+          - name: POD_ID
+            valueFrom:
+              fieldRef:
+                fieldPath: metadata.uid
+        lifecycle:
+          preStop:
+            exec:
+              command: ["/usr/bin/crashagent", "-wait"]
+        volumeMounts: {{- toYaml .Values.fluentbit_sidecar.volumeMounts | nindent 12 }}
+        {{- if .Values.fluentbit_sidecar.enabled }}
+            - name: tls-rabbit-fluentbit-tcp-clt-volume
+              mountPath: /tls/rabbit/fluentbit/tcp/clt
+        {{- end }}
+        {{- if not .Values.global.core.streaming }}
+            - name: f5-core-store
+              mountPath: /var/crashagent/cores
+              readOnly: false
+        {{- end }}
+            - name: kernel-cores
+              mountPath: {{ .Values.global.core.mountPath | default "/var/crash" }}
+              subPath: {{ .Values.fluentbit_sidecar.image.name }}-cores
+            - name: fluentbit-vol
+              mountPath: /tmp
+              subPath: tmp
+            - name: fluentbit-vol
+              mountPath: /run
+              subPath: run
+      {{- end }}
+      volumes:
+        - name: tls-rabbit-amqp-svr-volume
+          secret:
+            secretName: tls-rabbit-amqp-svr-secret
+        - name: rabbitmq-config
+          configMap:
+            name: rabbitmq-config
+            items:
+            - key: rabbitmq.conf
+              path: rabbitmq.conf
+        - name: tls-rabbitqkview-grpc-svr-volume
+          secret:
+            secretName: tls-rabbitqkview-grpc-svr-secret
+        {{- if .Values.fluentbit_sidecar.enabled }}
+        - name: f5-log-pipes
+          emptyDir: {}
+        - name: f5-rabbit-fluentbit-config
+          configMap:
+            name: f5-rabbit-fluentbit-config
+        - name: tls-rabbit-fluentbit-tcp-clt-volume
+          secret:
+            secretName: tls-rabbit-fluentbit-tcp-clt-secret
+        {{- end }}
+        {{- if not .Values.global.core.streaming }}
+        - name: f5-core-store
+          hostPath:
+            path: /home/crash/f5
+            type: DirectoryOrCreate
+        {{- end }}
+        - name: kernel-cores
+          emptyDir: {}
+        - name: rabbitmq-vol
+          emptyDir: {}
+        - name: fluentbit-vol
+          emptyDir: {}
+
+

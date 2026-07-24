@@ -1,0 +1,295 @@
+{{- include "coremond.validateConfig" . -}}
+apiVersion: apps/v1
+kind: {{ .Values.kind }}
+metadata:
+  name: {{ include "coremond.fullname" . }}
+  labels:
+    {{- include "coremond.labels" . | nindent 4 }}
+spec:
+{{- if ne .Values.kind "DaemonSet" }}
+  replicas: {{ .Values.replicaCount }}
+{{- end }}
+  selector:
+    matchLabels:
+      {{- include "coremond.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      labels:
+        {{- include "coremond.labels" . | nindent 8 }}
+	{{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: {{ include "coremond.serviceAccountName" . }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      {{- if .Values.initContainers.enabled }}  
+      initContainers:
+        - name: init-coremond-dir
+          image:  "{{ .Values.image.repository }}/{{ .Values.image.name }}:{{ .Values.image.tag }}"
+          command: ["/usr/bin/crashinit"]
+          args:
+          - "-core_pattern={{ .Values.initContainers.corePattern }}"
+          - "-chcon={{ .Values.initContainers.chcon }}"
+          - "/home/crash/f5"
+          {{- range .Values.initContainers.users }}
+          - "{{ . }}"
+          {{- end }}
+          volumeMounts:
+            - name: core-src
+              mountPath: /home/crash/f5
+          securityContext: 
+            {{- toYaml .Values.initContainers.securityContext | nindent 12 }}
+      {{- end }}        
+      {{- if .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml .Values.nodeSelector | nindent 8 }}
+      {{- end }}
+      {{- if .Values.tolerations }}
+      tolerations:
+        {{- toYaml .Values.tolerations | nindent 8 }}
+      {{- end }}  
+      {{- if .Values.affinity }}
+      affinity:
+        {{- toYaml .Values.affinity | nindent 8 }}    
+      {{- end }}  
+      containers:
+        - name: {{ .Values.image.name }}
+          securityContext:
+            {{- if or (eq .Values.platformType "robin") (eq .Values.platformType "other") }}
+            privileged: false
+            allowPrivilegeEscalation: false
+            runAsNonRoot: false
+            {{- else}}
+            privileged: true
+            allowPrivilegeEscalation: true
+            {{- end }}
+            readOnlyRootFilesystem: true
+          image: "{{ .Values.image.repository | required ".Values.image.repository is required." }}/{{ .Values.image.name }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          lifecycle:
+            preStop:
+              exec:
+                command: ["/usr/bin/crashagent", "-wait"]
+          resources:
+          {{- if .Values.resources.limits }}
+            limits:
+              memory: {{ .Values.resources.limits.memory | default "200" }}Mi
+              cpu: {{ .Values.resources.limits.cpu | default "1" }}
+          {{- end }}
+          {{- if .Values.resources.requests }}
+            requests:
+              memory: {{ .Values.resources.requests.memory | default "50" }}Mi
+              cpu: {{ .Values.resources.requests.cpu | default "1" }}
+          {{- end }}
+          env:
+          {{- if .Values.resources.limits.memory }}
+            - name: GOMEMLIMIT
+              value: {{ div (mul .Values.resources.limits.memory  4) 5 | default 160 }}MiB
+          {{- end }}
+            - name: NODE
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+            - name: K8S_DEPLOYMENT_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: QK_GRPC_PORT
+              value: "19891"
+            - name: QK_TLS_CA_BUNDLE
+              value: "/etc/coremon/certs/ca.crt"
+            - name: QK_TLS_CERT_FILE
+              value: "/etc/coremon/certs/tls.crt"
+            - name: QK_TLS_KEY_FILE
+              value: /etc/coremon/certs/tls.key
+            - name: QK_TLS_CERT_RETRY_WAIT
+              value: "5s"
+            - name: COREMON_NAMESPACES
+              value: '{{ .Values.namespaces | toJson }}'
+            - name: CORES_DIR
+              value: {{ if eq .Values.kind "DaemonSet" }}{{ "/var/cores/$(NODE)" | quote }}{{ else }}{{ "/var/cores/*" | quote }}{{ end }}
+            {{- if .Values.fluentbit_sidecar.enabled }}
+            - name: FLUENTBIT_ENABLED
+              value: "true"
+            {{- end }}
+            - name: CONTAINER_NAME
+              value: {{ .Values.image.name  }}
+            - name: CONTAINER_IMAGE_VERSION
+              value: {{ .Values.image.tag }}
+            - name: COREMON_CORES_SRC
+              value: /var/crashagent/cores
+            - name: CRASHAGENT_DEST_DIR
+              value: /var/crashagent/cores
+            - name: CRASHAGENT_STREAMING
+              value: "false"
+            - name: TLS_COREMON_CA_BUNDLE
+              value: /etc/coremon/certs/ca.crt
+            - name: TLS_COREMON_CERT_FILE
+              value: /etc/coremon/certs/tls.crt
+            - name: TLS_COREMON_KEY_FILE
+              value: /etc/coremon/certs/tls.key
+          {{- toYaml .Values.env | nindent 12 }}
+          volumeMounts:
+            {{- with .Values.volumeMounts }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+            {{- if .Values.fluentbit_sidecar.enabled }}
+            - name: f5-log-pipes
+              mountPath: /var/log/f5
+            {{- end }}
+            - name: core-dst
+              mountPath: /var/cores
+            - name: core-src
+              mountPath: /var/crashagent/cores
+              readOnly: false
+            - name: kernel-cores
+              mountPath: {{ .Values.global.core.mountPath | default "/var/crash" }}
+              subPath: coremon
+            - name: tls-{{ .Values.image.name }}-grpc-svr-volume
+              mountPath: /etc/coremon/certs
+              readOnly: true
+            - name: shared-dir
+              mountPath: /tmp
+              subPath: coremon-tmp
+            - name: shared-dir
+              mountPath: /run
+              subPath: coremon-run
+            - name: volume-log-level
+              mountPath: /logs
+          ports:
+          - containerPort: 19891
+            name: grpc-port
+            protocol: TCP
+          - containerPort: 8088
+            name: coremon-grpc
+            protocol: TCP
+
+{{- if .Values.fluentbit_sidecar.enabled }}
+        - image: "{{ .Values.fluentbit_sidecar.image.repository | required ".Values.fluentbit_sidecar.image.repository is required." }}/{{ .Values.fluentbit_sidecar.image.name }}:{{ .Values.fluentbit_sidecar.image.tag }}"
+          name: {{ .Values.fluentbit_sidecar.name }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          lifecycle:
+            preStop:
+              exec:
+                command: ["/usr/bin/crashagent", "-wait"]
+          resources: {{- toYaml .Values.fluentbit_sidecar.resources | nindent 12 }}
+          securityContext:
+            privileged: false
+            allowPrivilegeEscalation: false
+            runAsNonRoot: true
+            runAsUser: 7053
+            runAsGroup: 7053
+            readOnlyRootFilesystem: true
+          stdin: true
+          tty: true
+          env:
+            - name: NODE
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+            - name: POD_ID
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.uid
+            - name: POD
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: CONTAINER_NAME
+              value: {{ .Values.fluentbit_sidecar.name  }}
+            - name: CONTAINER_IMAGE_VERSION
+              value : {{ .Values.fluentbit_sidecar.image.tag }}                     
+            - name: CRASHAGENT_DEST_DIR
+              value: /var/crashagent/cores
+            - name: CRASHAGENT_STREAMING
+              value: {{ .Values.global.core.streaming | quote }}
+            - name: CRASHAGENT_COREMON_ADDR
+              value: {{ .Values.global.core.coremonAddr | default "0.0.0.0:8088" | quote }}
+            - name: QK_TLS_CA_BUNDLE
+              value: /tls/coremond/fluentbit/clt/ca.crt
+            - name: QK_TLS_CERT_FILE
+              value: /tls/coremond/fluentbit/clt/tls.crt
+            - name: QK_TLS_KEY_FILE
+              value: /tls/coremond/fluentbit/clt/tls.key
+          volumeMounts:
+            - name: shared-dir
+              mountPath: /tmp
+              subPath: fluentbit-tmp
+            - name: shared-dir
+              mountPath: /run
+              subPath: fluentbit-run
+            - name: core-src
+              mountPath: /var/crashagent/cores
+              readOnly: false              
+            - name: kernel-cores
+              mountPath: {{ .Values.global.core.mountPath | default "/var/crash" }}
+              subPath: fluentbit
+            - name: f5-log-pipes
+              mountPath: /var/log/f5
+              readOnly: true
+            - name: {{ include "coremond.fullname" . }}-fluentbit-config
+              mountPath: /fluent-bit/etc/
+          {{- if .Values.fluentbit_sidecar.fluentbit.tls.enabled }}
+            - name: tls-{{ .Values.image.name }}-grpc-svr-volume
+              mountPath: /tls/coremond/fluentbit/clt/
+          {{- end }}
+{{- end }}
+      volumes:
+      {{- with .Values.volumes }}
+      {{- toYaml . | nindent 6 }}
+      {{- end }}
+      - name: volume-log-level
+        configMap:
+          name: {{ include "coremond.logsConfigName" . }}
+      - name: shared-dir
+        emptyDir: {}
+      - name: tls-{{ .Values.image.name }}-grpc-svr-volume
+        secret:
+          secretName: tls-{{ .Values.image.name }}-grpc-svr-secret
+      - name: core-dst
+      {{- if .Values.useHostPath }}
+        hostPath:
+          path: {{ .Values.coreDstHostPath | default "/home/crash/f5-processed" }}
+          type: DirectoryOrCreate
+      {{- else }}
+        persistentVolumeClaim:
+          claimName: coremond-pvc
+      {{- end }}
+      - name: core-src
+      {{- if eq .Values.platformType "ocp" }}
+        hostPath:
+          path: /var/lib/systemd/coredump
+          type: DirectoryOrCreate
+      {{- else if .Values.global.core.streaming }}
+        emptyDir: {}
+      {{- else }}
+        hostPath:
+          path: /home/crash/f5
+          type: DirectoryOrCreate
+      {{- end }}
+      - name: kernel-cores
+        emptyDir: {}
+      {{- if .Values.fluentbit_sidecar.enabled }}
+      - name: f5-log-pipes
+        emptyDir: {}
+      - name: {{ include "coremond.fullname" . }}-fluentbit-config
+        configMap:
+          name: {{ include "coremond.fullname" . }}-fluentbit-config
+      {{- end }}

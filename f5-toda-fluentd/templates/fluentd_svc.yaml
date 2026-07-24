@@ -1,0 +1,29 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: f5-toda-fluentd
+  labels:
+    run: f5-fluentd
+spec:
+  {{- if .Values.syslogInputPlugin.enabled }}
+  type: ClusterIP
+  clusterIP: {{ .Values.syslogInputPlugin.staticClusterIP | default "" }}
+  {{- end }}
+  ports:
+  - port: {{ .Values.port }}
+    name: port-0
+    protocol: TCP
+    targetPort: 24224
+  - port: {{ .Values.env.grpc_port }}
+    name: grpc-port
+    protocol: TCP
+    targetPort: 19891
+  {{- if .Values.syslogInputPlugin.enabled }}
+  - port: {{ .Values.syslogInputPlugin.servicePort | default 5140 }}
+    name: syslog-port
+    protocol: UDP
+    targetPort: 5140
+  {{- end }}
+  selector:
+    run: f5-fluentd
+

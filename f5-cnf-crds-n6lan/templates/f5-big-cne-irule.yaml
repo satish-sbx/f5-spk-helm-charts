@@ -1,0 +1,108 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: f5-big-cne-irules.k8s.f5net.com
+spec:
+  group: k8s.f5net.com
+  versions:
+    - name: v1
+      served: true
+      # One and only one version must be marked as the storage version.
+      storage: true
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - name: Ready
+          jsonPath: .status.conditions[?(@.type=="Programmed")].status
+          type: string
+          description: Current status of this custom resource
+        - name: Message
+          jsonPath: .status.conditions[?(@.type=="Programmed")].message
+          type: string
+          description: Message describing status of this custom resource
+        - name: Age
+          jsonPath: .metadata.creationTimestamp
+          type: date
+          description: Age of this custom resource
+      schema:
+        openAPIV3Schema:
+          type: object
+          required:
+          - spec
+          properties:
+            status:
+              type: object
+              properties:
+                conditions:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      type:
+                        description: Current status of this custom resource
+                        type: string
+                      status:
+                        description: Status of the current condition
+                        type: string
+                      observedGeneration:
+                        type: integer
+                        format: int32
+                        default: 0
+                      reason:
+                        description: reason for the condition status
+                        type: string
+                      message:
+                        description: Message describing status of this custom resource
+                        type: string
+                      lastTransitionTime:
+                        description: latest time when this condition was updated
+                        type: string
+                currentStatus:
+                  description: DEPRECATED Current status of this custom resource
+                  type: string
+                  enum: [DEPLOYING, WAITING, SUCCESS, FAILED]
+                message:
+                  description: DEPRECATED Message describing status of this custom resource
+                  type: string
+                generationId:
+                  description: DEPRECATED
+                  type: integer
+                  format: int32
+                  default: 0
+            spec:
+              description: >
+                Irule CRD is used to configure irule. Irule can be attached to
+                virtual server.
+              type: object
+              required: ["iRule"]
+              properties:
+                tenant:
+                  type: string
+                  description: The name of the Tenant that owns the iRule that was created. Maximum length is 255 characters.
+                  default: ""
+                  maxLength: 255
+                  pattern: '^$|^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$'
+                namespace:
+                  type: string
+                  description: The Tenant Namespace string in which the iRule was created. Maximum length is 255 characters.
+                  default: ""
+                  maxLength: 255
+                  pattern: "^[0-9a-zA-Z._-]*$"
+                iRule:
+                  description: >
+                    Specifies the iRule script which allows customization and extends the functionality of the BIG-IP system, enable advanced traffic management, manipulations, and decision-making capabilities that go beyond what is available through the Custom Resouce Objects.
+                  type: string
+                  default: ""
+                  pattern: '^[\s\S]*$'
+                  maxLength: 65520
+                  minLength: 0
+  names:
+    kind: F5BigCneIrule
+    plural: f5-big-cne-irules
+    singular: f5-big-cne-irule
+    shortNames:
+    - irule
+    categories: 
+    - f5
+  scope: Namespaced
+

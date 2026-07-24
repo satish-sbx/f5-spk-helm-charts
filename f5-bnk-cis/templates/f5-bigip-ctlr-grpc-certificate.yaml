@@ -1,0 +1,50 @@
+{{- if and .Values.bnkMode.enabled }}
+{{- if .Values.global.certmgr.external }}
+apiVersion: cert-manager.io/v1
+{{- else }}
+apiVersion: cm.f5co.k8s.f5net.com/v1
+{{- end }}
+kind: Certificate
+metadata:
+  name: tls-cis-grpc-svr
+  namespace: {{ template "f5-bigip-ctlr.namespace" . }}
+  labels:
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+    app.kubernetes.io/name: {{ template "f5-bigip-ctlr.name" . }}
+    app: {{ template "f5-bigip-ctlr.name" . }}
+    chart: {{ .Chart.Name }}-{{ .Chart.Version | replace "+" "-" }}
+    release: {{ .Release.Name }}
+    heritage: {{ .Release.Service }}
+spec:
+  secretName: tls-cis-grpc-svr-secret
+  commonName: f5net.com
+  subject:
+    countries:
+    - US
+    provinces:
+    - Washington
+    localities:
+    - Seattle
+    organizations:
+    - F5 Networks
+    organizationalUnits:
+    - PD
+  emailAddresses:
+  - clientcert@f5net.com
+  duration: 1h
+  privateKey:
+    rotationPolicy: Always
+    encoding: PKCS1
+    algorithm: RSA
+    size: 4096
+  revisionHistoryLimit: 10
+  dnsNames:
+  - f5-cis-grpc-svc
+  - f5-cis-grpc-svc.{{ template "f5-bigip-ctlr.namespace" . }}
+  - f5-cis-grpc-svc.{{ template "f5-bigip-ctlr.namespace" . }}.svc
+  issuerRef:
+    name: {{ .Values.global.certmgr.issuerRef.name }}
+    kind: {{ .Values.global.certmgr.issuerRef.kind }}
+    group: {{ if .Values.global.certmgr.external }}cert-manager.io{{ else }}cm.f5co.k8s.f5net.com{{ end }}
+{{- end }}

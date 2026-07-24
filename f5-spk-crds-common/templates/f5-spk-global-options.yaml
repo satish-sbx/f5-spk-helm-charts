@@ -1,0 +1,267 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: f5-spk-global-optionses.k8s.f5net.com
+spec:
+  group: k8s.f5net.com
+  versions:
+    - name: v1
+      served: true
+      storage: true
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - name: Ready
+          jsonPath: .status.conditions[?(@.type=="Programmed")].status
+          type: string
+          description: Current status of this custom resource
+        - name: Message
+          jsonPath: .status.conditions[?(@.type=="Programmed")].message
+          type: string
+          description: Message describing status of this custom resource
+        - name: Age
+          jsonPath: .metadata.creationTimestamp
+          type: date
+          description: Age of this custom resource
+      schema:
+        openAPIV3Schema:
+          type: object
+          required:
+            - spec
+          properties:
+            status:
+              type: object
+              properties:
+                conditions:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      type:
+                        description: Current status of this custom resource
+                        type: string
+                      status:
+                        description: Status of the current condition
+                        type: string
+                      observedGeneration:
+                        type: integer
+                        format: int32
+                        default: 0
+                      reason:
+                        description: reason for the condition status
+                        type: string
+                      message:
+                        description: Message describing status of this custom resource
+                        type: string
+                      lastTransitionTime:
+                        description: latest time when this condition was updated
+                        type: string
+                currentStatus:
+                  description: DEPRECATED Current status of this custom resource
+                  type: string
+                  enum: [DEPLOYING, WAITING, SUCCESS, FAILED]
+                message:
+                  description: DEPRECATED Message describing status of this custom resource
+                  type: string
+                generationId:
+                  description: DEPRECATED
+                  type: integer
+                  format: int32
+                  default: 0
+            spec:
+              type: object
+              properties:
+                ip:
+                  type: object
+                  default: {}
+                  description: >
+                    The IP object, which can be configured with a number of different 
+                    behaviors at the global level, such as whether it accepts IPv4 options.
+                  properties:
+                    acceptIpOptions:
+                      type: boolean
+                      description: Specifies Whether IP options are accepted at the global level.
+                      enum: [true, false]
+                      default: false
+                dnscache:
+                  type: object
+                  default: {}
+                  description: >
+                    The object containing various DNS Cache options at the global level.
+                  properties:
+                    matchWildcardVip:
+                      type: boolean
+                      description: >
+                        Allows Unbound back-end service resolution to match to a wildcard
+                        vip. The vip must be a fully-wildcard, aka 0.0.0.0/0 or ::/0, and must
+                        have a source-address-translation of a snatpool. This is meant to allow
+                        SNATing of backend resolutions.
+                      enum: [true, false]
+                      default: false
+                crypto:
+                  type: object
+                  default: {}
+                  description:
+                    The Crypto object, which can be configured to enable or disable Hardware
+                    Acceleration.
+                  properties:
+                    hwAccel:
+                      type: boolean
+                      enum: [true, false]
+                      description: Specifies to enable or disable of the  crypto hardware acceleration
+                      default: true
+                firewall:
+                  type: object
+                  description: >
+                    The Firewall object, which can be configured with a number of different
+                    behaviors at the global level, such as the default action to apply on traffic.
+                  default: {"defaultAction": "", "defaultActionLog": true, "hardwareOffload": true}
+                  properties:
+                    defaultAction:
+                      description: >
+                        The default action to apply on traffic not matching any firewall rule in
+                        Secure Context or Gateway.
+                      type: string
+                      enum: ["", "accept", "reject", "drop"]
+                      default: ""
+                    defaultActionLog:
+                      description: Whether an HSL message should be generated when applying the defaultAction
+                      type: boolean
+                      enum: [true, false]
+                      default: true
+                    hardwareOffload:
+                      description: Enables or disables hardware offloading of firewall rules if the platform supports it.
+                      type: boolean
+                      enum: [true, false]
+                      default: true
+                tcpOptimization:
+                  type: object
+                  default: {}
+                  description: >
+                    Global TCP optimization settings affecting initial congestion window sizing
+                    and adaptive buffer growth behavior.
+                  properties:
+                    initWindowAfterXon:
+                      type: boolean
+                      enum: [true, false]
+                      description: Enables use of optimized initial congestion window after XON flow resumption.
+                      default: true
+                    initWindowMultiplierAfterXon:
+                      type: integer
+                      format: int64
+                      description: Multiplier applied to baseline initial congestion window after XON to scale recovery aggressiveness.
+                      minimum: 1
+                      maximum: 100
+                      default: 1
+                    autoTuning:
+                      type: object
+                      default: {}
+                      description: >
+                        Adaptive TCP buffer growth parameters controlling min/max limits, growth
+                        cadence, and responsiveness to path characteristics.
+                      properties:
+                        sendBufMax:
+                          type: integer
+                          format: int64
+                          description: Maximum allowed send buffer size in bytes for each progressive tuning connection.
+                          minimum: 1048576
+                          maximum: 16777216
+                          default: 16777216
+                        recvBufMax:
+                          type: integer
+                          format: int64
+                          description: Maximum allowed receive buffer size in bytes for each progressive tuning connection.
+                          minimum: 4194304
+                          maximum: 16777216
+                          default: 16777216
+                        sendBufIncr:
+                          type: integer
+                          format: int64
+                          description: Increment applied when growing the send buffer during adaptive progressive tuning cycles.
+                          minimum: 4096
+                          maximum: 1048576
+                          default: 65536
+                        recvBufIncr:
+                          type: integer
+                          format: int64
+                          description: Increment applied when growing the receive buffer during adaptive progressive tuning cycles.
+                          minimum: 4096
+                          maximum: 1048576
+                          default: 65536
+                        sendBufMin:
+                          type: integer
+                          format: int64
+                          description: Minimum send buffer size in bytes applied before any adaptive growth decisions.
+                          minimum: 4096
+                          maximum: 1048576
+                          default: 131070
+                        recvBufMin:
+                          type: integer
+                          format: int64
+                          description: Minimum receive buffer size in bytes applied before any adaptive growth decisions.
+                          minimum: 4096
+                          maximum: 1048576
+                          default: 65535
+                        sendBufMinInterval:
+                          type: integer
+                          format: int64
+                          description: Minimum interval (ms) between attempts to enlarge the send buffer.
+                          minimum: 10
+                          maximum: 65535
+                          default: 100
+                        recvBufMinInterval:
+                          type: integer
+                          format: int64
+                          description: Minimum interval (ms) between attempts to enlarge the receive buffer.
+                          minimum: 10
+                          maximum: 65535
+                          default: 100
+                        sendBufBDPMultiplier:
+                          type: integer
+                          format: int64
+                          description: Multiplier applied to bandwidth‑delay product when targeting send buffer size.
+                          minimum: 1
+                          maximum: 10
+                          default: 1
+                        recvBufBDPMultiplier:
+                          type: integer
+                          format: int64
+                          description: Multiplier applied to bandwidth‑delay product when targeting receive buffer size.
+                          minimum: 1
+                          maximum: 10
+                          default: 1
+                        proxyBufMin:
+                          type: integer
+                          format: int64
+                          description: Minimum proxy buffer size in bytes used prior to adaptive scaling.
+                          minimum: 4096
+                          maximum: 1048576
+                          default: 65535
+                        proxyBufMax:
+                          type: integer
+                          format: int64
+                          description: Maximum proxy buffer size in bytes limiting adaptive growth behavior.
+                          minimum: 1048576
+                          maximum: 4194304
+                          default: 2097152
+                        proxyBufOffset:
+                          type: integer
+                          format: int64
+                          description: Offset added to computed proxy buffer size for headroom safety margin.
+                          minimum: 4096
+                          maximum: 1048576
+                          default: 65535
+                        autoNagleRttThreshold:
+                          type: integer
+                          format: int64
+                          description: RTT threshold (ms) used to adjust delayed send (Nagle-related) behavior automatically.
+                          minimum: 0
+                          maximum: 200
+                          default: 20
+  names:
+    kind: F5SPKGlobalOptions
+    plural: f5-spk-global-optionses
+    singular: f5-spk-global-options
+    # shortNames:
+    # - globalctx
+  scope: Namespaced

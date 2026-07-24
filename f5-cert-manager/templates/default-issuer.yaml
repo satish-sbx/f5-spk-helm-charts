@@ -1,0 +1,11 @@
+# Check if the issuer CRD is present in the cluster.
+{{- if (lookup "apiextensions.k8s.io/v1" "CustomResourceDefinition" "" "clusterissuers.cm.f5co.k8s.f5net.com") }}
+apiVersion: cm.f5co.k8s.f5net.com/v1
+kind: ClusterIssuer
+metadata:
+  name: default-cert-issuer
+spec:
+  ca:
+    # This secret is manually created by user
+    secretName: {{ .Values.ca.secretName | default "ca-key-pair" }}
+{{- end }}

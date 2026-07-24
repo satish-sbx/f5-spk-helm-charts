@@ -1,0 +1,615 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: "f5-{{ .Values.cwc.image.name }}"
+  namespace: {{ .Release.Namespace }}
+  labels:
+    product-version: {{ .Values.product.version }}
+    {{- include "cwc.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "cwc.selectorLabels" . | nindent 6 }}
+  {{- if .Values.clusterEnv.Robin }}
+  strategy:
+    type: Recreate
+  {{- end }}
+  template:
+    metadata:
+      labels:
+        product-version: {{ .Values.product.version }}
+        {{- include "cwc.selectorLabels" . | nindent 8 }}
+      {{- if .Values.pod.annotations }}
+      annotations:
+        {{ toYaml .Values.pod.annotations | nindent 8 }}
+      {{- end }}
+    spec:
+      {{- if and .Values.imageCredentials .Values.imageCredentials.name }}
+      imagePullSecrets:
+        - name: {{ .Values.imageCredentials.name }}
+      {{- else }}
+      imagePullSecrets: []
+      {{- end }}
+      {{- if .Values.nodeSelector }}
+      nodeSelector:
+        {{ toYaml .Values.nodeSelector | nindent 8 }}
+      {{- end }}
+      {{- if .Values.tolerations }}
+      tolerations:
+        {{ toYaml .Values.tolerations | nindent 8 }}
+      {{- end }}
+      {{- if .Values.affinity }}
+      affinity:
+        {{ toYaml .Values.affinity | nindent 8 }}
+      {{- end }}
+      serviceAccountName:
+        {{ include "cwc.serviceAccountName" . | nindent 8 }}
+      securityContext:
+        fsGroup: 3000
+      containers:
+      - name: {{ .Values.cwc.image.name }}
+        image: "{{ .Values.cwc.image.repository | required ".Values.cwc.image.repository is required." }}/{{ .Values.cwc.image.name }}:{{ .Values.cwc.image.tag }}"
+        imagePullPolicy: {{ .Values.cwc.image.pullPolicy }}
+        ports:
+          - containerPort: 38081
+          - containerPort: {{ .Values.qkviewCollect.spkGrpcPort }}
+            name: grpc-port
+            protocol: TCP
+        securityContext:
+          privileged: false
+          runAsNonRoot: true
+          runAsUser: 2000
+          runAsGroup: 3000
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+        resources: {{- toYaml .Values.cwc.resources | nindent 10 }}
+        lifecycle:
+          preStop:
+            exec:
+              command: ["/usr/bin/crashagent", "-wait"]
+        # create cwc.ready file in cluster wide controller
+        readinessProbe:
+          tcpSocket:
+            port: 17777
+          initialDelaySeconds: 50
+          periodSeconds: 15
+          timeoutSeconds: 5
+          failureThreshold: 3
+        # start a listener in cluster wide controller
+        livenessProbe:
+          tcpSocket:
+            port: 17777
+          initialDelaySeconds: 60
+          periodSeconds: 15
+          timeoutSeconds: 5
+          failureThreshold: 3
+        startupProbe:
+          tcpSocket:
+            port: 17777
+          failureThreshold: 5
+          periodSeconds: 30
+        volumeMounts:
+          - name: volume-log-level
+            mountPath: /logs
+          {{- if not .Values.global.core.streaming }}
+          - name: f5-core-store
+            mountPath: /var/crashagent/cores
+          {{- end }}
+          - name: kernel-cores
+            mountPath: {{ .Values.global.core.mountPath | default "/var/crash" }}
+            subPath: {{ .Values.cwc.image.name }}-cores
+          - name: cpcl-config
+            mountPath: /etc/cm20/cpcl/config
+          - name: licenseserver-rootca
+            mountPath: /etc/cm20/licenseserver-rootca
+          - name: cpcl-key
+            mountPath: /etc/cm20/cpcl/private/key
+          - name: cwc-state
+            mountPath: /etc/cm20/cwc/state
+          - name: cwc-qkview
+            mountPath: /etc/cm20/cwc/qkview
+          - name: shared-data-volume
+            mountPath: /var/qkview-collect/data
+          - name: tls-cwc-amqp-clt-volume
+            mountPath: /tls/cwc/amqp/clt
+          {{- if .Values.persistence.enabled }}
+          - name: cwc-pv
+            mountPath: /var/qkview-collect-logs
+          {{- end }}
+          {{- if .Values.fluentbit_sidecar.enabled }}
+          - name: f5-log-pipes
+            mountPath: /var/run/f5
+          {{- end }}
+          - name: tls-spkcwc-grpc-svr-volume
+            mountPath: /tls/spkcwc/grpc/svr
+          - name: cwc-dir-tmp-vol
+            mountPath: /tmp
+            subPath: cwc-tmp
+          - name: cwc-dir-run-vol
+            mountPath: /run
+            subPath: cwc-run
+        env:
+          - name: POD_NAME
+            valueFrom:
+              fieldRef:
+                apiVersion: v1
+                fieldPath: metadata.name
+          - name: POD_IP
+            valueFrom:
+              fieldRef:
+                apiVersion: v1
+                fieldPath: status.podIP
+          - name: POD_NAMESPACE
+            valueFrom:
+              fieldRef:
+                fieldPath: metadata.namespace
+          - name: CRASHAGENT_SRC_DIR
+            value: {{ .Values.global.core.mountPath | default "/var/crash" | quote }}
+          - name: CRASHAGENT_DEST_DIR
+            value: /var/crashagent/cores
+          - name: CRASHAGENT_STREAMING
+            value: {{ .Values.global.core.streaming | quote }}
+          - name: CRASHAGENT_COREMON_ADDR
+            value: {{ .Values.global.core.coremonAddr | default "0.0.0.0:8088" | quote }}
+          - name: CONTAINER_IMAGE_VERSION
+            value: {{ .Values.cwc.image.tag | quote }}
+          - name: NAMESPACE
+            valueFrom:
+              fieldRef:
+                fieldPath: metadata.namespace
+          - name: NODE
+            valueFrom:
+              fieldRef:
+                fieldPath: spec.nodeName
+          - name: RABBITMQ_NAMESPACE
+            value: {{ .Values.rabbitmqNamespace }}
+          - name: GET_PODINFO_ONLY
+            value: {{ if (index .Values "collectPodInfoOnly" "enabled") }}"true"{{ else }}"false"{{ end }}
+          - name: IS_PERSISTENCE_ENABLED
+            value: {{ if (index .Values "persistence" "enabled") }}"true"{{ else }}"false"{{ end }}
+          {{- if .Values.fluentbit_sidecar.enabled }}
+          - name: FLUENTBIT_ENABLED
+            value: "true"
+          {{- end }}
+          - name: QKVIEW_TIMEOUT
+            value: {{ .Values.qkviewTimeout | quote }}
+          - name: QK_GRPC_PORT
+            value: "{{ .Values.qkviewCollect.spkGrpcPort }}"
+          {{- if include "cwc.shouldRestrictNodes" . | eq "true" }}
+          - name: ALLOWED_NODES_CSV
+            valueFrom:
+              configMapKeyRef:
+                name: cwc-allowed-nodes
+                key: node-list.csv
+          {{- end }}
+          - name: MULTI_NS_DEPLOYMENT
+            value: {{ if .Values.rbac.multiNSDeployment }} "true" {{ else }} "false" {{ end }}
+          - name: QK_TLS_CA_BUNDLE
+            value: "/tls/spkcwc/grpc/svr/ca.crt"
+          - name: QK_TLS_CERT_FILE
+            value: "/tls/spkcwc/grpc/svr/tls.crt"
+          - name: QK_TLS_KEY_FILE
+            value: "/tls/spkcwc/grpc/svr/tls.key"
+          - name: QK_TLS_CERT_RETRY_WAIT
+            value: "5s"
+          - name: CONTAINER_NAME
+            value: "spkcwc"
+          {{- if .Values.cwc.enableAuthToken }}
+          - name: AUTH_TOKEN
+            valueFrom:
+              secretKeyRef:
+                name: {{ .Release.Name }}-auth-token
+                key: token
+          {{- end }}
+      {{- if .Values.kal.enabled }}
+      - name: {{ .Values.kal.image.name }}
+        image: "{{ .Values.kal.image.repository | required ".Values.kal.image.repository is required." }}/{{ .Values.kal.image.name }}:{{ .Values.kal.image.tag }}"
+        imagePullPolicy: {{ .Values.kal.image.pullPolicy }}
+        ports:
+          - containerPort: {{ .Values.kal.port }}
+            name: api
+            protocol: TCP
+          - containerPort: {{ .Values.kal.qkview.grpc_port }}
+            name: kal-grpc
+            protocol: TCP
+        securityContext:
+          privileged: false
+          runAsNonRoot: true
+          runAsUser: 2000
+          runAsGroup: 3000
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+        resources: {{- toYaml .Values.kal.resources | nindent 10 }}
+        lifecycle:
+          preStop:
+            exec:
+              command: ["/usr/bin/crashagent", "-wait"]
+        readinessProbe:
+          httpGet:
+            path: /readyz
+            port: {{ .Values.kal.port }}
+            scheme: HTTPS
+          initialDelaySeconds: 5
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 12
+        livenessProbe:
+          httpGet:
+            path: /livez
+            port: {{ .Values.kal.port }}
+            scheme: HTTPS
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 6
+        startupProbe:
+          httpGet:
+            path: /healthz
+            port: {{ .Values.kal.port }}
+            scheme: HTTPS
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 24
+        volumeMounts:
+          - name: f5-toda-kal-audit-config
+            mountPath: /audit
+          - name: tls-kal-volume
+            mountPath: /tls/kal
+          - name: cwc-dir-tmp-vol
+            mountPath: /tmp
+            subPath: kal-tmp
+          {{- if .Values.fluentbit_sidecar.enabled }}
+          - name: f5-log-pipes
+            mountPath: /var/run/f5
+          {{- end }}
+          - name: cwc-dir-run-vol
+            mountPath: /run
+            subPath: kal-run
+          - name: volume-log-level
+            mountPath: /logs
+          {{- if not .Values.global.core.streaming }}
+          - name: f5-core-store
+            mountPath: /var/crashagent/cores
+          {{- end }}
+          - name: kernel-cores
+            mountPath: {{ .Values.global.core.mountPath | default "/var/crash" }}
+            subPath: {{ .Values.kal.image.name }}-cores
+        env:
+          - name: POD_NAME
+            valueFrom:
+              fieldRef:
+                apiVersion: v1
+                fieldPath: metadata.name
+          - name: CONTAINER_NAME
+            value: "{{ .Values.kal.image.name }}"
+          - name: TLS_KAL_CA_BUNDLE
+            value: "/tls/kal/ca.crt"
+          - name: TLS_KAL_CERT_FILE
+            value: "/tls/kal/tls.crt"
+          - name: TLS_KAL_KEY_FILE
+            value: "/tls/kal/tls.key"
+          - name: QK_GRPC_PORT
+            value: "{{ .Values.kal.qkview.grpc_port }}"
+          - name: QK_TLS_CA_BUNDLE
+            value: "/tls/kal/ca.crt"
+          - name: QK_TLS_CERT_FILE
+            value: "/tls/kal/tls.crt"
+          - name: QK_TLS_KEY_FILE
+            value: "/tls/kal/tls.key"
+          - name: CRASHAGENT_SRC_DIR
+            value: {{ .Values.global.core.mountPath | default "/var/crash" | quote }}
+          - name: CRASHAGENT_DEST_DIR
+            value: /var/crashagent/cores
+          - name: CRASHAGENT_STREAMING
+            value: {{ .Values.global.core.streaming | quote }}
+          - name: CRASHAGENT_COREMON_ADDR
+            value: {{ .Values.global.core.coremonAddr | default "0.0.0.0:8088" | quote }}
+          - name: CONTAINER_IMAGE_VERSION
+            value: {{ .Values.kal.image.tag | quote }}
+          - name: NAMESPACE
+            valueFrom:
+              fieldRef:
+                fieldPath: metadata.namespace
+          - name: NODE
+            valueFrom:
+              fieldRef:
+                fieldPath: spec.nodeName
+          {{- if .Values.fluentbit_sidecar.enabled }}
+          - name: FLUENTBIT_ENABLED
+            value: "true"
+          {{- end }}
+      {{- end }}
+      {{- if .Values.fluentbit_sidecar.enabled }}
+      - image: "{{ .Values.fluentbit_sidecar.image.repository | required ".Values.fluentbit_sidecar.image.repository is required." }}/{{ .Values.fluentbit_sidecar.image.name }}:{{ .Values.fluentbit_sidecar.image.tag }}"
+        name: {{ .Values.fluentbit_sidecar.name }}
+        imagePullPolicy: {{ .Values.fluentbit_sidecar.image.pullPolicy }}
+        resources: {{- toYaml .Values.fluentbit_sidecar.resources | nindent 10 }}
+        lifecycle:
+          preStop:
+            exec:
+              command: ["/usr/bin/crashagent", "-wait"]
+        securityContext:
+          privileged: false
+          runAsNonRoot: true
+          runAsUser: 2000
+          runAsGroup: 3000
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+        stdin: true
+        tty: true
+        env: 
+          - name: QK_TLS_CA_BUNDLE
+            value: "/tls/fluentbit/grpc/svr/ca.crt"
+          - name: QK_TLS_CERT_FILE
+            value: "/tls/fluentbit/grpc/svr/tls.crt"
+          - name: QK_TLS_KEY_FILE
+            value: "/tls/fluentbit/grpc/svr/tls.key"
+          - name: CONTAINER_NAME
+            value: "fluentbit"
+          - name: CRASHAGENT_SRC_DIR
+            value: {{ .Values.global.core.mountPath | default "/var/crash" | quote }}
+          - name: CRASHAGENT_DEST_DIR
+            value: /var/crashagent/cores
+          - name: CRASHAGENT_STREAMING
+            value: {{ .Values.global.core.streaming | quote }}
+          - name: CRASHAGENT_COREMON_ADDR
+            value: {{ .Values.global.core.coremonAddr | default "0.0.0.0:8088" | quote }}
+          - name: CONTAINER_IMAGE_VERSION
+            value: {{ .Values.fluentbit_sidecar.image.tag | quote }}
+          - name: NAMESPACE
+            valueFrom:
+              fieldRef:
+                fieldPath: metadata.namespace
+          - name: NODE
+            valueFrom:
+              fieldRef:
+                fieldPath: spec.nodeName
+          - name: POD_NAME
+            valueFrom:
+              fieldRef:
+                apiVersion: v1
+                fieldPath: metadata.name
+          - name: POD_ID
+            valueFrom:
+              fieldRef:
+                fieldPath: metadata.uid
+          - name: POD
+            valueFrom:
+              fieldRef:
+                fieldPath: metadata.name             
+        volumeMounts: {{- toYaml .Values.fluentbit_sidecar.volumeMounts | nindent 12 }}
+        {{- if .Values.fluentbit_sidecar.fluentbit.tls.enabled }}
+            - name: tls-cwcfluentbit-tcp-clt-volume
+              mountPath: /tls/cwcfluentbit/tcp/clt
+        {{- end }}
+            - name: tls-fluentbit-grpc-svr-volume
+              mountPath: /tls/fluentbit/grpc/svr
+        {{- if not .Values.global.core.streaming }}
+            - name: f5-core-store
+              mountPath: /var/crashagent/cores
+        {{- end }}
+            - name: kernel-cores
+              mountPath: {{ .Values.global.core.mountPath | default "/var/crash" }}
+              subPath: {{ .Values.fluentbit_sidecar.name }}-cores
+            - name: cwc-dir-tmp-vol
+              mountPath: /tmp
+              subPath: fluentbit-tmp
+            - name: cwc-dir-run-vol
+              mountPath: /run
+              subPath: fluentbit-run
+      {{- end }}
+      - name: {{ .Values.orch.image.name }}
+        image: "{{ .Values.orch.image.repository | required ".Values.orch.image.repository is required." }}/{{ .Values.orch.image.name }}:{{ .Values.orch.image.tag }}"
+        ports:
+          - containerPort: 19819
+          - containerPort: {{ .Values.orch.f5_csm_qkview.grpc_port }}
+            name: qkview-collect
+            protocol: TCP
+        readinessProbe:
+          exec:
+            command:
+              - "/bin/grpc_health_probe"
+              - "-addr=127.0.0.1:8088"
+              - "-connect-timeout=4s"
+          initialDelaySeconds: 5
+          failureThreshold: 3
+          periodSeconds: 10
+          timeoutSeconds: 5
+        livenessProbe:
+          exec:
+            command:
+              - "/bin/grpc_health_probe"
+              - "-addr=127.0.0.1:8088"
+              - "-connect-timeout=4s"
+          initialDelaySeconds: 30
+          failureThreshold: 3
+          periodSeconds: 10
+          timeoutSeconds: 5
+        securityContext:
+          privileged: false
+          runAsNonRoot: true
+          runAsUser: 2000
+          runAsGroup: 3000
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+        imagePullPolicy: {{ .Values.orch.image.pullPolicy }}
+        resources: {{- toYaml .Values.orch.resources | nindent 10 }}
+        lifecycle:
+          preStop:
+            exec:
+              command: ["/usr/bin/crashagent", "-wait"]
+        volumeMounts:
+          - name: volume-log-level
+            mountPath: /logs        
+          - name: tls-{{ .Values.orch.image.name }}-grpc-clt-volume
+            mountPath: /tls/{{ .Values.orch.image.name }}/grpc/clt
+          - name: shared-data-volume
+            mountPath: /var/qkview-collect/data
+          - name: qkview-state-volume
+            mountPath: /toda
+          {{- if .Values.fluentbit_sidecar.enabled }}
+          - name: f5-log-pipes
+            mountPath: /var/run/f5
+          {{- end }}
+          {{- if not .Values.global.core.streaming }}
+          - name: f5-core-store
+            mountPath: /var/crashagent/cores
+          {{- end }}
+          - name: kernel-cores
+            mountPath: {{ .Values.global.core.mountPath | default "/var/crash" }}
+            subPath: {{ .Values.orch.image.name }}-cores
+          - name: tls-{{ .Values.orch.image.name }}-grpc-svr-volume
+            mountPath: /tls/{{ .Values.orch.image.name }}/grpc/svr
+            readOnly: true
+          - name: cwc-pv
+            mountPath: /var/qkview
+          - name: cwc-dir-run-vol
+            mountPath: /run
+            subPath: orchestrator-run
+          - name: cwc-dir-tmp-vol
+            mountPath: /tmp
+            subPath: orchestrator-tmp
+        env:
+          - name: CRASHAGENT_SRC_DIR
+            value: {{ .Values.global.core.mountPath | default "/var/crash" | quote }}
+          - name: CRASHAGENT_DEST_DIR
+            value: /var/crashagent/cores
+          - name: CRASHAGENT_STREAMING
+            value: {{ .Values.global.core.streaming | quote }}
+          - name: CRASHAGENT_COREMON_ADDR
+            value: {{ .Values.global.core.coremonAddr | default "0.0.0.0:8088" | quote }}
+          - name: CONTAINER_IMAGE_VERSION
+            value: {{ .Values.orch.image.tag | quote }}
+          - name: NAMESPACE
+            valueFrom:
+              fieldRef:
+                fieldPath: metadata.namespace
+          - name: NODE
+            valueFrom:
+              fieldRef:
+                fieldPath: spec.nodeName
+          - name: POD_NAME
+            valueFrom:
+              fieldRef:
+                apiVersion: v1
+                fieldPath: metadata.name
+          - name: QK_VOLUME
+            value: "/var/qkview"
+          - name: QK_GRPC_PORT
+            value: "{{ .Values.orch.f5_csm_qkview.grpc_port }}"
+          - name: QK_TLS_CA_BUNDLE
+            value: "/tls/{{ .Values.orch.image.name }}/grpc/clt/ca.crt"
+          - name: QK_TLS_CERT_FILE
+            value: "/tls/{{ .Values.orch.image.name }}/grpc/clt/tls.crt"
+          - name: QK_TLS_KEY_FILE
+            value: "/tls/{{ .Values.orch.image.name }}/grpc/clt/tls.key"
+          - name: QK_TLS_CERT_RETRY_WAIT
+            value: "5s"
+          - name: GRPC_ENFORCE_ALPN_ENABLED
+            value: "false"
+          - name: QKVIEW_DEFAULT_REQ
+            valueFrom:
+              configMapKeyRef:
+                name: cwc-qkview-cm
+                key: default_req
+          {{- if .Values.product }}
+          - name: PRODUCT_NAME
+            {{- if (eq (.Values.product.name | default "UNKNOWN") "spk") }}
+            value: BIG-IP SPK
+            {{- else if (eq (.Values.product.name | default "UNKNOWN") "cnf") }}
+            value: BIG-IP CNF
+            {{- else }}
+            value: {{ .Values.product.name | default "Unknown Product" }}
+            {{- end }}
+          - name: PRODUCT_VERSION
+            value: {{ .Values.product.version | default "Unknown Version" }}
+          {{- end }}
+          - name: NATS_ENABLED
+            value: "false"
+          - name: QKVIEW_SECURE_REST
+            value: "false"
+          - name: CONTAINER_NAME
+            value: "{{ .Values.orch.image.name }}"
+          {{- if .Values.fluentbit_sidecar.enabled }}
+          - name: FLUENTBIT_ENABLED
+            value: "true"
+          {{- end }}
+      volumes:
+        - name: volume-log-level
+          configMap:
+            name: {{ include "cwc.logsConfigName" . }}
+        {{- if not .Values.global.core.streaming }}
+        - name: f5-core-store
+          hostPath:
+            path: /home/crash/f5
+            type: DirectoryOrCreate
+        {{- end }}
+        - name: cwc-dir-tmp-vol
+          emptyDir: {}
+        - name: cwc-dir-run-vol
+          emptyDir: {}
+        - name: kernel-cores
+          emptyDir: {}
+        - name: shared-data-volume
+          emptyDir: {}
+        - name: qkview-state-volume
+          emptyDir: {}
+        - name: cpcl-config
+          secret:
+            secretName: cpcl-config-secret
+            optional: true
+        - name: licenseserver-rootca
+          secret:
+            secretName: licenseserver-rootca
+        - name: cpcl-key
+          emptyDir: {}
+        - name: cwc-state
+          configMap:
+            name: cwc-state-cm
+        - name: cwc-qkview
+          configMap:
+            name: cwc-qkview-cm
+        - name: tls-cwc-amqp-clt-volume
+          secret:
+            secretName: tls-cwc-amqp-clt-secret
+        - name: tls-{{ .Values.orch.image.name }}-grpc-clt-volume
+          secret:
+            secretName: tls-{{ .Values.orch.image.name }}-grpc-clt-secret
+        - name: tls-spkcwc-grpc-svr-volume
+          secret:
+            secretName: tls-spkcwc-grpc-svr-secret
+        - name: tls-fluentbit-grpc-svr-volume
+          secret:
+            secretName: tls-fluentbit-grpc-svr-secret
+        {{- if .Values.persistence.enabled }}
+        - name: cwc-pv
+          persistentVolumeClaim:
+            claimName: cluster-wide-controller
+        {{- else }}
+        - name: cwc-pv
+          emptyDir: {}
+        {{- end }}
+        {{- if .Values.fluentbit_sidecar.enabled }}
+        - name: f5-log-pipes
+          emptyDir: {}
+        - name: f5-cwc-fluentbit-config
+          configMap:
+            name: f5-cwc-fluentbit-config
+        {{- if .Values.fluentbit_sidecar.fluentbit.tls.enabled }}
+        - name: tls-cwcfluentbit-tcp-clt-volume
+          secret:
+            secretName: tls-cwcfluentbit-tcp-clt-secret
+        {{- end }}
+        {{- end }}
+        - name: tls-{{ .Values.orch.image.name }}-grpc-svr-volume
+          secret:
+            secretName: tls-{{ .Values.orch.image.name }}-grpc-svr-secret
+        {{- if .Values.kal.enabled }}
+        - name: f5-toda-kal-audit-config
+          configMap:
+              name: f5-toda-kal-audit-config
+        - name: tls-kal-volume
+          secret:
+            secretName: tls-kal-secret
+        {{- end }}

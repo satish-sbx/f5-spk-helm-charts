@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: f5-rabbit
+  labels:
+    app: {{ .Values.image.name }}
+spec:
+  ports:
+  - port: {{ .Values.f5_csm_qkview.grpc_port }}
+    name: grpc-port-qkview
+    protocol: TCP
+    targetPort: {{ .Values.f5_csm_qkview.grpc_port }}
+  selector:
+    {{- include "rabbitmq.selectorLabels" . | nindent 4 }}

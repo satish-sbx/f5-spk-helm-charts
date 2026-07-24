@@ -1,0 +1,6 @@
+apiVersion: v2
+appVersion: v0.216.1+0.6.2
+description: A Helm chart for f5-bdosd
+name: f5-bdosd
+type: application
+version: 0.216.1+0.6.2

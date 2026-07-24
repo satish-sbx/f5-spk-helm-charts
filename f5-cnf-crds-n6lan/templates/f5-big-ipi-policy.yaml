@@ -1,0 +1,171 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: f5-big-ipi-policies.k8s.f5net.com
+spec:
+  group: k8s.f5net.com
+  versions:
+    - name: v1
+      served: true
+      # One and only one version must be marked as the storage version.
+      storage: true
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - name: Ready
+          jsonPath: .status.conditions[?(@.type=="Programmed")].status
+          type: string
+          description: Current status of this custom resource
+        - name: Message
+          jsonPath: .status.conditions[?(@.type=="Programmed")].message
+          type: string
+          description: Message describing status of this custom resource
+        - name: Age
+          jsonPath: .metadata.creationTimestamp
+          type: date
+          description: Age of this custom resource
+      schema:
+        openAPIV3Schema:
+          type: object
+          properties:
+            status:
+              type: object
+              properties:
+                conditions:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      type:
+                        description: Current status of this custom resource
+                        type: string
+                      status:
+                        description: Status of the current condition
+                        type: string
+                      observedGeneration:
+                        type: integer
+                        format: int32
+                        default: 0
+                      reason:
+                        description: reason for the condition status
+                        type: string
+                      message:
+                        description: Message describing status of this custom resource
+                        type: string
+                      lastTransitionTime:
+                        description: latest time when this condition was updated
+                        type: string
+                currentStatus:
+                  description: DEPRECATED Current status of this custom resource
+                  type: string
+                  enum: [DEPLOYING, WAITING, SUCCESS, FAILED]
+                message:
+                  description: DEPRECATED Message describing status of this custom resource
+                  type: string
+                generationId:
+                  description: DEPRECATED
+                  type: integer
+                  format: int32
+                  default: 0
+            spec:
+              type: object
+              description: >
+                Specifies the CRD fields. For a blank/default spec use `spec: {}`
+              properties:
+                name:
+                  type: string
+                  default: "deprecated"
+                  description: >
+                    It specifies the name to identify the IP intelligence policy. (deprecated: Using metadata->name is sufficient)
+                  pattern: "^[0-9a-zA-Z._-]+$"
+                  minLength: 1
+                  maxLength: 256
+                description:
+                  type: string
+                  default: ""
+                  description: It specifies a descriptive text that identifies the IP intelligence policy.
+                  pattern: "^[0-9a-zA-Z._ -]*$"
+                  maxLength: 255
+                defaultAction:
+                  type: string
+                  default: "drop"
+                  description: Specifies the default action that the policy takes on denylist items, for which no action is specified.
+                  enum: ["drop", "accept"]
+                logCategoryMatches:
+                  type: string
+                  default: "no"
+                  description: Specifies the default log action for denylist matches, when the category does not have a log action specified.
+                  enum: ["yes", "no", "limited"]
+                logAllowlistMatches:
+                  type: string
+                  default: "no"
+                  description: >
+                    Specifies the default log action (yes or no) when a packet matches both allowlist and a denylist category. (deprecated: Use logAllowlistOverrides)
+                  enum: ["yes", "no"]
+                logAllowlistOverrides:
+                  type: string
+                  default: "no"
+                  description: Specifies the default log action (yes or no) when a packet matches both allowlist and a denylist category.
+                  enum: ["yes", "no"]
+                feedList:
+                  type: string
+                  default: ''
+                  description: References a feedlist name which is used in this ipi policy.
+                  pattern: "^[0-9a-zA-Z._-]*$"
+                  maxLength: 256
+                categories:
+                  type: array
+                  default: []
+                  description: >
+                    Specifies the list of all categories for a policy.
+                    Note: Each category name must be unique within the list to avoid duplicate entries.
+                    Duplicate category names will be caught and rejected through schema validation.
+                  items:
+                    type: object
+                    description: >
+                      Cateogories object containing the configuration settings such as category and match.
+                    required:
+                      - category
+                    properties:
+                      category:
+                        type: string
+                        description: Specifies the category for which you are configuring settings in this policy.
+                        pattern: "^[0-9a-zA-Z._-]+$"
+                        minLength: 1
+                        maxLength: 256
+                      action:
+                        type: string
+                        description: Specifies action type for a category. Select policydefault to use the default action for this policy. Select Drop or Accept to override the default action.
+                        default: "policydefault"
+                        enum: ["policydefault", "drop", "accept"]
+                      logCategoryMatch:
+                        type: string
+                        default: "policydefault"
+                        description: Specifies the log action for denylist category matches. Select policydefault to use the default log action for denylist matches. "Yes" provides visibility into denylist matches and logs all packets, but provides no hardware acceleration. "No" does not log denylist matches but provides the highest performance with hardware acceleration. When "limited" is set, some packets are processed in software for logging, while others are dropped at the hardware level, providing better performance.
+                        enum: ["policydefault", "yes", "no", "limited"]
+                      logAllowlistMatch:
+                        type: string
+                        default: "policydefault"
+                        description: >
+                          Specifies log action when a packet matches both allowlist and a denylist category as well. Select policydefault to use the default log action for allowlist & denylist category matches. Select Yes or No to override the default action. (deprecated: Use logAllowlistOverride)
+                        enum: ["policydefault", "yes", "no"]
+                      logAllowlistOverride:
+                        type: string
+                        default: "policydefault"
+                        description: Specifies log action when a packet matches both allowlist and a denylist category as well. Select policydefault to use the default log action for allowlist & denylist category matches. Select Yes or No to override the default action.
+                        enum: ["policydefault", "yes", "no"]
+                      match:
+                        type: string
+                        default: "source"
+                        description: Select the matching criteria that overrides a denylist match. You can select a source match, a destination match, or both a source and destination match to override a denylist match with a allowlist.
+                        enum: ["source", "destination", "source & destination"]
+                  x-kubernetes-list-map-keys:
+                    - category
+                  x-kubernetes-list-type: map
+  names:
+    kind: F5BigIpiPolicy
+    plural: f5-big-ipi-policies
+    singular: f5-big-ipi-policy
+    # shortNames:
+    # - ipipolicy
+  scope: Namespaced

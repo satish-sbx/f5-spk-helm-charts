@@ -1,0 +1,243 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: f5-big-alg-ftps.k8s.f5net.com
+spec:
+  group: k8s.f5net.com
+  versions:
+    - name: v1
+      served: true
+      # One and only one version must be marked as the storage version.
+      storage: true
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - name: Ready
+          jsonPath: .status.conditions[?(@.type=="Programmed")].status
+          type: string
+          description: Current status of this custom resource
+        - name: Message
+          jsonPath: .status.conditions[?(@.type=="Programmed")].message
+          type: string
+          description: Message describing status of this custom resource
+        - name: Age
+          jsonPath: .metadata.creationTimestamp
+          type: date
+          description: Age of this custom resource
+      schema:
+        openAPIV3Schema:
+          type: object
+          required:
+          - spec
+          properties:
+            status:
+              type: object
+              properties:
+                conditions:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      type:
+                        description: Current status of this custom resource
+                        type: string
+                      status:
+                        description: Status of the current condition
+                        type: string
+                      observedGeneration:
+                        type: integer
+                        format: int32
+                        default: 0
+                      reason:
+                        description: reason for the condition status
+                        type: string
+                      message:
+                        description: Message describing status of this custom resource
+                        type: string
+                      lastTransitionTime:
+                        description: latest time when this condition was updated
+                        type: string
+                currentStatus:
+                  description: DEPRECATED Current status of this custom resource
+                  type: string
+                  enum: [DEPLOYING, WAITING, SUCCESS, FAILED]
+                message:
+                  description: DEPRECATED Message describing status of this custom resource
+                  type: string
+                generationId:
+                  description: DEPRECATED
+                  type: integer
+                  format: int32
+                  default: 0
+            spec:
+              type: object
+              description: >
+                Specifies the CRD fields. For a blank/default spec use `spec: {}`
+              properties:
+                destinationAddress:
+                  description: >
+                    Specifies the destination IPv4 address of the application to which traffic will be directed, This field accepts a valid IPv4 address.
+                  type: string
+                  default: ""
+                  pattern: "(^$)|(^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\\.){3}(?:25
+                            [0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)(?:/[0-2]\\d?|/3[0-2])?$)"
+                  maxLength: 19
+                destinationPort:
+                  description: >
+                    Specifies the destination port of the application to which traffic will be directed.
+                  type: integer
+                  default: 21
+                  minimum: 0
+                  maximum: 65535
+                ipv6destinationAddress:
+                  type: string
+                  default: ""
+                  description: >
+                    Specifies the destination IPv6 address of the application to which traffic will be directed.
+                  pattern: "(^$)|((^(([0-9a-fA-F]{1,4}:){7,7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|
+                            ([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:)
+                            {1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4})
+                            {1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:)|fe80:(:[0-9a-fA-F]{0,4}){0,4}%[0-9a-zA-Z]{1+::(ffff(:0{1,4}){0,1}:){0,1}((25[0-5]
+                            |(2[0-4]|1{0,1}[0-9]){0,1}[0-9])\\.){3,3}(25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9])|([0-9a-fA-F]{1,4}:){1,4}:((25[0-5]|
+                            (2[0-4]|1{0,1}[0-9]){0,1}[0-9])\\.){3,3}(25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9])))(?:/\\d{1,2}|/1[0-2][0-8])?$)"
+                  maxLength: 43
+                natPolicy:
+                  description: >
+                    Specifies the name of the security nat policy, a soft-reference
+                  type: string
+                  default: ""
+                  maxLength: 255
+                  pattern: "^[0-9a-zA-Z._-]*$"
+                firewallEnforcedPolicy:
+                  description: >
+                    Specifies the name of the security firewall enforced policy, a soft-reference
+                  type: string
+                  default: ""
+                  maxLength: 255
+                  pattern: "^[0-9a-zA-Z._-]*$"
+                logProfile:
+                  description: >
+                    Specifies the name of the security log profile, a soft-reference
+                  type: string
+                  default: ""
+                  maxLength: 255
+                  pattern: "^[0-9a-zA-Z._-]*$"
+                iRules:
+                  type: array
+                  default: []
+                  description: >
+                    Specifies the list of iRule strings that need to be attached to the VS.
+                  items:
+                    type: string
+                    default: ""
+                    description: >
+                      Specifies the iRule string that needs to be veriifed and attached.
+                    maxLength: 65535
+                    pattern: '^[0-9a-zA-Z._-]*$'
+                  x-kubernetes-list-type: set
+                vrf:
+                  description: Specifies the VRF to be attached to FTP Virtual Server.
+                  type: string
+                  default: ""
+                  minLength: 0
+                  maxLength: 255
+                  pattern: "^$|^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+                vlans:
+                  type: object
+                  default: {}
+                  description: >
+                    Specifies the VLAN configuration that determines which network interfaces are used by the virtual server.
+                  properties:
+                    vlanList:
+                      type: array
+                      description: >
+                        List of VLANs that will be used by this virtual server based on the disableListedVlans setting.
+                      default: []
+                      items:
+                        type: string
+                        description: >
+                          Specifies the Name of a VLAN that will be either enabled or disabled based on the disableListedVlans setting.
+                        default: ""
+                        maxLength: 255
+                        pattern: "^[0-9a-zA-Z._-]*$"
+                    disableListedVlans:
+                      description: >
+                        Controls how the vlanList is interpreted when true, the virtual server will use all VLANs except those listed in vlanList when false, the virtual server will only use the VLANs specified in vlanList.
+                      type: boolean
+                      default: true
+                      enum: [true, false]
+                tcpSettings:
+                  type: object
+                  default: {}
+                  description: >
+                    Specifies the soft references of the client side and server side TCP Profiles.
+                  properties:
+                    clientSide:
+                      description: >
+                        Specifies the name of the client TCP profile, a soft-reference
+                      type: string
+                      default: "sys-default-tcp"
+                      minLength: 0
+                      maxLength: 255
+                      pattern: "^[0-9a-zA-Z._-]*$"
+                    serverSide:
+                      description: >
+                        Specifies the name of the server TCP profile, a soft-reference
+                      type: string
+                      default: "sys-default-tcp"
+                      minLength: 0
+                      maxLength: 255
+                      pattern: "^[0-9a-zA-Z._-]*$"
+                ftpSession:
+                  type: object
+                  default: {}
+                  description: >
+                    Using this session, user can specify session parameters for incoming connections.
+                  properties: 
+                    translateExtended:
+                      description: >
+                        When enabled, automatically translate RFC2428 extended requests 
+                        EPSV and EPRT to PASV and PORT when talking to IPv4 servers
+                      type: boolean
+                      default: true
+                      enum: [true, false]
+                    inheritParentProfile:
+                      description: >
+                        When enabled, FTP data channel inherits the TCP profile used by the 
+                        control channel. If disabled, the data channel uses FastL4 only
+                      type: boolean
+                      default: true
+                      enum: [true, false]
+                    dataPort:
+                      description: >
+                        Specifies data channel port used for this FTP profile. By default,
+                        this is 20, but may need to be changed for non-default port FTP.
+                      type: integer
+                      default: 20
+                      minimum: 0
+                      maximum: 65535
+                    allowActiveMode:
+                      description: >
+                        Species whether the system allows FTP Active Transfer mode. Allows when enabled
+                      type: boolean
+                      default: true
+                      enum: [true, false]
+                    allowFtpsMode:
+                      description: >
+                        Specifies, which one of the possible ftps mode fields should be used.
+                      type: boolean
+                      default: false
+                      enum: [true, false]
+                    createWildCardVS:
+                      description: >
+                        Specifies, whether wild card virtual server to be created or not.
+                      type: boolean
+                      default: false
+                      enum: [true, false]
+  names:
+    kind: F5BigAlgFtp
+    plural: f5-big-alg-ftps
+    singular: f5-big-alg-ftp
+    shortNames:
+    - algftp
+  scope: Namespaced

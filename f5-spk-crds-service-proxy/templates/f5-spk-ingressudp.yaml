@@ -1,0 +1,666 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: f5-spk-ingressudps.ingressudp.k8s.f5net.com
+  annotations:
+    {{- if .Values.global.certmgr.external }}
+    cert-manager.io/inject-ca-from: "{{ .Values.conversion.namespace }}/tls-crdconversion-webhook-svr"
+    {{- else }}
+    cm.f5co.k8s.f5net.com/inject-ca-from: "{{ .Values.conversion.namespace }}/tls-crdconversion-webhook-svr"
+    {{- end }}
+spec:
+  group: ingressudp.k8s.f5net.com
+  versions:
+    - name: v1
+      served: true
+      # One and only one version must be marked as the storage version.
+      storage: false
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - name: Ready
+          jsonPath: .status.conditions[?(@.type=="Programmed")].status
+          type: string
+          description: Current status of this custom resource
+        - name: Message
+          jsonPath: .status.conditions[?(@.type=="Programmed")].message
+          type: string
+          description: Message describing status of this custom resource
+        - name: Age
+          jsonPath: .metadata.creationTimestamp
+          type: date
+          description: Age of this custom resource
+      schema:
+        openAPIV3Schema:
+          type: object
+          required:
+          - spec
+          properties:
+            service: 
+              type: object
+              properties: 
+                name: 
+                  type: string
+                port: 
+                  type: integer
+            monitors:
+              type: object
+              properties:
+                icmp:
+                  type: array
+                  items:
+                    description: 'Specifies the ICMP monitor definitions for the UDP ingress 
+                      service. The system uses these monitors to check the health of the UDP ingress service.'
+                    type: object
+                    properties:
+                      interval:
+                        description: Specifies the time in seconds between each ICMP monitor request. 
+                        type: integer
+                        default: 5
+                        minimum: 1
+                        maximum: 86400
+                      timeout:
+                        description: >
+                          Specifies, in seconds, the time in which the target
+                          must respond
+                        type: integer
+                        default: 16
+                        minimum: 1
+                        maximum: 86400
+                      username:
+                        description: >
+                          The username for HTTP authentication
+                        type: string
+                        default: ''
+                        deprecated: true
+                      password:
+                        description: >
+                          The password for HTTP authentication
+                        type: string
+                        default: ''
+                        deprecated: true
+                      serversslProfileName:
+                        description: >
+                          Specifies the server side SSL profile that this
+                          monitor will use to ping the target.
+                        type: string
+                        default: '_mon_ssl'
+                        deprecated: true
+            status:
+              type: object
+              properties:
+                conditions:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      type:
+                        description: Current status of this custom resource
+                        type: string
+                      status:
+                        description: Status of the current condition
+                        type: string
+                      observedGeneration:
+                        type: integer
+                        format: int32
+                        default: 0
+                      reason:
+                        description: reason for the condition status
+                        type: string
+                      message:
+                        description: Message describing status of this custom resource
+                        type: string
+                      lastTransitionTime:
+                        description: latest time when this condition was updated
+                        type: string
+                currentStatus:
+                  description: DEPRECATED Current status of this custom resource
+                  type: string
+                  enum: [DEPLOYING, WAITING, SUCCESS, FAILED]
+                message:
+                  description: DEPRECATED Message describing status of this custom resource
+                  type: string
+                generationId:
+                  description: DEPRECATED
+                  type: integer
+                  format: int32
+                  default: 0
+            spec:
+              type: object
+              description: >
+                Specifies the CRD fields. For a blank/default spec use `spec: {}`
+              properties:
+                destinationAddress:
+                  type: string
+                  description: Specifies an IPv4 virtual server address for the ingress connections.
+                  pattern: '(^$|(^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$))'
+                  default: ""
+                  minLength: 0
+                  maxLength: 15
+                destinationPort:
+                  type: integer
+                  description: Defines the service port for inbound connections. When the Kubernetes service being load balanced has multiple ports, install one CR per service, or use port 0 for all ports.
+                  default: 0
+                  minimum: 0
+                  maximum: 65535
+                ipv6destinationAddress:
+                  type: string
+                  description: Specifies an IPv6 virtual server address for the ingress connections.
+                  pattern: '(^$|(([0-9a-fA-F]{1,4}:){7,7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:)|fe80:(:[0-9a-fA-F]{0,4}){0,4}%[0-9a-zA-Z]{1,}|::(ffff(:0{1,4}){0,1}:){0,1}((25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9])\.){3,3}(25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9])|([0-9a-fA-F]{1,4}:){1,4}:((25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9])\.){3,3}(25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9])))'
+                  default: ""
+                  minLength: 0
+                  maxLength: 39
+                snat:
+                  type: string
+                  description: Enables translating the source IP address of ingress packets to TMM's self IP addresses
+                  enum: ["SRC_TRANS_AUTOMAP", "SRC_TRANS_NONE"]
+                  default: "SRC_TRANS_NONE"
+                allowNoPayload:
+                  type: boolean
+                  description: Specifies to the allow the UDP datagrams with no payload.
+                  enum: [true, false]
+                  default: true
+                bufferMaxBytes:
+                  type: integer
+                  description: >
+                    Specifies the maximum buffer size for incoming UDP packets. This setting helps manage the memory allocation for handling UDP
+                    traffic, ensuring that the ingress controller can efficiently process packets without overwhelming the system.
+                  default: 655350
+                  minimum: 0
+                  maximum: 16777215
+                bufferMaxPackets:
+                  type: integer
+                  description: >
+                    Specifies the maximum number of packets that can be buffered for processing. This setting helps control the flow of incoming UDP
+                    packets, preventing excessive queuing and ensuring timely processing.
+                  default: 0
+                  minimum: 0
+                  maximum: 255
+                datagramLoadBalancing:
+                  type: boolean
+                  description: >
+                    Specifies the system load balances UDP traffic packet-by-packet and does not treat UDP packets
+                    from the same source and port as part of a connection. The default value is disabled.
+                  enum: [true, false]
+                  default: false
+                idleTimeout:
+                  type: integer
+                  description: Specifies the ingress UDP connection idle timeout period in seconds.
+                  default: 60
+                  minimum: 0
+                  maximum: 4294967295
+                ipTosToClient:
+                  type: integer
+                  description: Specified the IP type of service set in packets sent to client.
+                  default: 0
+                  minimum: 0
+                  maximum: 65535
+                linkQosToClient:
+                  type: integer
+                  description: Specifies the link quality of service set in packets sent to client.
+                  default: 0
+                  minimum: 0
+                  maximum: 65535
+                noChecksum:
+                  type: boolean
+                  description: >
+                    Specifies to enable checksum processing when set true and disables checksum processing when set false.
+                  enum: [true, false]
+                  default: false
+                proxyMss:
+                  type: boolean
+                  description: >
+                    Enables or disables advertising the same maximum segment size (MSS) to the server as was negotiated with the
+                    client
+                  enum: [true, false]
+                  default: false
+                ipTTLMode:
+                  type: string
+                  description: Specifies to set the time to live value of the outgoing IP datagram.
+                  enum: ["IP_PKT_TTL_PROXY", "IP_PKT_TTL_PRESERVE", "IP_PKT_TTL_DECREMENT", "IP_PKT_TTL_SET"]
+                  default: "IP_PKT_TTL_PROXY"
+                ipTTLV4:
+                  type: integer
+                  description: Specified the ttl value for ipV4 outgoing packet when IP TTL Mode is set.
+                  default: 225
+                  minimum: 0
+                  maximum: 255
+                ipTTLV6:
+                  type: integer
+                  description: Specified the ttl value for ipV6 outgoing packet when IP TTL Mode is set.
+                  default: 64
+                  minimum: 0
+                  maximum: 255
+                ipDFMode:
+                  type: string
+                  description: Describe the Don't Fragment (DF) bit setting in the outgoing packet's IP Header.
+                  enum: ["IP_PKT_DF_PMTU", "IP_PKT_DF_PRESERVE", "IP_PKT_DF_SET", "IP_PKT_DF_CLEAR"]
+                  default: "IP_PKT_DF_PMTU"
+                sendBufferSize:
+                  type: integer
+                  description: Specifies send buffer byte limit. The range is from 536 to 16777215.
+                  default: 655350
+                  minimum: 536
+                  maximum: 16777215
+                serviceDownAction:
+                  type: string
+                  description: >
+                    The action to take if the service associated to this pool is marked down.
+                  default: "POOLMBR_ACTION_NONE"
+                  enum: [POOLMBR_ACTION_NONE, POOLMBR_ACTION_REJECT, POOLMBR_ACTION_DROP, POOLMBR_ACTION_RESELECT]
+                persist:
+                  type: object
+                  description: >
+                    Specifies the persistence settings for the UDP ingress service. The default is no persistence.
+                  default: {}
+                  properties:
+                    mode:
+                      type: string
+                      description: >
+                        Specifies the type of persistence to use for the UDP ingress service.
+                      default: "PERSIST_TYPE_NONE"
+                      enum: [PERSIST_TYPE_NONE, PERSIST_TYPE_SRCADDR]
+                    timeout:
+                      description: >
+                        Specifies the duration of the persistence entries. The default is 180.
+                      type: integer
+                      default: 180
+                      minimum: 0
+                      maximum: 4294967295
+                    hashAlg:
+                      type: string
+                      description: >
+                        Specifies the algorithm the system uses for hash persistence load balancing.
+                      default: "PERSIST_HASH_DEFAULT"
+                      enum: [PERSIST_HASH_DEFAULT, PERSIST_HASH_CARP]
+                    ipv4PrefixLength:
+                      type: integer
+                      description: >
+                        Specifies the prefix length that you want to use as the mask. The length must be the number of set bits in a bitmask between 0 and 32 for IPv4. The default is 32.
+                      default: 32
+                      minimum: 0
+                      maximum: 32
+                    ipv6PrefixLength:
+                      type: integer
+                      description: >
+                        Specifies the prefix length that you want to use as the mask. The length must be the number of set bits in a bitmask between 0 and 128 for IPv6. The default is 128.
+                      default: 128
+                      minimum: 0
+                      maximum: 128
+                vlans:
+                  type: object
+                  description: >
+                    Specifies the Vlans to listen for ingress traffic. The list can be disabled using disableListedVlans.
+                  default: {}
+                  properties:
+                    vlanList:
+                      type: array
+                      description: Specifies a list of Vlans to listen for ingress traffic, using the CR's metadata.name. The list can also be disabled using disableListedVlans.
+                      default: []
+                      items:
+                        type: string
+                        description: >
+                          specifies the option to explicitly specify the vlan in the vlanlist to pass traffic.
+                        pattern: "^[0-9a-zA-Z._-]*$"
+                        default: ""
+                        minLength: 0
+                        maxLength: 255
+                    disableListedVlans:
+                      type: boolean
+                      description: When set to true, all VLANs are enabled except those specified in the disablelist. When set to false, all the VLANs are enabled.
+                      enum: [true, false]
+                      default: true
+                    # category reserved words: internal and external.
+                    category:
+                      type: string
+                      description: Specifies an Vlan category to listen for ingress traffic. The category can also be disabled using disableListedVlans.
+                      pattern: "^[0-9a-zA-Z._-]*$"
+                      default: ""
+                      minLength: 0
+                      maxLength: 255
+                loadBalancingMethod:
+                  type: string
+                  description: Specifies the load balancing method used to distribute traffic across pool members.
+                  default: "ROUND_ROBIN"
+                  enum: [ROUND_ROBIN, RATIO_LEAST_CONN_MEMBER, RATIO_MEMBER, RATIO_SESSION]
+              anyOf:
+                - properties:
+                    destinationAddress:
+                      minLength: 1
+                - properties:
+                    ipv6destinationAddress:
+                      minLength: 1
+    - name: v2alpha1
+      served: true
+      # One and only one version must be marked as the storage version.
+      storage: true
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - name: Ready
+          jsonPath: .status.conditions[?(@.type=="Programmed")].status
+          type: string
+          description: Current status of this custom resource
+        - name: Message
+          jsonPath: .status.conditions[?(@.type=="Programmed")].message
+          type: string
+          description: Message describing status of this custom resource
+        - name: Age
+          jsonPath: .metadata.creationTimestamp
+          type: date
+          description: Age of this custom resource
+      schema:
+        openAPIV3Schema:
+          type: object
+          required:
+          - spec
+          properties:
+            service: 
+              type: object
+              properties: 
+                name: 
+                  type: string
+                port: 
+                  type: integer
+            monitors:
+              type: object
+              properties:
+                icmp:
+                  type: array
+                  items:
+                    description: 'ICMP monitor definitions'
+                    type: object
+                    properties:
+                      interval:
+                        description: >
+                          Specifies, in seconds, the monitor check frequency
+                        type: integer
+                        default: 5
+                      timeout:
+                        description: >
+                          Specifies, in seconds, the time in which the target
+                          must respond
+                        type: integer
+                        default: 16
+                      username:
+                        description: >
+                          The username for HTTP authentication
+                        type: string
+                        default: ''
+                      password:
+                        description: >
+                          The password for HTTP authentication
+                        type: string
+                        default: ''
+                      serversslProfileName:
+                        description: >
+                          Specifies the server side SSL profile that this
+                          monitor will use to ping the target.
+                        type: string
+                        default: '_mon_ssl'
+            status:
+              type: object
+              properties:
+                conditions:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      type:
+                        description: Current status of this custom resource
+                        type: string
+                      status:
+                        description: Status of the current condition
+                        type: string
+                      observedGeneration:
+                        type: integer
+                        format: int32
+                        default: 0
+                      reason:
+                        description: reason for the condition status
+                        type: string
+                      message:
+                        description: Message describing status of this custom resource
+                        type: string
+                      lastTransitionTime:
+                        description: latest time when this condition was updated
+                        type: string
+                currentStatus:
+                  description: DEPRECATED Current status of this custom resource
+                  type: string
+                  enum: [DEPLOYING, WAITING, SUCCESS, FAILED]
+                message:
+                  description: DEPRECATED Message describing status of this custom resource
+                  type: string
+                generationId:
+                  description: DEPRECATED
+                  type: integer
+                  format: int32
+                  default: 0
+            spec:
+              type: object
+              description: >
+                Specifies the CRD fields.
+              properties:
+                destinationAddress:
+                  description: Specifies an IPv4 virtual server address for the ingress connections.
+                  type: string
+                  pattern: '(^$|(^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$))'
+                  default: ""
+                  minLength: 0
+                  maxLength: 15
+                destinationPort: 
+                  type: integer
+                  description: Defines the service port for inbound connections. When the Kubernetes service being load balanced has multiple ports, install one CR per service, or use port 0 for all ports.
+                  default: 0
+                  minimum: 0
+                  maximum: 65535
+                ipv6destinationAddress:
+                  type: string
+                  description: Specifies an IPv6 virtual server address for the ingress connections.
+                  pattern: '(^$|(([0-9a-fA-F]{1,4}:){7,7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:)|fe80:(:[0-9a-fA-F]{0,4}){0,4}%[0-9a-zA-Z]{1,}|::(ffff(:0{1,4}){0,1}:){0,1}((25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9])\.){3,3}(25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9])|([0-9a-fA-F]{1,4}:){1,4}:((25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9])\.){3,3}(25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9])))'
+                  default: ""
+                  minLength: 0
+                  maxLength: 39
+                snat:
+                  type: string
+                  description: Enables translating the source IP address of ingress packets to TMM's self IP addresses
+                  enum: ["SRC_TRANS_AUTOMAP", "SRC_TRANS_NONE"]
+                  default: "SRC_TRANS_NONE"
+                allowNoPayload:
+                  type: boolean
+                  description: Specifies to the allow the UDP datagrams with no payload.
+                  enum: [true, false]
+                  default: true
+                bufferMaxBytes:
+                  type: integer
+                  description: >
+                    Specifies the maximum buffer size for incoming UDP packets. This setting helps manage the memory allocation for handling UDP
+                    traffic, ensuring that the ingress controller can efficiently process packets without overwhelming the system.
+                  default: 655350
+                  minimum: 0
+                  maximum: 16777215
+                bufferMaxPackets:
+                  type: integer
+                  description: >
+                    Specifies the maximum number of packets that can be buffered for processing. This setting helps control the flow of incoming UDP
+                    packets, preventing excessive queuing and ensuring timely processing.
+                  default: 0
+                  minimum: 0
+                  maximum: 255
+                datagramLoadBalancing:
+                  type: boolean
+                  description: >
+                    Specifies the system load balances UDP traffic packet-by-packet and does not treat UDP packets
+                    from the same source and port as part of a connection. The default value is disabled.
+                  enum: [true, false]
+                  default: false
+                idleTimeout:
+                  type: integer
+                  description: Specifies the ingress UDP connection idle timeout period in seconds.
+                  default: 60
+                  minimum: 0
+                  maximum: 4294967295
+                ipTosToClient:
+                  type: integer
+                  description: >
+                    Specifies the Type of Service level that the traffic management system assigns to UDP packets when sending them
+                    to clients.
+                  default: 0
+                  minimum: 0
+                  maximum: 65535
+                linkQosToClient:
+                  type: integer
+                  description: >
+                    Specifies the Quality of Service level that the system assigns to UDP packets when sending them to clients.
+                  default: 0
+                  minimum: 0
+                  maximum: 65535
+                noChecksum:
+                  type: boolean
+                  description: >
+                    Specifies to enable checksum processing when set true and disables checksum processing when set false.
+                  enum: [true, false]
+                  default: false
+                proxyMss:
+                  type: boolean
+                  description: >
+                    Enables or disables advertising the same maximum segment size (MSS) to the server as was negotiated with the
+                    client
+                  enum: [true, false]
+                  default: false
+                ipTTLMode:
+                  type: string
+                  description: Specifies the outgoing UDP packet's Time to live (TTL) mode.
+                  enum: ["IP_PKT_TTL_PROXY", "IP_PKT_TTL_PRESERVE", "IP_PKT_TTL_DECREMENT", "IP_PKT_TTL_SET"]
+                  default: "IP_PKT_TTL_PROXY"
+                ipTTLV4:
+                  type: integer
+                  description: Specifies the outgoing IPv4 Header TTL value when IP TTL Mode is set.
+                  default: 225
+                  minimum: 0
+                  maximum: 255
+                ipTTLV6:
+                  type: integer
+                  description: Specifies the outgoing IPv6 Header TTL value when IP TTL Mode is set.
+                  default: 64
+                  minimum: 0
+                  maximum: 255
+                ipDFMode:
+                  type: string
+                  description: Describe the Don't Fragment (DF) bit setting in the outgoing packet's IP Header.
+                  enum: ["IP_PKT_DF_PMTU", "IP_PKT_DF_PRESERVE", "IP_PKT_DF_SET", "IP_PKT_DF_CLEAR"]
+                  default: "IP_PKT_DF_PMTU"
+                sendBufferSize:
+                  type: integer
+                  description: Specifies send buffer byte limit. The range is from 536 to 16777215.
+                  default: 655350
+                  minimum: 536
+                  maximum: 16777215
+                serviceDownAction:
+                  type: string
+                  description: >
+                    The action to take if the service associated to this pool is marked down.
+                  default: "POOLMBR_ACTION_NONE"
+                  enum: [POOLMBR_ACTION_NONE, POOLMBR_ACTION_REJECT, POOLMBR_ACTION_DROP, POOLMBR_ACTION_RESELECT]
+                persist:
+                  type: object
+                  description: >
+                    Specifies the persistence settings for the UDP ingress service. The default is no persistence.
+                  default: {}
+                  properties:
+                    mode:
+                      description: >
+                        Specifies the type of persistence to use for the UDP ingress service.
+                      type: string
+                      default: "PERSIST_TYPE_NONE"
+                      enum: [PERSIST_TYPE_NONE, PERSIST_TYPE_SRCADDR]
+                    timeout:
+                      description: >
+                        Specifies the duration of the persistence entries. The default is 180.
+                      type: integer
+                      default: 180
+                      minimum: 0
+                      maximum: 4294967295
+                    hashAlg:
+                      type: string
+                      description: >
+                        Specifies the algorithm the system uses for hash persistence load balancing.
+                      default: "PERSIST_HASH_DEFAULT"
+                      enum: [PERSIST_HASH_DEFAULT, PERSIST_HASH_CARP]
+                    ipv4PrefixLength:
+                      type: integer
+                      description: >
+                        Specifies the prefix length that you want to use as the mask. The length must be the number of set bits in a bitmask between 0 and 32 for IPv4. The default is 32.
+                      default: 32
+                      minimum: 0
+                      maximum: 32
+                    ipv6PrefixLength:
+                      type: integer
+                      description: >
+                        Specifies the prefix length that you want to use as the mask. The length must be the number of set bits in a bitmask between 0 and 128 for IPv6. The default is 128.
+                      default: 128
+                      minimum: 0
+                      maximum: 128
+                vlans:
+                  type: object
+                  description: >
+                    Specifies the F5SPKVlan CRs to listen for ingress traffic. The list can be disabled using disableListedVlans.
+                  default: {}
+                  properties:
+                    vlanList:
+                      type: array
+                      description: Specifies a list of Vlans to listen for ingress traffic, using the CR's metadata.name. The list can also be disabled using disableListedVlans.
+                      default: []
+                      items:
+                        type: string
+                        description: >
+                          specifies the option to explicitly specify the vlan in the vlanlist to pass traffic.
+                        pattern: "^[0-9a-zA-Z._-]*$"
+                        default: ""
+                        minLength: 0
+                        maxLength: 255
+                    disableListedVlans:
+                      type: boolean
+                      description: When set to true, all VLANs are enabled except those specified in the disablelist. When set to false, all the VLANs are enabled.
+                      enum: [true, false]
+                      default: true
+                    # category reserved words: internal and external.
+                    category:
+                      type: string
+                      description: Specifies an Vlan category to listen for ingress traffic. The category can also be disabled using disableListedVlans.
+                      pattern: "^[0-9a-zA-Z._-]*$"
+                      default: ""
+                      minLength: 0
+                      maxLength: 255
+                loadBalancingMethod:
+                  type: string
+                  description: Specifies the load balancing method used to distribute traffic across pool members.
+                  default: "ROUND_ROBIN"
+                  enum: [ROUND_ROBIN, RATIO_LEAST_CONN_MEMBER, RATIO_MEMBER, RATIO_SESSION]
+                trafficDistributionStrategy:
+                  type: string
+                  description: >
+                    Specifies the name of Traffic Distribution custom resource to use for distributing traffic across pool members. 
+                  pattern: "^[0-9a-zA-Z._-]*$"
+                  default: ""
+                  minLength: 0
+                  maxLength: 255
+  conversion:
+    strategy: Webhook
+    webhook:
+      clientConfig:
+        caBundle: ""
+        service:
+          name: crdconversion-webhook-svc
+          namespace: "{{ .Values.conversion.namespace }}"
+          path: /f5-crd-converter
+          port: 9750
+      conversionReviewVersions: [v1, v2alpha1]
+  names:
+    kind: F5SPKIngressUDP
+    plural: f5-spk-ingressudps
+    singular: f5-spk-ingressudp
+    shortNames:
+    - inudp
+  scope: Namespaced

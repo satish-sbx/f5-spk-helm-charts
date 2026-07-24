@@ -1,0 +1,304 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: f5-toda-fluentd
+  labels:
+    k8s-app: f5-tmm
+    version: v1
+    run: f5-fluentd
+    #kubernetes.io/cluster-service: "true"
+spec:
+  strategy:
+    type: Recreate
+  replicas: {{ .Values.replicas }}
+  selector:
+    matchLabels:
+      k8s-app: f5-tmm
+      version: v1
+      run: f5-fluentd
+  template:
+    metadata:
+      labels:
+        k8s-app: f5-tmm
+        version: v1
+        run: f5-fluentd
+        #kubernetes.io/cluster-service: "true"
+      annotations:
+        prometheus.io/port: "2020"
+        prometheus.io/path: /api/v1/metrics/prometheus
+        {{- if .Values.pod.annotations }}
+          {{- toYaml .Values.pod.annotations | nindent 8 }}
+        {{- end }}
+    spec:
+      imagePullSecrets:
+        - name: {{ .Values.imageCredentials.name }}
+      initContainers:
+        - name: fix-perms
+          image: "{{ .Values.image.repository | required ".Values.image.repository is required." }}/{{ .Values.image.name }}:{{ .Values.image.tag }}"
+          command: ["/bin/chmod"]
+          args: ["1777", "/tmp"]
+          resources: {{- toYaml .Values.initContainerResources | nindent 12 }}
+          securityContext:
+            runAsUser: 0
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            privileged: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: shared-dir
+              mountPath: /tmp
+              subPath: tmp
+        - name: fix-home-perms
+          image: "{{ .Values.image.repository | required ".Values.image.repository is required." }}/{{ .Values.image.name }}:{{ .Values.image.tag }}"
+          command: ["/bin/chmod"]
+          args: ["755", "/home/fluentduser"]
+          resources: {{- toYaml .Values.initContainerResources | nindent 12 }}
+          securityContext:
+            runAsUser: 0
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            privileged: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: shared-dir
+              mountPath: /home/fluentduser
+              subPath: home/fluentduser
+      {{- if .Values.affinity }}
+      affinity:
+        {{ toYaml .Values.affinity | nindent 8 }}
+      {{- end }}
+      securityContext: 
+        fsGroup: 3000
+      serviceAccountName: {{ include "f5-toda-fluentd.serviceAccountName" . }}
+      {{- if .Values.nodeSelector }}
+      nodeSelector:
+        {{ toYaml .Values.nodeSelector | indent 8 }}
+      {{- end }}
+      {{- if .Values.tolerations }}
+      tolerations:
+        {{- toYaml .Values.tolerations | nindent 8 }}
+      {{- end }}
+      automountServiceAccountToken: false
+      containers:
+      - name: {{ .Values.image.name }}
+        image: "{{ .Values.image.repository | required ".Values.image.repository is required." }}/{{ .Values.image.name }}:{{ .Values.image.tag }}"
+        imagePullPolicy: "{{ .Values.image.pullPolicy }}"
+        ports:
+        - containerPort: 24224
+        - containerPort: 19891
+          name: grpc-port
+          protocol: TCP
+        env:
+          - name: SSL_CERT_DIR
+            value: "/fluentd/etc/ssl_es"
+          - name: SSL_CERT_FILE
+            value: "/fluentd/etc/ssl_es/es-root-ca.pem"
+          - name: CRASHAGENT_SRC_DIR
+            value: {{ .Values.global.core.mountPath | default "/var/crash" | quote }}
+          - name: CRASHAGENT_DEST_DIR
+            value: /var/crashagent/cores
+          - name: CRASHAGENT_STREAMING
+            value: {{ .Values.global.core.streaming | quote }}
+          - name: CRASHAGENT_COREMON_ADDR
+            value: {{ .Values.global.core.coremonAddr | default "0.0.0.0:8088" | quote }}
+          - name: CONTAINER_IMAGE_VERSION
+            value: {{ .Values.image.tag | quote }}
+          - name: NAMESPACE
+            valueFrom:
+              fieldRef:
+                fieldPath: metadata.namespace
+          - name: NODE
+            valueFrom:
+              fieldRef:
+                fieldPath: spec.nodeName
+          - name: POD_NAME
+            valueFrom:
+              fieldRef:
+                apiVersion: v1
+                fieldPath: metadata.name
+          - name: QK_GRPC_PORT
+            value: "{{ .Values.env.grpc_port }}"
+          - name: QK_TLS_CA_BUNDLE
+            value: "/etc/ssl/certs/ca-root-cert.pem"
+          - name: QK_TLS_CERT_FILE
+            value: "/etc/ssl/certs/server-cert.pem"
+          - name: QK_TLS_KEY_FILE
+            value: "/etc/ssl/certs/server-key.pem"
+          - name: QK_TLS_CERT_RETRY_WAIT
+            value: "5s"
+          - name: CONTAINER_NAME
+            value: "toda-fluentd"
+          - name: USING_CERT_ORCHESTRATOR
+            value: {{ if (index .Values "cert_manager" "enabled") }}"true"{{ else }}"false"{{ end }}
+          - name: FOLDER_PATH
+            value: {{ .Values.folderCleaner.folderPath | default "/var/log/f5/" | quote }}
+          - name: DISK_CLEANUP_THRESHOLD
+            value: {{ .Values.folderCleaner.diskCleanupThreshold | default "95.0" | quote }}
+          - name: DISK_ALERT_THRESHOLD
+            value: {{ .Values.folderCleaner.diskAlertThreshold | default "85.0" | quote }}
+          - name: LOG_RETENTION_DAYS
+            value: {{ .Values.folderCleaner.logRetentionDays | default "30" | quote }}
+          - name: ENABLE_DISK_CLEANUP
+            value: {{ .Values.folderCleaner.enableDiskCleanup | default "false" | quote }}              
+        volumeMounts:
+        - name: podinfo
+          mountPath: /etc/podinfo
+          readOnly: true
+        - name: fluentd-custom-plugins
+          mountPath: /fluentd/plugins/
+        - name: fluentd-config
+          mountPath: /fluentd/etc/
+        {{- if .Values.persistence.enabled }}
+        - name: logf5
+          mountPath: /var/log/f5
+        {{- end }}
+        {{- if .Values.tls.enabled  }}
+        - name: tls-todafluentd-grpc-svr-volume
+          mountPath: /tls/fluentd/grpc/svr/
+        {{- end }}
+        {{- if .Values.elasticSearchPlugin.ssl_enabled}}
+        - name: toda-fluentd-es-secrets
+          mountPath: /fluentd/etc/ssl_es/
+        {{- end }}
+        {{- if not .Values.global.core.streaming }}
+        - name: f5-core-store
+          mountPath: /var/crashagent/cores
+        {{- end }}
+        - name: kernel-cores
+          mountPath: {{ .Values.global.core.mountPath | default "/var/crash" }}
+          subPath: {{ .Values.image.name }}-cores
+        {{- if not (index .Values "cert_manager" "enabled") }}
+        - name: qkview-server-ca-cert
+          mountPath: /etc/ssl/certs/ca-root-cert.pem
+          subPath: ca-root-cert.pem
+        - name: qkview-server-cert
+          mountPath: /etc/ssl/certs/server-cert.pem
+          subPath: server-cert.pem
+        - name: qkview-server-keys
+          mountPath: /etc/ssl/certs/server-key.pem
+          subPath: server-key.pem
+        {{- else }}
+        - name: tls-toda-fluentd-grpc-svr-volume
+          mountPath: /tls/toda-fluentd/grpc/svr
+          readOnly: true
+        {{- end }}
+        - name: scheduler-config
+          mountPath: /opt/scheduler/jobs.yaml
+          subPath: jobs.yaml
+        - name: logrotate-config
+          mountPath: /etc/logrotate.conf
+          subPath: logrotate.conf
+        - name: logrotate-config
+          mountPath: /etc/logrotate.d/log_fluentd.conf
+          subPath: log_fluentd.conf
+        - name: shared-dir
+          mountPath: /tmp
+          subPath: tmp
+        - name: shared-dir
+          mountPath: /run
+          subPath: run
+        - name: shared-dir
+          mountPath: /home/fluentduser
+          subPath: home/fluentduser
+        {{- if .Values.resources }}
+        resources: {{- toYaml .Values.resources | nindent 12 }}
+        {{- end }}
+        lifecycle:
+          preStop:
+            exec:
+              command: ["/usr/bin/crashagent", "-wait"]
+        {{- if .Values.livenessProbe.enable }}
+        livenessProbe:
+          exec:
+            command:
+              - pgrep
+              - -f
+              - fluentd
+          initialDelaySeconds: {{ .Values.livenessProbe.initialDelaySeconds }}
+          periodSeconds: {{ .Values.livenessProbe.periodSeconds }}
+          timeoutSeconds: {{ .Values.livenessProbe.timeoutSeconds }}
+          failureThreshold: {{ .Values.livenessProbe.failureThreshold }}
+        {{- end }}
+        securityContext:
+          runAsUser: 2000
+          runAsGroup: 3000
+          privileged: false
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+      volumes:
+      - name: podinfo
+        downwardAPI:
+          items:
+            - path: "uid"
+              fieldRef:
+                fieldPath: metadata.uid
+            - path: "name"
+              fieldRef:
+                fieldPath: metadata.name
+            - path: "namespace"
+              fieldRef:
+                fieldPath: metadata.namespace
+            - path: "labels"
+              fieldRef:
+                fieldPath: metadata.labels
+            - path: "annotations"
+              fieldRef:
+                fieldPath: metadata.annotations
+      - name: fluentd-custom-plugins
+        configMap:
+          name: f5-toda-fluentd-custom-plugins
+      - name: fluentd-config
+        configMap:
+          name: f5-toda-fluentd
+      {{- if .Values.persistence.enabled }}
+      - name: logf5
+        persistentVolumeClaim:
+          claimName: f5-toda-fluentd
+      {{- end }}
+      {{- if .Values.tls.enabled }}
+      - name: tls-todafluentd-grpc-svr-volume
+        secret:
+            secretName: tls-todafluentd-grpc-svr-secret
+      {{- end }}
+      {{- if .Values.elasticSearchPlugin.ssl_enabled }}
+      - name: toda-fluentd-es-secrets
+        secret:
+          secretName: f5-toda-fluentd-es-root-ca-secret
+      {{- end }}
+      {{- if not (index .Values "cert_manager" "enabled") }}
+      - name: qkview-server-ca-cert
+        secret:
+          secretName: qkview-server-certs
+      - name: qkview-server-cert
+        secret:
+          secretName: qkview-server-certs
+      - name: qkview-server-keys
+        secret:
+          secretName: qkview-server-certs
+      {{- else }}
+      - name: tls-toda-fluentd-grpc-svr-volume
+        secret:
+          secretName: tls-toda-fluentd-grpc-svr-secret
+      {{- end }}
+      {{- if not .Values.global.core.streaming }}
+      - name: f5-core-store
+        hostPath:
+          path: /home/crash/f5
+          type: DirectoryOrCreate
+      {{- end }}
+      - name: kernel-cores
+        emptyDir: {}
+      - name: scheduler-config
+        configMap:
+          name: f5-toda-scheduler
+          defaultMode: 0777
+      - name: logrotate-config
+        configMap:
+          name: f5-toda-logrotate
+          defaultMode: 0644
+      - name: shared-dir
+        emptyDir: {}
+      terminationGracePeriodSeconds: 10

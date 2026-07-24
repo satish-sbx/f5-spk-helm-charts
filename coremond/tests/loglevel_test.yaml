@@ -1,0 +1,45 @@
+suite: Test log-level
+
+documentSelector:
+  path: metadata.name
+  value: f5-coremond
+
+set:
+  fullnameOverride: test-coremond
+  image:
+    name: test-coremond
+
+tests:
+  - it: "should render the volume `volume-log-level` backed by a ConfigMap"
+    template: templates/deployment.yaml
+    asserts:
+      - exists:
+          path: "spec.template.spec.volumes[?(@.name=='volume-log-level')]"
+      - equal:
+          path: "spec.template.spec.volumes[?(@.name=='volume-log-level')].configMap.name"
+          value: "test-coremond-logs-config"
+
+  - it: "should mount the volume `volume-log-level` at /logs in container `test-coremond`"
+    template: templates/deployment.yaml
+    asserts:
+      - contains:
+          path: "spec.template.spec.containers[?(@.name=='test-coremond')].volumeMounts"
+          any: true
+          content:
+            name: volume-log-level
+            mountPath: /logs
+
+  - it: "should render the log-level ConfigMap"
+    template: templates/log-level.yaml
+    asserts:
+      - exists:
+          path: "metadata.name"
+          value: "test-coremond-logs-config"
+      - equal:
+          path: "metadata.labels['logging.f5.com/loglevel-name']"
+          value: "test-coremond"
+      - equal:
+          path: "metadata.annotations['logging.f5.com/containers']"
+          value: "test-coremond"
+      - exists:
+          path: "data['.minlevel.yaml']"

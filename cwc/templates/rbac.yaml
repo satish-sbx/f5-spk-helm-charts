@@ -1,0 +1,245 @@
+{{- if .Values.rbac.create }}
+{{- if (eq .Values.rbac.multiNSDeployment false) }}
+{{- $nodeRestriction := false }}
+{{- $finalList := list }}
+{{- if and .Values.rbac.nodes (gt (len .Values.rbac.nodes) 0) }}
+  {{- $seen := dict }}
+  {{- range .Values.rbac.nodes }}
+    {{- $n := trim . }}
+    {{- if and $n (not (hasKey $seen $n)) }}
+      {{- $_ := set $seen $n true }}
+      {{- $finalList = append $finalList $n }}
+    {{- end }}
+  {{- end }}
+  {{- $nodeRestriction = gt (len $finalList) 0 }}
+{{- end }}
+kind: ClusterRole
+apiVersion: rbac.authorization.k8s.io/v1
+metadata:
+  name: {{ include "cwc.clusterRoleName" . }}
+rules:
+- apiGroups: [""]
+  resources: ["nodes"]
+{{- if $nodeRestriction }}
+  resourceNames:
+  {{- range $finalList }}
+  - {{ . | quote }}
+  {{- end }}
+  verbs: ["get"]
+{{- else }}
+  verbs: ["get","list"]
+{{- end }}
+---
+kind: Role
+apiVersion: rbac.authorization.k8s.io/v1
+metadata:
+  name: {{ include "cwc.roleName" . }}
+  namespace: {{ .Release.Namespace }}
+rules:
+- apiGroups:
+  - ""
+  resources:
+  - pods
+  - services
+  - configmaps
+  verbs: ["get", "list"]
+- apiGroups:
+  - ""
+  resources:
+  - secrets
+  verbs: ["get", "list", "watch", "create", "update", "patch"]
+- apiGroups:
+  - metrics.f5.net
+  resources:
+  - scrapes
+  - scrapetemplates
+  verbs: ["get", "list"]
+- apiGroups:
+  - ""
+  resources:
+  - pods/log
+  verbs: ["get", "watch"]
+- apiGroups:
+  - ""
+  resources: ["configmaps"]
+  verbs: ["create", "update", "patch"]
+- apiGroups:
+  - "apps"
+  resources: ["deployments", "daemonsets", "statefulsets"]
+  verbs: ["get", "list"]
+- apiGroups:
+  - ""
+  resources: ["events"]
+  verbs: ["get", "list"]
+- apiGroups:
+  - "metrics.k8s.io"
+  resources: ["pods"]
+  verbs: ["get","list"]
+- apiGroups:
+  - ingresstcp.k8s.f5net.com
+  - ingressudp.k8s.f5net.com
+  - k8s.f5net.com
+  - dos.k8s.f5net.com
+  - dns.k8s.f5net.com
+  - gateway.networking.k8s.io
+  - gateway.k8s.f5net.com
+  resources: ["*"]
+  verbs: ["get","list"]
+- apiGroups: ["k8s.f5net.com"]
+  resources: ["licenses"]
+  verbs: ["get", "list", "watch", "update", "patch"]
+- apiGroups: ["k8s.f5net.com"]
+  resources: ["licenses/status"]
+  verbs: ["get", "update", "patch"]
+- apiGroups: ["k8s.f5net.com"]
+  resources: ["licenses/finalizers"]
+  verbs: ["update"]
+---
+kind: ClusterRoleBinding
+apiVersion: rbac.authorization.k8s.io/v1
+metadata:
+  name: {{ include "cwc.clusterRoleBindingName" . }}
+roleRef:
+  kind: ClusterRole
+  name: {{ include "cwc.clusterRoleName" . }}
+  apiGroup: rbac.authorization.k8s.io
+subjects:
+- kind: ServiceAccount
+  name: {{ include "cwc.serviceAccountName" . }}
+  namespace: {{ .Release.Namespace }}
+---
+kind: RoleBinding
+apiVersion: rbac.authorization.k8s.io/v1
+metadata:
+  name: {{ include "cwc.roleBindingName" . }}
+  namespace: {{ .Release.Namespace }}
+roleRef:
+  kind: Role
+  name: {{ include "cwc.roleName" . }}
+  apiGroup: rbac.authorization.k8s.io
+subjects:
+- kind: ServiceAccount
+  name: {{ include "cwc.serviceAccountName" . }}
+  namespace: {{ .Release.Namespace }}
+{{- else }}
+kind: ClusterRole
+apiVersion: rbac.authorization.k8s.io/v1
+metadata:
+  name: {{ include "cwc.clusterRoleName" . }}
+rules:
+- apiGroups:
+  - ""
+  resources:      
+  - namespaces
+  - pods
+  - nodes
+  - services
+  verbs: ["get", "list"]
+- apiGroups:
+  - ""
+  resources:
+  - secrets
+  verbs: ["get", "list", "watch", "create", "update", "patch"]
+- apiGroups:
+  - ""
+  resources:
+  - pods/exec
+  verbs:
+  - create
+- apiGroups:
+  - ""
+  resources:
+  - pods/log
+  verbs: ["get", "watch"]
+- apiGroups: [""]
+  resources: ["configmaps"]
+  verbs: ["get", "list", "update", "patch"]
+- apiGroups:
+  - "apps"
+  resources: ["deployments", "daemonsets", "statefulsets"]
+  verbs: ["get", "list"]
+- apiGroups:
+  - ingresstcp.k8s.f5net.com
+  - ingressudp.k8s.f5net.com
+  - k8s.f5net.com
+  - dos.k8s.f5net.com
+  - dns.k8s.f5net.com
+  - gateway.networking.k8s.io
+  - gateway.k8s.f5net.com
+  resources:
+  - "*"
+  verbs: ["get", "list"]
+- apiGroups:
+  - ""
+  resources: ["events"]
+  verbs: ["get", "list"]
+- apiGroups:
+  - "apiextensions.k8s.io"
+  resources:
+  - "customresourcedefinitions"
+  verbs: ["get", "list"]
+- apiGroups:
+  - "metrics.k8s.io"
+  resources: ["pods"]
+  verbs: ["get","list"]
+- apiGroups:
+  - metrics.f5.net
+  resources:
+  - scrapeclasses
+  - scrapes
+  - scrapetemplates
+  verbs: ["get", "list"]
+- apiGroups: ["k8s.f5net.com"]
+  resources: ["licenses"]
+  verbs: ["get", "list", "watch", "update", "patch"]
+- apiGroups: ["k8s.f5net.com"]
+  resources: ["licenses/status"]
+  verbs: ["get", "update", "patch"]
+- apiGroups: ["k8s.f5net.com"]
+  resources: ["licenses/finalizers"]
+  verbs: ["update"]
+---
+kind: ClusterRoleBinding
+apiVersion: rbac.authorization.k8s.io/v1
+metadata:
+  name: {{ include "cwc.clusterRoleBindingName" . }}
+roleRef:
+  kind: ClusterRole
+  name: {{ include "cwc.clusterRoleName" . }}
+  apiGroup: rbac.authorization.k8s.io
+subjects:
+- kind: ServiceAccount
+  name: {{ include "cwc.serviceAccountName" . }}
+  namespace: {{ .Release.Namespace }}
+---
+kind: Role
+apiVersion: rbac.authorization.k8s.io/v1
+metadata:
+  name: {{ include "cwc.roleName" . }}
+  namespace: {{ .Release.Namespace }}
+rules:
+- apiGroups:
+  - ""
+  resources: ["configmaps"]
+  verbs: ["create", "update", "patch"]
+- apiGroups:
+  - ""
+  resources:
+  - secrets
+  verbs: ["get", "list", "watch", "create", "update", "patch"]
+---
+kind: RoleBinding
+apiVersion: rbac.authorization.k8s.io/v1
+metadata:
+  name: {{ include "cwc.roleBindingName" . }}
+  namespace: {{ .Release.Namespace }}
+roleRef:
+  kind: Role
+  name: {{ include "cwc.roleName" . }}
+  apiGroup: rbac.authorization.k8s.io
+subjects:
+- kind: ServiceAccount
+  name: {{ include "cwc.serviceAccountName" . }}
+  namespace: {{ .Release.Namespace }}
+{{- end }}
+{{- end }}

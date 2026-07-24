@@ -1,0 +1,10 @@
+# Check if the ServerSSL settings CRD is present in the cluster.
+{{- if (lookup "apiextensions.k8s.io/v1" "CustomResourceDefinition" "" "f5-big-serverssl-settings.k8s.f5net.com") }}
+
+apiVersion: k8s.f5net.com/v1
+kind: F5BigServersslSetting
+metadata:
+  name: sys-default-serverssl
+spec: {}
+
+{{- end }}

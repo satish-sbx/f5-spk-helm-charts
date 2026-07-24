@@ -1,0 +1,6 @@
+apiVersion: v2
+name: log-doc-f5ingress
+type: application
+version: 14.59.1+0.0.108
+description: Helm chart for log-doc-f5ingress
+appVersion: "1.16.0"

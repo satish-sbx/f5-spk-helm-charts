@@ -1,0 +1,96 @@
+suite: Test global.core volume configuration
+
+templates:
+  - templates/deployment.yaml
+
+documentSelector:
+  path: metadata.name
+  value: f5-coremond
+
+tests:
+
+
+  - it: should create core-src emptyDir volume and volumeMount when streaming is enabled
+    set:
+      global:
+        core:
+          streaming: true
+    asserts:
+      - isNotNull:
+          path: spec.template.spec.volumes[?(@.name=='core-src')].emptyDir
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: core-src
+            mountPath: /var/crashagent/cores
+            readOnly: false
+
+  - it: should use systemd coredump path for OCP
+    set:
+      platformType: ocp
+      global:
+        core:
+          streaming: false
+    asserts:
+      - equal:
+          path: spec.template.spec.volumes[?(@.name=='core-src')].hostPath.path
+          value: /var/lib/systemd/coredump
+      - equal:
+          path: spec.template.spec.volumes[?(@.name=='core-src')].hostPath.type
+          value: DirectoryOrCreate
+
+  - it: should use systemd coredump path for OCP when streaming enabled
+    set:
+      platformType: ocp
+      global:
+        core:
+          streaming: true
+    asserts:
+      - equal:
+          path: spec.template.spec.volumes[?(@.name=='core-src')].hostPath.path
+          value: /var/lib/systemd/coredump
+      - equal:
+          path: spec.template.spec.volumes[?(@.name=='core-src')].hostPath.type
+          value: DirectoryOrCreate          
+
+  - it: should use /home/crash/f5 hostPath for core-src on non-OCP platform
+    set:
+      platformType: robin
+      global:
+        core:
+          streaming: false
+    asserts:
+      - equal:
+          path: spec.template.spec.volumes[?(@.name=='core-src')].hostPath.path
+          value: /home/crash/f5
+      - equal:
+          path: spec.template.spec.volumes[?(@.name=='core-src')].hostPath.type
+          value: DirectoryOrCreate
+
+  - it: should use default mountPath for core-src
+    set:
+      global:
+        core:
+          streaming: false
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: core-src
+            mountPath: /var/crashagent/cores
+            readOnly: false
+
+  - it: should render kernel-cores volume and mount if set
+    set:
+      global:
+        core:
+          mountPath: /var/test/cores
+    asserts:
+      - isNotNull:
+          path: spec.template.spec.volumes[?(@.name=='kernel-cores')].emptyDir
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: kernel-cores
+            mountPath: /var/test/cores
+            subPath: coremon

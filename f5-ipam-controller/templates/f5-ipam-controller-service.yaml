@@ -1,0 +1,31 @@
+{{- if .Values.f5_csm_qkview.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ template "f5-ipam-controller.fullname" . }}
+  namespace: {{ template "f5-ipam-controller.namespace" . }}
+  labels:
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+    app.kubernetes.io/name: {{ template "f5-ipam-controller.name" . }}
+    app: {{ template "f5-ipam-controller.name" . }}
+    chart: {{ .Chart.Name }}-{{ .Chart.Version | replace "+" "-" }}
+    release: {{ .Release.Name }}
+    heritage: {{ .Release.Service }}
+spec:
+  ports:
+    {{- if .Values.f5_csm_qkview.enabled }}
+    - port: {{ .Values.f5_csm_qkview.grpc.port }}
+      name: {{ .Values.f5_csm_qkview.grpc.name }}
+      protocol: TCP
+      targetPort: {{ .Values.f5_csm_qkview.grpc.port }}
+      {{- end }}
+      {{- if .Values.fluentbitSidecar.enabled }}
+    - port: {{ .Values.fluentbitSidecar.fluentbit.grpc.port }}
+      name: {{ .Values.fluentbitSidecar.fluentbit.grpc.name }}
+      protocol: TCP
+      targetPort: {{ .Values.fluentbitSidecar.fluentbit.grpc.port }}
+      {{- end }}
+  selector:
+    app: {{ template "f5-ipam-controller.name" . }}
+{{- end }}

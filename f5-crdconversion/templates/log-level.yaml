@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "crdconversion.logsConfigName" . }}
+  labels:
+    logging.f5.com/loglevel-name: {{ include "crdconversion.name" . }}
+  annotations:
+    logging.f5.com/containers: {{ .Values.crdconversion.name }}
+data:
+  .minlevel.yaml: |
+{{- $cm := (lookup "v1" "ConfigMap" .Release.Namespace (include "crdconversion.logsConfigName" .)) }}
+{{- $existing := "" }}
+{{- if $cm }}
+  {{- if hasKey $cm.data ".minlevel.yaml" }}
+    {{- $existing = index $cm.data ".minlevel.yaml" }}
+  {{- end }}
+{{- end }}
+{{ $existing | trim | indent 4 }}

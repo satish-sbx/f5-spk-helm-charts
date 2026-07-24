@@ -1,0 +1,699 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: f5-spk-egresses.k8s.f5net.com
+  annotations:
+    {{- if .Values.global.certmgr.external }}
+    cert-manager.io/inject-ca-from: "{{ .Values.conversion.namespace }}/tls-crdconversion-webhook-svr"
+    {{- else }}
+    cm.f5co.k8s.f5net.com/inject-ca-from: "{{ .Values.conversion.namespace }}/tls-crdconversion-webhook-svr"
+    {{- end }}
+spec:
+  group: k8s.f5net.com
+  versions:
+    - name: v1
+      served: true
+      # One and only one version must be marked as the storage version.
+      storage: false
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - name: Ready
+          jsonPath: .status.conditions[?(@.type=="Programmed")].status
+          type: string
+          description: Current status of this custom resource
+        - name: Message
+          jsonPath: .status.conditions[?(@.type=="Programmed")].message
+          type: string
+          description: Message describing status of this custom resource
+        - name: Age
+          jsonPath: .metadata.creationTimestamp
+          type: date
+          description: Age of this custom resource
+      schema:
+        openAPIV3Schema:
+          type: object
+          required:
+          - spec
+          properties:
+            status:
+              type: object
+              properties:
+                conditions:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      type:
+                        description: Current status of this custom resource
+                        type: string
+                      status:
+                        description: Status of the current condition
+                        type: string
+                      observedGeneration:
+                        type: integer
+                        format: int32
+                        default: 0
+                      reason:
+                        description: reason for the condition status
+                        type: string
+                      message:
+                        description: Message describing status of this custom resource
+                        type: string
+                      lastTransitionTime:
+                        description: latest time when this condition was updated
+                        type: string
+                currentStatus:
+                  description: DEPRECATED Current status of this custom resource
+                  type: string
+                  enum: [DEPLOYING, WAITING, SUCCESS, FAILED]
+                message:
+                  description: DEPRECATED Message describing status of this custom resource
+                  type: string
+                generationId:
+                  description: DEPRECATED
+                  type: integer
+                  format: int32
+                  default: 0
+            spec:
+              type: object
+              description: >
+                Specifies the CRD fields. For a blank/default spec use `spec: {}`
+              properties:
+                dualStackEnabled:
+                  type: boolean
+                  default: false
+                egressSnatpool:
+                  type: string
+                  default: ""
+                dnsNat46Enabled:
+                  type: boolean
+                  default: false
+                dnsNat46PoolIps:
+                  type: array
+                  items:
+                    type: string
+                dnsNat46Ipv4Subnet:
+                  type: string
+                  default: "10.2.2.0/24"
+                  format: cidr
+                dnsNat46SorryIp:
+                  type: string
+                  default: "192.168.1.1"
+                  format: ipv4
+                nat64Enabled:
+                  type: boolean
+                  default: false
+                nat64Ipv6Subnet:
+                  type: string
+                  default: "64:ff9b::/96"
+                  format: cidr
+                # Boolean for allowing user to enable/disable egress iRule debug logging
+                debugLogEnabled:
+                  type: boolean
+                  default: false
+                dnsCacheName:
+                  type: string
+                  default: ""
+                maxTmmReplicas:
+                  type: integer
+                  default: 1
+                  description: >
+                    The maximum number of allowed operational tmm pods. This should equal the number of SelfIps.
+                maxReservedStaticIps:
+                  type: integer
+                  default: 0
+                  description: >
+                    The maximum IPv4 addresses reserved from the given CIDR Block "dnsNat46Ipv4Subnet" for static IPv4<-->IPv6 mapping. These reserved IPs will be from the beginning of the CIDR Block. Rest of the IPs from the given CIDR Block will be distributed across TMM Pods based on the value in "maxTmmReplicas".
+                #Limiting the number of connections to a DNS Virtual Server
+                dnsRateLimit:
+                  type: integer
+                  default: 0
+                  minimum: 0
+                  maximum: 4294967295
+                  description: >
+                    Rate Limit is for DNS Virtual Server on a per pod basis. To disable the rate limit set value to 0.
+                vlans:
+                  type: object
+                  properties:
+                    vlanList:
+                      type: array
+                      default: []
+                      items:
+                        type: string
+                    disableListedVlans:
+                      type: boolean
+                      default: true
+                    # category reserved words: internal and external.
+                    category:
+                      type: string
+                      default: ""
+    - name: v2
+      served: true
+      # One and only one version must be marked as the storage version.
+      storage: false
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - name: Ready
+          jsonPath: .status.conditions[?(@.type=="Programmed")].status
+          type: string
+          description: Current status of this custom resource
+        - name: Message
+          jsonPath: .status.conditions[?(@.type=="Programmed")].message
+          type: string
+          description: Message describing status of this custom resource
+        - name: Age
+          jsonPath: .metadata.creationTimestamp
+          type: date
+          description: Age of this custom resource
+      schema:
+        openAPIV3Schema:
+          type: object
+          required:
+          - spec
+          properties:
+            status:
+              type: object
+              properties:
+                conditions:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      type:
+                        description: Current status of this custom resource
+                        type: string
+                      status:
+                        description: Status of the current condition
+                        type: string
+                      observedGeneration:
+                        type: integer
+                        format: int32
+                        default: 0
+                      reason:
+                        description: reason for the condition status
+                        type: string
+                      message:
+                        description: Message describing status of this custom resource
+                        type: string
+                      lastTransitionTime:
+                        description: latest time when this condition was updated
+                        type: string
+                currentStatus:
+                  description: DEPRECATED Current status of this custom resource
+                  type: string
+                  enum: [DEPLOYING, WAITING, SUCCESS, FAILED]
+                message:
+                  description: DEPRECATED Message describing status of this custom resource
+                  type: string
+                generationId:
+                  description: DEPRECATED
+                  type: integer
+                  format: int32
+                  default: 0
+            spec:
+              type: object
+              description: >
+                Specifies the CRD fields. For a blank/default spec use `spec: {}`
+              properties:
+                dualStackEnabled:
+                  type: boolean
+                  default: false
+                egressSnatpool:
+                  type: string
+                  default: ""
+                dnsNat46Enabled:
+                  type: boolean
+                  default: false
+                  description: >
+                    Enables/disables the Nat46 functionality.
+                dnsEnabled:
+                  type: boolean
+                  default: false
+                  description: >
+                    Enables/disables dns functionality. If dnsNat46Enabled or nat64Enabled is true, dns functionality is enabled even if dnsEnabled is false.
+                dnsNat46PoolIps:
+                  type: array
+                  items:
+                    type: string
+                dnsNat46Ipv4Subnet:
+                  type: string
+                  default: "10.2.2.0/24"
+                  format: cidr
+                dnsNat46SorryIp:
+                  type: string
+                  default: "192.168.1.1"
+                  format: ipv4
+                nat64Enabled:
+                  type: boolean
+                  default: false
+                  description: >
+                    Enables/disables the Nat64 functionality.
+                nat64Ipv6Subnet:
+                  type: string
+                  default: "64:ff9b::/96"
+                  format: cidr
+                # Boolean for allowing user to enable/disable egress iRule debug logging
+                debugLogEnabled:
+                  type: boolean
+                  default: false
+                dnsCacheName:
+                  type: string
+                  default: ""
+                maxTmmReplicas:
+                  type: integer
+                  default: 1
+                  description: >
+                    The maximum number of allowed operational tmm pods. This should equal the number of SelfIps.
+                maxReservedStaticIps:
+                  type: integer
+                  default: 0
+                  description: >
+                    The maximum IPv4 addresses reserved from the given CIDR Block "dnsNat46Ipv4Subnet" for static IPv4<-->IPv6 mapping. These reserved IPs will be from the beginning of the CIDR Block. Rest of the IPs from the given CIDR Block will be distributed across TMM Pods based on the value in "maxTmmReplicas".
+                #Limiting the number of connections to a DNS Virtual Server
+                dnsRateLimit:
+                  type: integer
+                  default: 0
+                  minimum: 0
+                  maximum: 4294967295
+                  description: >
+                    Rate Limit is for DNS Virtual Server on a per pod basis. To disable the rate limit set value to 0.
+                vlans:
+                  type: object
+                  properties:
+                    vlanList:
+                      type: array
+                      default: []
+                      items:
+                        type: string
+                    disableListedVlans:
+                      type: boolean
+                      default: true
+                    # category reserved words: internal and external.
+                    category:
+                      type: string
+                      default: ""
+                maxDNS46TTL:
+                  type: integer
+                  # old static TTL value was 2 mins
+                  default: 120
+                  # the floor TTL is 1, so ceiling should be at least 1 second
+                  minimum: 1
+                  maximum: 2147483647
+                  description: >
+                    The ceiling for DNS46 translation TTL, AAAA TTLs greater than max is set to max.
+    - name: v3
+      served: true
+      # One and only one version must be marked as the storage version.
+      storage: true
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - name: Ready
+          jsonPath: .status.conditions[?(@.type=="Programmed")].status
+          type: string
+          description: Current status of this custom resource
+        - name: Message
+          jsonPath: .status.conditions[?(@.type=="Programmed")].message
+          type: string
+          description: Message describing status of this custom resource
+        - name: Age
+          jsonPath: .metadata.creationTimestamp
+          type: date
+          description: Age of this custom resource
+      schema:
+        openAPIV3Schema:
+          type: object
+          required:
+          - spec
+          properties:
+            status:
+              type: object
+              properties:
+                conditions:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      type:
+                        description: Current status of this custom resource
+                        type: string
+                      status:
+                        description: Status of the current condition
+                        type: string
+                      observedGeneration:
+                        type: integer
+                        format: int32
+                        default: 0
+                      reason:
+                        description: reason for the condition status
+                        type: string
+                      message:
+                        description: Message describing status of this custom resource
+                        type: string
+                      lastTransitionTime:
+                        description: latest time when this condition was updated
+                        type: string
+                currentStatus:
+                  description: DEPRECATED Current status of this custom resource
+                  type: string
+                  enum: [DEPLOYING, WAITING, SUCCESS, FAILED]
+                message:
+                  description: DEPRECATED Message describing status of this custom resource
+                  type: string
+                generationId:
+                  description: DEPRECATED
+                  type: integer
+                  format: int32
+                  default: 0
+            spec:
+              type: object
+              description: >
+                Specifies the CRD fields
+              allOf:
+                - oneOf:
+                  - properties:
+                      snatType:
+                        enum: ["SRC_TRANS_SNATPOOL"]
+                    required: 
+                      - egressSnatpool
+                  - properties:
+                      snatType:
+                        enum: ["SRC_TRANS_NONE", "SRC_TRANS_AUTOMAP"]
+                    not:
+                      required: 
+                        - egressSnatpool
+                - oneOf:
+                  - properties:
+                      snatType:
+                        enum: ["SRC_TRANS_NONE"]
+                      pseudoCNIConfig:
+                        required:
+                          - secureSPKIngressPort
+                  - properties:
+                      snatType:
+                        enum: ["SRC_TRANS_SNATPOOL", "SRC_TRANS_AUTOMAP"]
+                      pseudoCNIConfig:
+                        not:
+                          required:
+                            - secureSPKIngressPort
+              properties:
+                dualStackEnabled:
+                  type: boolean
+                  default: false
+                  description: >
+                    Specifies enabling of creating both IPv4 and IPv6 wildcard virtual servers for egress connections
+                egressSnatpool:
+                  type: string
+                  description: >
+                    Specifies SNAT Pool name. To be used when when SNAT Type is configured with type SRC_TRANS_SNATPOOL
+                dnsNat46Enabled:
+                  type: boolean
+                  default: false
+                  description: >
+                    Specifies enabling of DNS46/NAT46 feature
+                dnsEnabled:
+                  type: boolean
+                  default: false
+                  description: >
+                    Enables/disables dns functionality.
+                    If dnsNat46Enabled or nat64Enabled is true,
+                    dns functionality is enabled even if dnsEnabled is false.
+                dnsNat46PoolIps:
+                  type: array
+                  items:
+                    type: string
+                  description: >
+                    Specifies a pool of IP addresses representing external DNS servers, or gateways to reach the DNS servers
+                dnsNat46Ipv4Subnet:
+                  type: string
+                  default: "10.2.2.0/24"
+                  format: cidr
+                  description: >
+                    Specifies the pool of private IPv4 addresses used to create DNS A records for the internal Pods
+                dnsNat46SorryIp:
+                  type: string
+                  default: "192.168.1.1"
+                  format: ipv4
+                  description: >
+                    Specifies IP address for Oops Page if the NAT pool becomes exhausted
+                nat64Enabled:
+                  type: boolean
+                  default: false
+                  description: >
+                    Specifies enabling of DNS64/NAT64 translations for egress connections
+                nat64Ipv6Subnet:
+                  type: string
+                  default: "64:ff9b::/96"
+                  format: cidr
+                # Boolean for allowing user to enable/disable egress iRule debug logging
+                debugLogEnabled:
+                  type: boolean
+                  default: false
+                  description: >
+                    Specifies enabling of debug logging for DNS46 translations
+                dnsCacheName:
+                  type: string
+                  default: ""
+                  description: >
+                    Specifies the required F5SPKDnscache CR by concatenating the CR's metadata.namespace and
+                    metadata.name parameters with a hyphen (-) character.
+                    For example, dnsCacheName: dnscache-cr
+                maxTmmReplicas:
+                  type: integer
+                  default: 1
+                  description: >
+                    The maximum number of allowed operational tmm pods. This should equal the number of SelfIps.
+                maxReservedStaticIps:
+                  type: integer
+                  default: 0
+                  description: >
+                    The maximum IPv4 addresses reserved from the given CIDR Block 
+                    "dnsNat46Ipv4Subnet" for static IPv4<-->IPv6 mapping.
+                    These reserved IPs will be from the beginning of the CIDR Block.
+                    Rest of the IPs from the given CIDR Block will be distributed 
+                    across TMM Pods based on the value in "maxTmmReplicas".
+                #Limiting the number of connections to a DNS Virtual Server
+                dnsRateLimit:
+                  type: integer
+                  default: 0
+                  minimum: 0
+                  maximum: 4294967295
+                  description: >
+                    Rate Limit is for DNS Virtual Server on a per pod basis.
+                    To disable the rate limit set value to 0.
+                vlans:
+                  type: object
+                  properties:
+                    vlanList:
+                      type: array
+                      default: []
+                      items:
+                        type: string
+                        pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$'
+                    disableListedVlans:
+                      type: boolean
+                      default: true
+                    # category reserved words: internal and external.
+                    category:
+                      type: string
+                      default: ""
+                maxDNS46TTL:
+                  type: integer
+                  # old static TTL value was 2 mins
+                  default: 120
+                  # the floor TTL is 1, so ceiling should be at least 1 second
+                  minimum: 1
+                  maximum: 2147483647
+                  description: >
+                    The ceiling for DNS46 translation TTL, AAAA TTLs greater than max is set to max.
+                snatType:
+                  type: string
+                  description: >
+                    Specifies the SNAT Type. Possible values are "SRC_TRANS_NONE",
+                    "SRC_TRANS_SNATPOOL" and "SRC_TRANS_AUTOMAP". Default is "SRC_TRANS_AUTOMAP
+                  enum: ["SRC_TRANS_NONE", "SRC_TRANS_SNATPOOL","SRC_TRANS_AUTOMAP"]
+                  default: "SRC_TRANS_AUTOMAP"
+                pseudoCNIConfig:
+                  type: object
+                  properties:
+                    namespaces:
+                      type: array
+                      description: >
+                        Specifies the list of application pod namespaces to which the egress configuration is applicable
+                      items:
+                        type: string
+                        pattern: "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+                    appPodInterface:
+                      type: string
+                      description: >
+                        Specifies the application pod’s network interface name
+                        from which egress traffic is originated.  example “eth0”
+                      pattern: "^[0-9a-zA-Z._-]+$"
+                    appNodeInterface:
+                      type: string
+                      description: >
+                        Specifies the network interface name on the worker node.
+                        The egress traffic is directed towards the TMM through this interface on the node,
+                        where the application pod is deployed
+                      pattern: "^[0-9a-zA-Z._-]+$"
+                    secureSPKIngressPort:
+                      type: number
+                      format: int64
+                      description: >
+                        Specifies the port number to be listened by the ingress virtual.
+                        This is required when PseudoCNI is configured 
+                        and SNAT is configured to SRC_TRANS_NONE
+                      minimum: 1025
+                      maximum: 65535
+                    vxlan:
+                      type: object
+                      properties:
+                        create:
+                          type: boolean
+                          default: false
+                          description: >
+                            Create vxlan when this flag is true.
+                            If it is set to false, then a vlan/vxlan already created on TMM
+                            and worker nodes should be added to vlanList
+                        tmmInterfaceName:
+                          type: string
+                          description: >
+                            Specifies the Tmm interface name,
+                            upon which vxlan interface is created. 
+                            This is the metadata.Name from the corresponding vlan CR.
+                            For example “internal"
+                          pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$'
+                        nodeInterfaceName:
+                          type: string
+                          description: >
+                            Specifies the network interface name on the worker node, 
+                            upon which vxlan interface is created.
+                            For Example "enP1p1s0f1v0"
+                          pattern: "^[a-zA-Z0-9._-]*$"
+                        mtu:
+                          description: >
+                            Specifies MTU to be set for tunnel.
+                          type: integer
+                          minimum: 68
+                          maximum: 65515
+                          default: 1430
+                        port:
+                          description: >
+                            Specifies the UDP port number for vxlan traffic.
+                          type: integer
+                          default: 4789
+                          minimum: 0
+                          maximum: 65535
+                        key:
+                          description: >
+                            Specifies the VNI to be used for tunnel.
+                            If configured with default value zero, a unique proper
+                            VNI will be generated and assigned to the vxlan.
+                            If configured with a valid VNI, it should be unique across all the
+                            f5-spk-egresses.f5net.com CRs.
+                          type: integer
+                          default: 0
+                          minimum: 0
+                          maximum: 16777215
+                        ipv4Subnet:
+                          description: >
+                            Specifies IPv4 subnet from which addresses would be assigned to
+                            vxlan tunnel endpoints in TMM and on worker nodes.
+                            Subnet should be unique across all the f5-spk-egresses.f5net.com CRs.
+                            For example "192.168.0.0"
+                          type: string
+                          pattern: '^(([0-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-5])\.){3}([0-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-5])$'
+                        ipv4PrefixLen:
+                          description: >
+                            Specifies the prefix length for the IPv4 subnet.
+                          type: integer
+                          minimum: 8
+                          maximum: 18
+                        ipv6Subnet:
+                          description: >
+                            Specifies IPv6 subnet from which addresses would be assigned to
+                            vxlan tunnel endpoints in TMM and on worker nodes.
+                            Subnet should be unique across all the f5-spk-egresses.f5net.com crs.
+                            For example "fd50::"
+                          type: string
+                          pattern: "^(([0-9a-fA-F]{1,4}:){7}([0-9a-fA-F]{1,4}|:)|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$"
+                        ipv6PrefixLen:
+                          description: >
+                            Specifies the prefix length for the IPv6 subnet.
+                          type: integer
+                          minimum: 104
+                          maximum: 114
+                        vrf:
+                          type: string
+                          default: ""
+                          description: >
+                            The name of the VRF (tenant) this VLAN belongs to. If not specified, the
+                            VXLAN will be created in the default RouteDomain.
+                            This field is immutable after creation.
+                          pattern: "^[a-zA-Z0-9._-]*$"
+                pvaAccelerationMode:
+                  description: >
+                    Specifies the preferred acceleration mode for the Packet Velocity ASIC (PVA). 
+                    Full/Assisted specifies that the system applies partial PVA acceleration when
+                    possible, and idle flows can be evicted to software.
+                  type: string
+                  maxLength: 13
+                  enum:
+                  - full/assisted
+                  - disabled
+                  default: full/assisted
+                egressSnatpoolMode:
+                  type: string
+                  default: "UNIQUE_SNAT_ADDRESS"
+                  enum: ["UNIQUE_SNAT_ADDRESS", "SHARED_SNAT_ADDRESS_FLOW_FORWARD"]
+                  description: >
+                    Snat address to be used by Tmm pods. 
+                    SHARED_SNAT_ADDRESS_FLOW_FORWARD - single IP is shared across all TMM,
+                    UNIQUE_SNAT_ADDRESS - each Tmm is assigned unique IP.
+                egressSnatpoolFlowForwardVlan:
+                  type: string
+                  description: >
+                    Specifies Vlan to be used to forward the traffic between TMM pods.
+                    Mandatory to configure when SHARED_SNAT_ADDRESS_FLOW_FORWARD is selected.
+                  default: ""
+                egressSnatpoolProtectionEnabled:
+                  type: boolean
+                  description: >
+                    Specifies enabling of additional protection for the traffic 
+                    between TMM pods. It is applicable only when 
+                    egressSnatpoolMode is SHARED_SNAT_ADDRESS_FLOW_FORWARD.
+                  default: false
+                firewallEnforcedPolicy:
+                  type: string
+                  description: >
+                    Specifies the name of the security firewall enforced policy
+                  default: ""
+                  maxLength: 255
+                  pattern: "^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*)*$"
+                logProfile:
+                  type: string
+                  description: >
+                    Specifies the name of the security log profile
+                  default: ""
+                  maxLength: 255
+                  pattern: "^[0-9a-zA-Z._-]*$"
+  conversion:
+    strategy: Webhook
+    webhook:
+      clientConfig:
+        caBundle: ""
+        service:
+          name: crdconversion-webhook-svc
+          namespace: "{{ .Values.conversion.namespace }}"
+          path: /f5-crd-converter
+          port: 9750
+      conversionReviewVersions: [v1, v2, v3]
+  names:
+    kind: F5SPKEgress
+    plural: f5-spk-egresses
+    singular: f5-spk-egress
+    shortNames:
+    - egprof
+  scope: Namespaced

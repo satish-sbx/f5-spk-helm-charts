@@ -1,0 +1,19 @@
+{{- if (lookup "apiextensions.k8s.io/v1" "CustomResourceDefinition" "" "f5-big-dns-caches.k8s.f5net.com") }}
+{{- if or (.Values.global.dwbld.enabled) (.Values.global.afm.enabled)}}
+apiVersion: "k8s.f5net.com/v1"
+kind: F5BigDnsCache
+metadata:
+  name: security-fqdn-dns-resolver
+{{- if (lookup "k8s.f5net.com/v1" "F5BigDnsCache" .Release.Namespace "security-fqdn-dns-resolver") }}
+# Apply the contents of the existing CR.
+{{- $dnsResolver := (lookup "k8s.f5net.com/v1" "F5BigDnsCache" .Release.Namespace "security-fqdn-dns-resolver") }}
+spec:
+{{- toYaml $dnsResolver.spec | nindent 2 }}
+
+{{ else }}
+# Set defaults if CR is not present.
+spec:
+  cacheType: net-resolver
+{{- end }}
+{{- end }}
+{{- end }}

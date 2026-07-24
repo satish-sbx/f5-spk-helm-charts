@@ -1,0 +1,68 @@
+
+
+image:
+  name: f5-node-labeler
+  pullPolicy: IfNotPresent
+  # Overrides the image tag whose default is the chart appVersion.
+  tag: v0.0.27-0.0.2
+  repository: ""
+
+cni:
+  install_sf: true
+  repository: ""
+  image:
+    name: f5-eowyn-install
+    tag: v0.8.4-0.0.2
+  config:
+    type: sf
+    destination: /opt/cni/bin
+
+config:
+    macMountFileP0: "/sys/class/net/p0/smart_nic/pf/config"
+    macMountFileP1: "/sys/class/net/p1/smart_nic/pf/config"
+    dpuSNMountFile: "/sys/class/dmi/id/product_serial"
+    logsDir: "/var/log/"
+    labelKey: "app"
+    labelValue: "f5-tmm"
+    macLabelKeyp0: "pf0-mac"
+    macLabelKeyp1: "pf1-mac"
+    dpuSNLabelKey: "dpu-sn"
+
+serviceAccount:
+  name: svc-node-labeler
+  
+# defined here assuming this will be common for all images under f5ingress
+imageCredentials:
+  name: f5ingress-regsecret
+
+pod:
+  annotations: {}
+
+
+resources:
+  # We usually recommend not to specify default resources and to leave this as a conscious
+  # choice for the user. This also increases chances charts run on environments with little
+  # resources, such as Minikube. If you do want to specify resources, uncomment the following
+  # lines, adjust them as necessary, and remove the curly braces after 'resources:'.
+  limits: {}
+  #  cpu: 100m
+  #  memory: 128Mi
+  requests: {}
+  #  cpu: 100m
+  #  memory: 128Mi
+
+nodeSelector: {}
+
+tolerations: []
+
+affinity: {}
+
+global:
+  platformType: "arm"
+  certmgr:
+    external: false
+    ## If using an external cert-manager installation, the issuerRef must be populated with the required fields. Please refer to cert-manager CRD schema.
+    # issuerRef:
+    #   name: cert-issuer
+    #   kind: Issuer
+    #   group: cert-manager.io

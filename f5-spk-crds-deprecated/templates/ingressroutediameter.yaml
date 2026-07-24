@@ -1,0 +1,302 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: ingressroutediameters.k8s.f5net.com
+spec:
+  group: k8s.f5net.com
+  versions:
+    - name: v1
+      served: true
+      # One and only one version must be marked as the storage version.
+      storage: true
+      schema:
+        openAPIV3Schema:
+          type: object
+          properties:
+            service: 
+              type: object
+              properties: 
+                name: 
+                  type: string
+                port: 
+                  type: integer
+            clientssl: 
+              type: object
+              properties: 
+                name:
+                  description: 'A unique name to identify the profile'
+                  type: string
+                enableTls13:
+                  description: 'Enables/Disables TLS 1.3 protocol support'
+                  type: boolean
+                  default: true
+                enableTls12:
+                  description: 'Enables/Disables TLS 1.2 protocol support'
+                  type: boolean
+                  default: true
+                enabletls11:
+                  description: 'Enables/Disables TLS 1.1 protocol support'
+                  type: boolean
+                  default: false
+                ciphers:
+                  description: 'Specifies OpenSSL-style cipher string'
+                  type: string
+                  default: 'DEFAULT'
+                enableSessionTicket:
+                  description: 'Enables/Disables Session Ticket support'
+                  type: boolean
+                  default: true
+                enableRenegotiation:
+                  description: 'Enables/Disables Renegotiation support'
+                  type: boolean
+                  default: false
+                renegotiationMode:
+                  description: 'Specifies the secure renegotiation mode'
+                  type: string
+                  default: 'SSL_SECURE_RENEGOTIATION_MODE_REQUIRE'
+                keyCertPairs:
+                  description: 'List of certificate key pair to use'
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      key:
+                        description: >
+                          Specifies the private key. Supported formats are 
+                          Embedded PEM, Vault Path, or File Path
+                        type: string
+                      cert:
+                        description: >
+                          Specifies the content of certificate and 
+                          intermediate CA(s) if any. Supported formats are 
+                          Embedded PEM or File Path
+                        type: string
+            serverssl: 
+              type: object
+              properties: 
+                name: 
+                  description: 'A unique name to identify the profile'
+                  type: string
+                enableTls13:
+                  description: 'Enables/Disables TLS 1.3 protocol support'
+                  type: boolean
+                  default: true
+                enableTls12:
+                  description: 'Enables/Disables TLS 1.2 protocol support'
+                  type: boolean
+                  default: true
+                enableTls11:
+                  description: 'Enables/Disables TLS 1.1 protocol support'
+                  type: boolean
+                  default: false
+                ciphers:
+                  description: 'Specifies OpenSSL-style cipher string'
+                  type: string
+                  default: 'DEFAULT'
+                enableSessionTicket:
+                  description: 'Enables/Disables Session Ticket support'
+                  type: boolean
+                  default: false
+                enableRenegotiation:
+                  description: 'Enables/Disables Renegotiation support'
+                  type: boolean
+                  default: false
+                renegotiationMode:
+                  type: string
+                  description: 'Specifies the secure renegotiation mode'
+                  default: 'SSL_SECURE_RENEGOTIATION_MODE_REQUIRE_STRICT'
+                trustedCa:
+                  description: >
+                    Specifies list of Root CAs in PEM format used for server 
+                    certificate verification
+                  type: string
+                keyCertPairs:
+                  description: 'List of certificate key pair to use'
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      key:
+                        description: >
+                          Specifies the private key. Supported formats are 
+                          Embedded PEM, Vault Path, or File Path
+                        type: string
+                      cert:
+                        description: >
+                          Specifies the content of certificate and 
+                          intermediate CA(s) if any. Supported formats are 
+                          Embedded PEM or File Path
+                        type: string
+            spec:
+              type: object
+              properties:
+                externalTCP: 
+                  type: object
+                  properties: 
+                    enabled: 
+                      type: boolean
+                      default: true
+                    serviceName:
+                      type: string
+                    servicePort:
+                      type: integer
+                    destinationAddress:
+                      type: string
+                      default: ""
+                    destinationPort: 
+                      type: integer
+                    idleTimeout:
+                      type: integer
+                      default: 300
+                    outboundSnatEnabled:
+                      type: boolean
+                      default: true
+                externalSCTP: 
+                  type: object
+                  properties: 
+                    enabled: 
+                      type: boolean
+                      default: false
+                    serviceName:
+                      type: string
+                    servicePort:
+                      type: integer
+                    destinationAddress:
+                      type: string
+                      default: ""
+                    destinationPort: 
+                      type: integer
+                    idleTimeout:
+                      type: integer
+                      default: 300
+                    outboundSnatEnabled:
+                      type: boolean
+                      default: true
+                    streamsCount:
+                      type: integer
+                      default: 1
+                internalSCTP: 
+                  type: object
+                  properties:
+                    enabled:
+                      type: boolean
+                      default: false
+                    serviceName:
+                      type: string
+                    servicePort:
+                      type: integer
+                    destinationAddress:
+                      type: string
+                      default: ""
+                    destinationPort:
+                      type: integer
+                    idleTimeout:
+                      type: integer
+                      default: 300
+                    outboundSnatEnabled:
+                      type: boolean
+                      default: true
+                    streamsCount:
+                      type: integer
+                      default: 1
+                internalTCP: 
+                  type: object
+                  properties: 
+                    enabled: 
+                      type: boolean
+                      default: true
+                    serviceName:
+                      type: string
+                    servicePort:
+                      type: integer
+                    destinationAddress:
+                      type: string
+                      default: ""
+                    destinationPort: 
+                      type: integer
+                    idleTimeout:
+                      type: integer
+                      default: 300
+                    outboundSnatEnabled:
+                      type: boolean
+                      default: true
+                internalSession: 
+                  type: object
+                  properties: 
+                    persistenceKey:
+                      type: string
+                      default: ""
+                    persistenceTimeout: 
+                      type: integer
+                      default: 300
+                    originHost:
+                      type: string
+                      default: "" 
+                    originRealm:
+                      type: string
+                      default: ""
+                    vendorId:
+                      type: integer
+                      default: 3375
+                    productName:
+                      type: string
+                      default: ""
+                    authorizationAppIds:
+                      type: array
+                      items: 
+                        type: string
+                        default: ""
+                    accountingAppIds:
+                      type: array
+                      items: 
+                        type: string
+                externalSession: 
+                  type: object
+                  properties: 
+                    persistenceKey:
+                      type: string
+                      default: ""
+                    persistenceTimeout: 
+                      type: integer
+                      default: 300
+                    originHost:
+                      type: string
+                      default: "" 
+                    originRealm:
+                      type: string
+                      default: ""
+                    alternateOriginHost:
+                      type: string
+                      default: "" 
+                    alternateOriginRealm:
+                      type: string
+                      default: ""
+                    vendorId:
+                      type: integer
+                      default: 3375
+                    productName:
+                      type: string
+                      default: ""
+                    authorizationAppIds:
+                      type: array
+                      items: 
+                        type: string
+                        default: ""
+                    accountingAppIds:
+                      type: array
+                      items: 
+                        type: string
+                router: 
+                  type: object
+                  properties: 
+                    enablePerPeerStats: 
+                      type: boolean
+                      default: false
+                    transactionTimeout:
+                      type: integer
+                      default: 300
+  names:
+    kind: IngressRouteDiameter
+    plural: ingressroutediameters
+    singular: ingressroutediameter
+  scope: Namespaced

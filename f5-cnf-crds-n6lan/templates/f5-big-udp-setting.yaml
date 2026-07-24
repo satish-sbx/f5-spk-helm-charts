@@ -1,0 +1,188 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: f5-big-udp-settings.k8s.f5net.com
+spec:
+  group: k8s.f5net.com
+  versions:
+    - name: v1
+      served: true
+      storage: true
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - name: Ready
+          jsonPath: .status.conditions[?(@.type=="Programmed")].status
+          type: string
+          description: Current status of this custom resource
+        - name: Message
+          jsonPath: .status.conditions[?(@.type=="Programmed")].message
+          type: string
+          description: Message describing status of this custom resource
+        - name: Age
+          jsonPath: .metadata.creationTimestamp
+          type: date
+          description: Age of this custom resource
+      schema:
+        openAPIV3Schema:
+          type: object
+          required:
+          - spec
+          properties:
+            status:
+              type: object
+              properties:
+                conditions:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      type:
+                        description: Current status of this custom resource
+                        type: string
+                      status:
+                        description: Status of the current condition
+                        type: string
+                      observedGeneration:
+                        type: integer
+                        format: int32
+                        default: 0
+                      reason:
+                        description: reason for the condition status
+                        type: string
+                      message:
+                        description: Message describing status of this custom resource
+                        type: string
+                      lastTransitionTime:
+                        description: latest time when this condition was updated
+                        type: string
+                currentStatus:
+                  description: DEPRECATED Current status of this custom resource
+                  type: string
+                  enum: [DEPLOYING, WAITING, SUCCESS, FAILED]
+                message:
+                  description: DEPRECATED Message describing status of this custom resource
+                  type: string
+                generationId:
+                  description: DEPRECATED
+                  type: integer
+                  format: int32
+                  default: 0
+            spec:
+              type: object
+              description: >
+                Specifies the CRD fields. For a blank/default spec use `spec: {}`
+              properties:
+                tenant:
+                  type: string
+                  description: The name of the Tenant that owns the UDP profile.
+                  default: ""
+                  maxLength: 255
+                  pattern: '^$|^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$'
+                namespace:
+                  type: string
+                  description: The Tenant Namespace in which the UDP profile was created.
+                  default: ""
+                  maxLength: 255
+                  pattern: "^[0-9a-zA-Z._-]*$"
+                allowNoPayload:
+                  description: >
+                    Specifies the allowing of UDP datagrams packets with no payload
+                  type: boolean
+                  enum: [true, false]
+                  default: false
+                bufferMaxBytes:
+                  description: >
+                    Specifies the ingress buffer byte limit to enque data received from client.
+                  type: integer
+                  default: 655350
+                  minimum: 0
+                  maximum: 16777215
+                bufferMaxPackets:
+                  description: >
+                    Specifies the ingress buffer packet limit to enque data received from client.
+                  type: integer
+                  default: 0
+                  minimum: 0
+                  maximum: 255
+                datagramLoadBalancing:
+                  description: >
+                    Specifies the system load balances UDP traffic packet-by-packet 
+                    and does not treat UDP packets from the same source and port as 
+                    part of a connection.
+                  type: boolean
+                  enum: [true, false]
+                  default: false
+                idleTimeout:
+                  description: >
+                    Specifies the number of seconds that a connection is idle before 
+                    the connection is eligible for deletion
+                  type: integer
+                  default: 60
+                  minimum: 0
+                  maximum: 4294967295
+                ipDFMode:
+                  description: >
+                    Describe the Don't Fragment (DF) bit setting in the outgoing packet's IP header
+                  type: string
+                  default: "pmtu"
+                  enum: ["pmtu", "preserve", "set", "clear"]
+                ipTOSToClient:
+                  description: >
+                    Specifies the Type of Service level that the traffic management 
+                    system assigns to UDP packets when sending them to clients.
+                  type: integer
+                  default: 0
+                  minimum: 0
+                  maximum: 65535
+                linkQOSToClient:
+                  description: >
+                    Specifies the Quality of Service level that the system assigns to UDP 
+                    packets when sending them to clients
+                  type: integer
+                  default: 0
+                  minimum: 0
+                  maximum: 65535
+                ipTTLMode:
+                  description: Specifies the outgoing UDP packet's Time To Live (TTL) mode
+                  type: string
+                  default: "proxy"
+                  enum: ["proxy", "preserve", "decrement", "set"]
+                ipTTLV4:
+                  description: Specifies the outgoing IPv4 Header TTL value when IP TTL Mode is set.
+                  type: integer
+                  default: 255
+                  minimum: 0
+                  maximum: 255
+                ipTTLV6:
+                  description: Specifies the outgoing IPv6 Header TTL value when IP TTL Mode is set.
+                  type: integer
+                  default: 64
+                  minimum: 0
+                  maximum: 255
+                noChecksum:
+                  description: Specifes to enable the checksum processing and to disable the checksum processing when set false.
+                  type: boolean
+                  enum: [true, false]
+                  default: false
+                proxyMSS:
+                  description: >
+                    Enables or disables advertising the same maximum segment size (MSS) 
+                    to the server as was negotiated with the client
+                  type: boolean
+                  enum: [true, false]
+                  default: false
+                sendBufferSize:
+                  description: Specifies the buffer size in bytes used for sending data.
+                  type: integer
+                  default: 655350
+                  minimum: 536
+                  maximum: 16777215
+  names:
+    kind: F5BigUdpSetting
+    plural: f5-big-udp-settings
+    singular: f5-big-udp-setting
+    # shortNames:
+    # - udpset
+    # - udpprof
+  scope: Namespaced

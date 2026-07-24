@@ -1,0 +1,47 @@
+{{- if and .Values.enabled .Values.global.tmm.grpc.enabled }}
+{{ $base_port := (.Values.global.bdosd.grpc.port | int )}}
+{{ $statscollector_port := (.Values.bdosd.statscollector_sidecar.grpc.port | int )}}
+{{ $bdosd_qkview := (.Values.bdosd.f5_csm_qkview.grpc.port | int )}}
+{{ $statscollector_qkview := (.Values.bdosd.statscollector_sidecar.f5_csm_qkview.grpc.port | int )}}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "bdosd.grpcServiceName" . }}
+  labels:
+    {{- include "bdosd.labels" . | nindent 4 }}
+    app: {{ include "bdosd.appName" . }}
+    type: grpc
+spec:
+  selector:
+    app: {{ include "bdosd.appName" . }}
+  ports:
+    - protocol: TCP
+      name: grpc-bdosd
+      port: {{ $base_port }}
+      targetPort: {{ $base_port }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "bdosd.appName" . }}
+  labels:
+    {{- include "bdosd.labels" . | nindent 4 }}
+    app: {{ include "bdosd.appName" . }}
+    type: grpc
+spec:
+  selector:
+    app: {{ include "bdosd.appName" . }}
+  ports:
+    - protocol: TCP
+      name: grpc-statscollector
+      port: {{ $statscollector_port }}
+      targetPort: {{ $statscollector_port }}
+    - protocol: TCP
+      name: bdosd-qkview
+      port: {{ $bdosd_qkview }}
+      targetPort: {{ $bdosd_qkview }}
+    - protocol: TCP
+      name: statsctr-qkview
+      port: {{ $statscollector_qkview }}
+      targetPort: {{ $statscollector_qkview }}
+{{- end }}

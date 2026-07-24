@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: Secret
+metadata:
+  name: licenseserver-rootca
+type: Opaque
+stringData:
+  {{- if .Values.licenseserverrootca.crt }}
+  licenseserver-rootca.txt: |-
+    {{ .Values.licenseserverrootca.crt | nindent 4 | trim }}
+  {{- end }}

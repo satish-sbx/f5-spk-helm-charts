@@ -1,0 +1,6 @@
+global:
+  certmgr:
+    external: false
+  imagePullSecrets: []
+conversion:
+  namespace: default

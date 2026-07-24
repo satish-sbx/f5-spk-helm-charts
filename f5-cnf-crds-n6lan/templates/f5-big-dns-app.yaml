@@ -1,0 +1,778 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: f5-big-dns-apps.k8s.f5net.com
+spec:
+  group: k8s.f5net.com
+  versions:
+    - name: v1
+      served: true
+      # One and only one version must be marked as the storage version.
+      storage: true
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - name: Ready
+          jsonPath: .status.conditions[?(@.type=="Programmed")].status
+          type: string
+          description: Current status of this custom resource
+        - name: Message
+          jsonPath: .status.conditions[?(@.type=="Programmed")].message
+          type: string
+          description: Message describing status of this custom resource
+        - name: Age
+          jsonPath: .metadata.creationTimestamp
+          type: date
+          description: Age of this custom resource
+      schema:
+        openAPIV3Schema:
+          type: object
+          required:
+            - spec
+          properties:
+            status:
+              type: object
+              properties:
+                conditions:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      type:
+                        description: Current status of this custom resource
+                        type: string
+                      status:
+                        description: Status of the current condition
+                        type: string
+                      observedGeneration:
+                        type: integer
+                        format: int32
+                        default: 0
+                      reason:
+                        description: reason for the condition status
+                        type: string
+                      message:
+                        description: Message describing status of this custom resource
+                        type: string
+                      lastTransitionTime:
+                        description: latest time when this condition was updated
+                        type: string
+                currentStatus:
+                  description: DEPRECATED Current status of this custom resource
+                  type: string
+                  enum: [DEPLOYING, WAITING, SUCCESS, FAILED]
+                message:
+                  description: DEPRECATED Message describing status of this custom resource
+                  type: string
+                generationId:
+                  description: DEPRECATED
+                  type: integer
+                  format: int32
+                  default: 0
+            spec:
+              type: object
+              required:
+                - destination
+              default:
+                destination:
+                  address: ""
+                ipProtocol: "udp"
+                dohProtocol: "udp"
+              allOf:
+                - oneOf:
+                  - properties:
+                      ipProtocol:
+                        enum: ["udp"]
+                      udpSettings:
+                        properties:
+                          clientSide:
+                            minLength: 1
+                          serverSide:
+                            minLength: 1
+                  - properties:
+                      ipProtocol:
+                        enum: ["tcp"]
+                      tcpSettings:
+                        properties:
+                          clientSide:
+                            minLength: 1
+                          serverSide:
+                            minLength: 1
+                  - properties:
+                      ipProtocol:
+                        enum: ["http2"]
+                      dohProtocol:
+                        enum: ["udp"]
+                      tcpSettings:
+                        properties:
+                          clientSide:
+                            minLength: 1
+                      udpSettings:
+                        properties:
+                          serverSide:
+                            minLength: 1
+                  - properties:
+                      ipProtocol:
+                        enum: ["http2"]
+                      dohProtocol:
+                        enum: ["tcp"]
+                      tcpSettings:
+                        properties:
+                          clientSide:
+                            minLength: 1
+                          serverSide:
+                            minLength: 1
+                # if dns monitor is enabled, pool is required.
+                - anyOf:
+                  - properties:
+                      monitors:
+                        properties:
+                          dns:
+                            properties:
+                              enabled:
+                                enum: [true]
+                    required:
+                      - pool
+                  - properties:
+                      monitors:
+                        properties:
+                          dns:
+                            properties:
+                              enabled:
+                                enum: [false]
+                # if icmp monitor is enabled, pool is required.
+                - anyOf:
+                  - properties:
+                      monitors:
+                        properties:
+                          icmp:
+                            properties:
+                              enabled:
+                                enum: [true]
+                    required:
+                      - pool
+                  - properties:
+                      monitors:
+                        properties:
+                          icmp:
+                            properties:
+                              enabled:
+                                enum: [false]
+                # if tcp monitor is enabled, pool is required.
+                - anyOf:
+                  - properties:
+                      monitors:
+                        properties:
+                          tcp:
+                            properties:
+                              enabled:
+                                enum: [true]
+                    required:
+                      - pool
+                  - properties:
+                      monitors:
+                        properties:
+                          tcp:
+                            properties:
+                              enabled:
+                                enum: [false]
+
+              properties:
+                destination:
+                  type: object
+                  description: >
+                    Specifies the destination IP address for clients to use as a DNS application.
+                  anyOf:
+                    - required: [address]
+                    - required: [ipv6Address]
+                  default: {address: ""}
+                  properties:
+                    address:
+                      type: string
+                      pattern: "(^$)|(^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)(?:/[0-2]\\d?|/3[0-2])?$)"
+                      description: >
+                        Specifies the address to access the virtual server. IPv4 Format
+                      minLength: 0
+                      maxLength: 19
+                      default: ""
+                    ipv6Address:
+                      type: string
+                      pattern: "(^$)|((^(([0-9a-fA-F]{1,4}:){7,7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:)|fe80:(:[0-9a-fA-F]{0,4}){0,4}%[0-9a-zA-Z]{1+::(ffff(:0{1,4}){0,1}:){0,1}((25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9])\\.){3,3}(25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9])|([0-9a-fA-F]{1,4}:){1,4}:((25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9])\\.){3,3}(25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9])))(?:/\\d{1,2}|/1[0-2][0-8])?$)"
+                      description: >
+                        Specifies the address to access the virtual server. IPv6 Format
+                      minLength: 0
+                      maxLength: 43
+                      default: ""
+                    port:
+                      type: integer
+                      default: 53
+                      minimum: 0
+                      maximum: 65535
+                      description: >
+                        Specifies the virtual server's port. 53 is for dns virtual and 443 is for doh virtual.
+                snat:
+                  type: object
+                  default: {}
+                  description: >
+                    Specifies Source Network Address Translation (SNAT) configuration used by the virtual server.
+                  # If type is "snat", pool must be configured.
+                  # Otherwise, no pool should be configured.
+                  anyOf:
+                    - properties:
+                        type:
+                          enum: ["snat"]
+                        pool:
+                          minLength: 1
+                    - properties:
+                        type:
+                          enum: ["none"]
+                        pool:
+                          maxLength: 0
+                    - properties:
+                        type:
+                          enum: ["automap"]
+                        pool:
+                          maxLength: 0
+                  properties:
+                    type:
+                      type: string
+                      default: "none"
+                      enum: ["none", "snat", "automap"]
+                      description: >
+                        Determine which one of the possible source address translation fields should be used.
+                    pool:
+                      type: string
+                      pattern: '^[a-zA-Z0-9._-]*$'
+                      default: ""
+                      minLength: 0
+                      maxLength: 255
+                      description: >
+                        Specifies the name of a SNAT pool. You can only use this option when automap and translation are not used.
+                loadBalancingMethod:
+                  description: >
+                    The load balancing algorithm used to load balance name resolution requests among the members.
+                  type: string
+                  default: "round-robin"
+                  enum: ["round-robin", "ratio-least-connections", "weighted-round-robin", "ratio-session"]
+                ipProtocol:
+                  type: string
+                  default: "udp"
+                  enum: ["udp", "tcp", "http2"]
+                  x-kubernetes-validations:
+                    - rule: self == oldSelf
+                      message: "ipProtocol cannot be modified after creation"
+                  description: >
+                     Specifies the IP protocol for which you want the virtual server to direct traffic. tcp and udp are for dns virtual and http2 is for doh virtual.
+                dohProtocol:
+                  type: string
+                  default: "udp"
+                  enum: ["udp", "tcp"]
+                  description: >
+                     Specifies the DOH virtual server side protocol for which you want the doh virtual server to direct traffic on serverside.
+                logProfile:
+                  type: string
+                  default: ""
+                  maxLength: 255
+                  pattern: "^[0-9a-zA-Z._-]*$"
+                  description: >
+                    Name to identify the DNS log profile to be used.
+                portTranslation:
+                  type: boolean
+                  default: true
+                  enum: [true, false]
+                  description: Specifies whether the port translation is enabled or not enabled.
+                dns:
+                  type: object
+                  description: >
+                    Specifies configuration of a Domain Name System (DNS) profile used by the virtual server.
+                  default: {}
+                  properties:
+                    dns64Mode:
+                      type: string
+                      default: "disable"
+                      enum: ["disable", "secondary", "immediate", "v4-only"]
+                      description: >
+                        Specifies the DNS64 mode: disable (default), secondary, immediate, and v4-only.
+                    dns64Prefix:
+                      type: string
+                      # The pattern is from https://gitswarm.f5net.com/apis/global-types/-/blob/master/src/openconfig-inet-types.yaml: ipv6-address
+                      # In asyncapi profile-dns.yaml, dns64-prefix is defined as ip-address
+                      pattern: "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$"
+                      default: "::"
+                      minLength: 2
+                      maxLength: 43
+                      description: >
+                        DNS64 - IPv6 prefix for DNS64 mapping (used for mapping A records into AAAA).
+                    dns64AdditionalSectionRewrite:
+                      description: >
+                        Sets DNS64 additional section rewriting. For AAAA and A records in additional section.
+                        This field specifies how they are being rewritten.
+                      type: string
+                      default: "disable"
+                      enum: ["disable", "v6-only", "v4-only", "any"]
+                    dnsCache:
+                      type: string
+                      pattern: '^[a-zA-Z0-9._-]*$'
+                      default: ""
+                      minLength: 0
+                      maxLength: 255
+                      description: >
+                        Indicates whether to allow queries to be answered non-authoritatively by a DNS cache.
+                    dnsExpressEnabled:
+                      description: >
+                        Indicates whether the DNS Express service is enabled.
+                        It is enabled by default.
+                      type: boolean
+                      default: true
+                      enum: [true, false]
+                    dnsZoneTransferEnabled:
+                      description: Indicates whether the system answers zone transfer requests for a DNS zone created on the system.
+                      type: boolean
+                      default: false
+                      enum: [true, false]
+                    gslbEnabled:
+                      description: >
+                        Indicates whether GSLB (Global Server Load Balancing) is enabled.
+                        It is enabled by default.
+                      type: boolean
+                      default: true
+                      enum: [true, false]
+                    ecsInsertionEnabled:
+                      description: Indicates whether the system uses the edns client subnet option.
+                      type: boolean
+                      default: false
+                      enum: [true, false]
+                    eccInsertionEnabled:
+                      description: Indicates whether the system uses DNS EDNS(0) Cache Control Extension.
+                      type: boolean
+                      default: false
+                      enum: [true, false]
+                tcpSettings:
+                  type: object
+                  description: >
+                    Specifies the tcp settings (client side and server side) referenced by the virtual server.
+                  default: {}
+                  properties:
+                    clientSide:
+                      type: string
+                      default: "sys-default-tcp"
+                      maxLength: 255
+                      minLength: 1
+                      pattern: "^[0-9a-zA-Z._-]*$"
+                      description: >
+                        Specifies the name of client-side TCP profile.
+                        If not specified, the default sys-default-tcp will be used.
+                    serverSide:
+                      type: string
+                      default: "sys-default-tcp"
+                      maxLength: 255
+                      minLength: 1
+                      pattern: "^[0-9a-zA-Z._-]*$"
+                      description: >
+                        Specifies the name of server-side TCP profile.
+                        If not specified, the default sys-default-tcp will be used.
+                udpSettings:
+                  type: object
+                  description: >
+                    Specifies the udp settings (client side and server side) referenced by the virtual server.
+                  default: {}
+                  properties:
+                    clientSide:
+                      description: >
+                        Specifies the name of client-side UDP profile.
+                        If not specified, the default sys-default-dns-udp will be used.
+                      type: string
+                      default: "sys-default-dns-udp"
+                      maxLength: 255
+                      minLength: 1
+                      pattern: "^[0-9a-zA-Z._-]*$"
+                    serverSide:
+                      description: >
+                        Specifies the name of server-side UDP profile.
+                        If not specified, the default sys-default-dns-udp will be used.
+                      type: string
+                      default: "sys-default-dns-udp"
+                      maxLength: 255
+                      minLength: 1
+                      pattern: "^[0-9a-zA-Z._-]*$"
+                http2Settings:
+                  type: object
+                  default: {}
+                  description: >
+                    Specifies the http2 settings (client side only) referenced by the virtual server.
+                  properties:
+                    clientSide:
+                      type: string
+                      default: "sys-default-http2"
+                      maxLength: 255
+                      minLength: 1
+                      pattern: "^[0-9a-zA-Z._-]*$"
+                      description: >
+                        Specifies the name of the client-side http2 profile.
+                        If not specified, the default sys-default-http2 will be used.
+                httpSettings:
+                  type: string
+                  default: "sys-default-http"
+                  maxLength: 255
+                  minLength: 1
+                  pattern: "^[0-9a-zA-Z._-]*$"
+                  description: >
+                    Specifies the name of the client-side http profile.
+                    If not specified, the default sys-default-http will be used.
+                clientSslSettings:
+                  type: string
+                  default: "sys-default-clientssl"
+                  maxLength: 255
+                  minLength: 1
+                  pattern: "^[0-9a-zA-Z._-]*$"
+                  description: >
+                    Specifies the name of the client-side ssl profile.
+                    If not specified, the default sys-default-http2 will be used.
+                monitors:
+                  type: object
+                  default: {}
+                  description: >
+                    Specifies the monitor configuration for the pool members.
+                    When a member is detected down, DNS queries will not be sent until the status changes to up.
+                  properties:
+                    dns:
+                      type: object
+                      description: >
+                        Specifies the configuration details of the DNS monitor for the pool members.
+                      required:
+                        - queryName
+                      default:
+                        queryName: ""
+                      properties:
+                        enabled:
+                          type: boolean
+                          description: >
+                            Specifies whether this monitor is enabled or not.
+                            Disabled by default.
+                          default: false
+                          enum: [true, false]
+                        aliasAddress:
+                          type: string
+                          default: ""
+                          description: >
+                            The IP address of the resource that is the destination of this monitor.
+                            An empty string indicates the need to conduct a health check on the IP
+                            address provided by a pool member.
+                          oneOf:
+                            - pattern: '^$'
+                            - pattern: '^(([0-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-5])\.){3}([0-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-5])$'
+                              minLength: 0
+                              maxLength: 19
+                            - pattern: '^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$'
+                              minLength: 0
+                              maxLength: 43
+                        aliasPort:
+                          type: integer
+                          description: >
+                            The port of the resource that is the destination of this monitor.
+                             '0' indicates a health check on the port supplied by a pool member.
+                          default: 0
+                          minimum: 0
+                          maximum: 65535
+                        interval:
+                          type: integer
+                          description: >
+                            The frequency, in seconds, at which the system issues
+                            the monitor check when either the resource is down or
+                            the status of the resource is unknown.
+                          default: 5
+                          minimum: 0
+                          maximum: 4294967295
+                        upInterval:
+                          type: integer
+                          description: >
+                            The frequency, in seconds, at which the system issues
+                            the monitor check when the resource is up.
+                          default: 0
+                          minimum: 0
+                          maximum: 4294967295
+                        timeUntilUp:
+                          type: integer
+                          description: >
+                            The amount of time, in seconds, after the first
+                            successful response before a node is marked up.
+                          default: 0
+                          minimum: 0
+                          maximum: 4294967295
+                        timeout:
+                          type: integer
+                          description: >
+                            The number of seconds the target has in which to
+                            respond to the monitor request. Timeout must be
+                            equal to or less than the interval.
+                          default: 5
+                          minimum: 0
+                          maximum: 4294967295
+                        reverse:
+                          type: boolean
+                          description: >
+                            Enables the monitor operates in reverse mode. When the
+                            monitor is in reverse mode, a successful receive
+                            string match marks the monitored object down
+                            instead of up.
+                          default: false
+                          enum: [true, false]
+                        recursionDesired:
+                          type: boolean
+                          description: >
+                            Specifies whether the Recursion Desired (RD) flag is set
+                            in DNS query packets sent by the monitor. When enabled,
+                            the DNS server is asked to perform recursive resolution.
+                            This is required for monitoring recursive DNS servers.
+                          default: false
+                          enum: [true, false]
+                        queryName:
+                          type: string
+                          description: >
+                            The query name that the monitor send a DNS query for.
+                          pattern: '^[0-9a-zA-Z.\-_]*$'
+                          maxLength: 255
+                          minLength: 0
+                        queryType:
+                          type: string
+                          description: >
+                            Specifies the DNS query type that is sent by the monitor.
+                          enum: [a, aaaa]
+                          default: a
+                        answerContains:
+                          type: string
+                          description: >
+                            The record types required in the answer section of the
+                            response in order to mark the status of a node up.
+                          enum: [query-type, any-type, anything]
+                          default: query-type
+                        acceptRcode:
+                          type: string
+                          description: >
+                            The RCODE required in the response for an 'up' status.
+                          enum: [no-error, anything]
+                          default: no-error
+                        recv:
+                          type: string
+                          description: >
+                            The ip address that the monitor looks for in the dns
+                            response's resource record sections.
+                          default: ""
+                          oneOf:
+                            # pattern from : https://gitswarm.f5net.com/apis/global-types/-/blob/master/src/openconfig-inet-types.yaml: ipv#-address
+                            # ipv4 with no prefix
+                            - pattern: '^(([0-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-5])\.){3}([0-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-5])$'
+                              minLength: 0
+                              maxLength: 19
+                            # ipv6 with no prefix
+                            - pattern: '^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$'
+                              minLength: 0
+                              maxLength: 43
+                            # Accepts Empty address
+                            - pattern: '^$'
+                    icmp:
+                      type: object
+                      default: {}
+                      description: >
+                        Specifies the configuration details of the ICMP monitor for the pool members.
+                      properties:
+                        enabled:
+                          type: boolean
+                          description: >
+                            Specifies whether this monitor is enabled or not.
+                            Disabled by default.
+                          default: false
+                          enum: [true, false]
+                        interval:
+                          type: integer
+                          description: >
+                            The frequency, in seconds, at which the system issues
+                            the monitor check when either the resource is down or
+                            the status of the resource is unknown.
+                          default: 5
+                          minimum: 0
+                          maximum: 4294967295
+                        timeout:
+                          type: integer
+                          description: >
+                            The number of seconds the target has in which to
+                            respond to the monitor request. Timeout must be
+                            equal to or less than the interval.
+                          default: 5
+                          minimum: 0
+                          maximum: 4294967295
+                    tcp:
+                      type: object
+                      default: {}
+                      description: >
+                        Specifies the configuration details of the TCP monitor for the pool members.
+                      properties:
+                        enabled:
+                          type: boolean
+                          description: >
+                            Specifies whether this monitor is enabled or not.
+                            Disabled by default.
+                          default: false
+                          enum: [true, false]
+                        interval:
+                          type: integer
+                          description: >
+                            The frequency, in seconds, at which the system issues
+                            the monitor check when either the resource is down or
+                            the status of the resource is unknown.
+                          default: 5
+                          minimum: 0
+                          maximum: 4294967295
+                        timeout:
+                          type: integer
+                          description: >
+                            The number of seconds the target has in which to
+                            respond to the monitor request. Timeout must be
+                            equal to or less than the interval.
+                          default: 5
+                          minimum: 0
+                          maximum: 4294967295
+                        sendString:
+                          type: string
+                          description: >
+                            Specifies the text string to be sent to the target.
+                          default: ''
+                          pattern: ".*"
+                          maxLength: 64000
+                        receiveString:
+                          type: string
+                          description: >
+                            Specifies the regular expression pattern, when matched, indicated the target is up.
+                          default: ''
+                          pattern: ".*"
+                          maxLength: 64000
+                        receiveDisableString:
+                          type: string
+                          description: >
+                            Specifies the regular expression pattern, when matched, disables the target.
+                          default: ''
+                          pattern: ".*"
+                          maxLength: 64000
+                pool:
+                  type: object
+                  required:
+                    - members
+                  default: {
+                    members: []
+                  }
+                  description: >
+                    Specifies the load balancing pool configuration of the remote DNS servers used to resolve DNS queries.
+                  properties:
+                    minActiveMembers:
+                      type: integer
+                      default: 0
+                      minimum: 0
+                      maximum: 65535
+                      description: >
+                        Specifies the minimum number of members that must be available in one priority group.
+                    members:
+                      type: array
+                      default: []
+                      description: >
+                        Specifies a list of IP addresses and ports for the service. This is a required field for a pool.
+                      items:
+                        type: object
+                        description: >
+                          Specifies the object containing the configuration of the members such as addresses and ports.
+                        required:
+                          - address
+                        default: {
+                          address: ""
+                        }
+                        properties:
+                          address:
+                            type: string
+                            description: >
+                              Specifies the address of the service. This is a required field of a pool member.
+                            oneOf:
+                              # pattern from : https://gitswarm.f5net.com/apis/global-types/-/blob/master/src/openconfig-inet-types.yaml: ipv#-address
+                              # ipv4 with no prefix
+                              - pattern: '^(([0-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-5])\.){3}([0-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-5])$'
+                                minLength: 0
+                                maxLength: 19
+                              # ipv6 with no prefix
+                              - pattern: '^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$'
+                                minLength: 0
+                                maxLength: 43
+                              # Accepts empty address
+                              - pattern: '^$'
+                          port:
+                            type: integer
+                            default: 53
+                            minimum: 0
+                            maximum: 65535
+                            description: >
+                              Specifies the port of the service: 0 to 65535. The default value is 53.
+                          priorityGroup:
+                            type: integer
+                            default: 0
+                            minimum: 0
+                            maximum: 8
+                            description: >
+                              Specifies the priority group for the pool member: 0 to 8. The default value is 0.
+                vlans:
+                  type: object
+                  default: {}
+                  description: >
+                    Specifies a F5BigNetVlan CR to reference that accepts network traffic, using the metadata.name parameter.
+                  properties:
+                    vlanList:
+                      type: array
+                      default: []
+                      items:
+                        type: string
+                        default: ""
+                        description: >
+                          Specifies a soft-reference to a VLAN we want this virtual server to accept traffic on.
+                        maxLength: 255
+                        pattern: "^[0-9a-zA-Z._-]*$"
+                      description: >
+                        Specifies a list names of F5BigNetVlan that the virtual server will use to either accept traffic. The name of F5BigNetVlan uses its CR (Custome Resource) metadata.name parameter.
+                    disableListedVlans:
+                      type: boolean
+                      default: true
+                      description: >
+                        When enabled, accept traffic on all VLANs except those defined in the vlans.vlanlist. The parameter: true (default) or false.
+                      enum: [true, false]
+                ddosProfile:
+                  type: string
+                  description: >
+                    References a DDOS profile's name to utilize for this 
+                    virtual server. The profile is then applied for this 
+                    context (after the application of global DDOS policy).
+                  default: ""
+                  maxLength: 255
+                  pattern: "^[0-9a-zA-Z._-]*$"
+                protocolInspectionProfile:
+                  type: string
+                  default: ""
+                  maxLength: 255
+                  pattern: "^[0-9a-zA-Z._-]*$"
+                  description: >
+                    Specifies the protocol inspection (IPS) profile to be attached to this virtual server.
+                iRules:
+                  type: array
+                  default: []
+                  description: >
+                    Specifies one or more iRules CRs within the F5BigDnsApp CR.
+                  items:
+                    type: string
+                    pattern: '^[a-zA-Z0-9._-]*$'
+                    default: ""
+                    minLength: 0
+                    maxLength: 255
+                    description: >
+                      Specifes the softRefs to irules to be attached to virtual server.
+                  x-kubernetes-list-type: set
+  names:
+    kind: F5BigDnsApp
+    plural: f5-big-dns-apps
+    singular: f5-big-dns-app
+    shortNames:
+    - dnsapp
+  scope: Namespaced

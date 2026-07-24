@@ -1,0 +1,136 @@
+
+
+image:
+  name: spk-csrc
+  pullPolicy: IfNotPresent
+  # Overrides the image tag whose default is the chart appVersion.
+  tag: v0.9.7-0.0.11
+
+# defined here assuming this will be common for all images under f5ingress
+imageCredentials:
+  name: f5ingress-regsecret
+
+# set f5MiniCniInstall to yes, to install mini-cni along with Daemonset
+f5MiniCniInstall: no
+
+# daemonset mode, regular or secureSPK
+daemonsetMode: "pseudoCNI"
+ipFamily: "ipv4v6"
+platformType: "other"
+logLevel: "info"
+
+nameOverride: ""
+fullnameOverride: ""
+
+pod:
+  annotations: {}
+
+config:
+  iptableid: 275
+  interfacename: "eth0"
+  tmmpodinterfacename: "internal"
+  disableChecksumOffload: false
+  excludeCidr: ""
+  routeTablePath: "/etc/iproute2/rt_tables"
+  tanzu:
+    username: capv
+
+resources:
+  # We usually recommend not to specify default resources and to leave this as a conscious
+  # choice for the user. This also increases chances charts run on environments with little
+  # resources, such as Minikube. If you do want to specify resources, uncomment the following
+  # lines, adjust them as necessary, and remove the curly braces after 'resources:'.
+  limits: {}
+  #  cpu: 100m
+  #  memory: 128Mi
+  requests: {}
+  #  cpu: 100m
+  #  memory: 128Mi
+
+nodeSelector: {}
+
+tolerations: []
+
+# Don't bring up csrc pod on dpu nodes
+affinity:
+  nodeAffinity:
+    requiredDuringSchedulingIgnoredDuringExecution:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: "app"
+              operator: "NotIn"
+              values: ["f5-tmm"]  # Exclude DPU nodes
+
+global:
+  core:
+    streaming: true
+    mountPath: /var/crash
+    coremonAddr: f5-coremond.f5-utils:8088
+  certmgr:
+    external: false
+    ## If using an external cert-manager installation, the issuerRef must be populated with the required fields. Please refer to cert-manager CRD schema.
+    # issuerRef:
+    #   name: cert-issuer
+    #   kind: Issuer
+    #   group: cert-manager.io
+
+fluentbit_sidecar:
+    # Enable/Disable sidecar
+    enabled: true
+    name: fluentbit
+    # Image container definition
+    image:
+        name: f5-fluentbit
+        tag: v1.5.2-0.0.6
+        pullPolicy: IfNotPresent
+    volumeMounts:
+    - name: f5-log-pipes
+      mountPath: /var/run/f5
+      readOnly: true
+    - name: f5-csrc-fluentbit-config
+      mountPath: /fluent-bit/etc/
+    fluentbit:
+      # Interval to flush output (seconds)
+      flush_interval: 1
+      # Error/warning/info/debug/trace
+      debug: true
+      logLevel: info
+      # Pipe reading parameters
+      input:
+        pipes:
+          bufSize: 8096
+          intervalSec: 1
+          intervalNsec: 0
+      tls:
+        enabled: false
+        # TLS debug verbosity level, values: 0 (No debug), 1 (Error), 2 (State change), 3 (Informational) and 4 (Verbose)
+        debug: 1
+        # Force certificate validation
+        verify: Off
+        # key string known by the remote Fluentd used for authorization.
+        shared_key: f5-toda-shared-key
+    fluentd:
+      host: 'f5-toda-fluentd.default.svc.cluster.local'
+      port: 54321
+    resources:
+      # User can adjust the resources as necessary for this container
+      limits:
+        cpu: 500m
+        memory: 1Gi
+      requests:
+        cpu: 300m
+        memory: 512Mi
+
+csrc:
+  name: spk-csrc
+  f5_csm_qkview:
+    grpc_port: 19887
+  pseudoCNI:
+    grpc_port: 8751
+
+gslbEnabled: false
+
+appNamespaces: []
+CNI:
+  name: ""
+  namespace: ""

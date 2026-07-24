@@ -1,0 +1,614 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: ingressproxyhttp2s.k8s.f5net.com
+spec:
+  group: k8s.f5net.com
+  versions:
+    - name: v1
+      served: true
+      # One and only one version must be marked as the storage version.
+      storage: true
+      schema:
+        openAPIV3Schema:
+          type: object
+          properties:
+            service: 
+              type: object
+              properties: 
+                name: 
+                  type: string
+                port: 
+                  type: integer
+            monitors:
+              type: object
+              properties:
+                icmp:
+                  type: array
+                  items:
+                    description: 'ICMP monitor definitions'
+                    type: object
+                    properties:
+                      failures:
+                        description: >
+                          The number of failed attempts before marking a pool
+                          down
+                        type: integer
+                        default: 3
+                      failureInterval:
+                        description: >
+                          The interval, in seconds, in which failures are
+                          counted
+                        type: integer
+                        default: 30
+                      responseTime:
+                        description: >
+                          The interval, in seconds, in which a pool must 
+                          respond with data
+                        type: integer
+                        default: 10
+                      retryTime:
+                        description: >
+                          The wait time, in seconds, before retrying whether
+                          a pool is up
+                        type: integer
+                        default: 300
+                      interval:
+                        description: >
+                          Specifies, in seconds, the monitor check frequency
+                        type: integer
+                        default: 5
+                      timeout:
+                        description: >
+                          Specifies, in seconds, the time in which the target
+                          must respond
+                        type: integer
+                        default: 16
+                      username:
+                        description: >
+                          The username for HTTP authentication
+                        type: string
+                        default: ''
+                      password:
+                        description: >
+                          The password for HTTP authentication
+                        type: string
+                        default: ''
+                      serversslProfileName:
+                        description: >
+                          Specifies the server side SSL profile that this
+                          monitor will use to ping the target.
+                        type: string
+                        default: '_mon_ssl'
+                tcp:
+                  type: array
+                  items:
+                    description: 'TCP monitor definitions'
+                    type: object
+                    properties:
+                      failures:
+                        description: >
+                          The number of failed attempts before marking a pool
+                          down
+                        type: integer
+                        default: 3
+                      failureInterval:
+                        description: >
+                          The interval, in seconds, in which failures are
+                          counted
+                        type: integer
+                        default: 30
+                      responseTime:
+                        description: >
+                          The interval, in seconds, in which a pool must 
+                          respond with data
+                        type: integer
+                        default: 10
+                      retryTime:
+                        description: >
+                          The wait time, in seconds, before retrying whether
+                          a pool is up
+                        type: integer
+                        default: 300
+                      interval:
+                        description: >
+                          Specifies, in seconds, the monitor check frequency
+                        type: integer
+                        default: 5
+                      timeout:
+                        description: >
+                          Specifies, in seconds, the time in which the target
+                          must respond
+                        type: integer
+                        default: 16
+                      username:
+                        description: >
+                          The username for HTTP authentication
+                        type: string
+                        default: ''
+                      password:
+                        description: >
+                          The password for HTTP authentication
+                        type: string
+                        default: ''
+                      serversslProfileName:
+                        description: >
+                          Specifies the server side SSL profile that this
+                          monitor will use to ping the target.
+                        type: string
+                        default: '_mon_ssl'
+            http:
+              type: object
+              properties:
+                name:
+                  description: >
+                    A unique name to identify the profile
+                  type: string
+                basicAuthRealm:
+                  type: string
+                  description: >
+                    Specifies a quoted string for the basic authentication 
+                    realm. The system sends this string to a client whenever 
+                    authorization fails.
+                  default: ''
+                oneConnect:
+                  type: boolean
+                  default: false
+                oneConnectStatusReuse:
+                  type: string
+                  default: '200 206'
+                headerInsert:
+                  type: string
+                  description: >
+                    Specifies a quoted header string that you want to insert 
+                    into an HTTP request. You can also specify none.
+                  default: ''
+                headerErase:
+                  type: string
+                  description: >
+                    Specifies the header string that you want to erase from an 
+                    HTTP request. You can also specify none.
+                  default: ''
+                fallbackHost:
+                  type: string
+                  description: >
+                    Specifies an HTTP fallback host; HTTP redirection allows 
+                    you to redirect HTTP traffic to another protocol identifier,
+                     host name, port number, or URI path.
+                  default: ''
+                fallbackStatusCodes:
+                  type: array
+                  description: >
+                    Specifies one or more three-digit status codes that can be 
+                    returned by an HTTP server.
+                  items:
+                    type: string
+                  default: []
+                responseHeadersPermitted:
+                  type: array
+                  description: >
+                    Specifies headers that the BIG-IP system allows in an HTTP 
+                    response.
+                  items:
+                    type: string
+                  default: []
+                encryptCookies:
+                  type: array
+                  description: >
+                    Encrypts specified cookies that the BIG-IP system sends to 
+                    a client system.
+                  items:
+                    type: string
+                  default: []
+                encryptCookieSecret:
+                  type: string
+                  description: >
+                    Specifies a passphrase for the cookie encryption.
+                  default: ''
+                responseChunking:
+                  type: string
+                  description: >
+                    Specifies how to handle chunked and unchunked responses.
+                  default: HTTP_CHUNK_MODE_SUSTAIN
+                requestChunking:
+                  type: string
+                  description: >
+                    Specifies how to handle chunked and unchunked requests.
+                  default: HTTP_CHUNK_MODE_SUSTAIN
+                lwsMaxColumn:
+                  type: integer
+                  description: >
+                    Specifies the maximum number of columns allowed for a 
+                    header that is inserted into an HTTP request.
+                  default: 80
+                lwsSeparator:
+                  type: string
+                  description: >
+                    Specifies the linear white space separator that the system 
+                    should use between HTTP headers when a header exceeds the 
+                    aximum width specified by the lws width setting.
+                  default: '\r\n '
+                redirectRewrite:
+                  type: string
+                  description: >
+                    Specifies which of the application HTTP redirects the 
+                    system rewrites to HTTPS.
+                  default: HTTP_REDIRECT_NONE
+                maxHeaderSize:
+                  type: integer
+                  description: >
+                    Specifies the maximum header size
+                  default: 32768
+                maxRequests:
+                  type: integer
+                  description: >
+                    Specifies the number of requests that the system accepts 
+                    on a per-connection basis.
+                  default: 0
+                maxHeaderCount:
+                  type: integer
+                  description: >
+                    Specifies the maximum number of headers allowed in HTTP 
+                    request/response.
+                  default: 64
+                pipelining:
+                  type: string
+                  default: MODE_DISABLE
+                truncatedRedirects:
+                  type: string
+                  description: >
+                    Specifies what happens if a truncated redirect is seen from 
+                    a server. If enabled, the redirect will be forwarded to the 
+                    client, otherwise the malformed HTTP will be silently 
+                    ignored.
+                  default: MODE_DISABLE
+                insertXforwardedFor:
+                  type: string
+                  description: >
+                    When using connection pooling, which allows clients to make 
+                    use of other client requests' server-side connections, you 
+                    can insert the X-Forwarded-For header and specify a client 
+                    IP address.
+                  default: MODE_DISABLE
+                adaptiveParsing:
+                  type: boolean
+                  default: false
+                proxyType:
+                  type: string
+                  description: >
+                    Specifies the type of HTTP proxy.
+                  default: HTTP_PROXY_TYPE_REVERSE
+                passthroughOversizeClientHeaders:
+                  type: boolean
+                  description: >
+                    Specifies the behavior when too-large client 
+                    headers are received. If enabled, will switch to pass 
+                    through mode instead of rejecting the connection.
+                  default: false
+                passthroughExcessClientHeaders:
+                  type: boolean
+                  description: >
+                    Specifies the behavior when too many client headers are 
+                    received. If enabled, will switch to pass through mode 
+                    instead of rejecting the connection.
+                  default: false
+                passthroughOversizeServerHeaders:
+                  type: boolean
+                  description: >
+                    Specifies the behavior when too-large server headers are 
+                    received. If enabled, will switch to pass through mode 
+                    instead of rejecting the connection.
+                  default: false
+                passthroughExcessServerHeaders:
+                  type: boolean
+                  description: >
+                    Specifies the behavior when too many server headers are 
+                    received. If enabled, will switch to pass through mode 
+                    instead of rejecting the connection.
+                  default: false
+                passthroughPipeline:
+                  type: string
+                  default: HTTP_PASSTHROUGH_MODE_ALLOW
+                passthroughUnknownMethod:
+                  type: string
+                  description: >
+                    Specifies whether to allow, reject or switch to 
+                    pass-through mode when an unknown HTTP method is parsed.
+                  default: HTTP_PASSTHROUGH_MODE_ALLOW
+                knownMethods:
+                  type: array
+                  description: >
+                    Specifies which HTTP methods count as being known.  
+                    Removing RFC-defined methods from this list will cause the 
+                    HTTP filter to not recognize them.
+                  items:
+                    type: string
+                  default: ['CONNECT', 'DELETE', 'GET', 'HEAD', 'LOCK', 
+                    'OPTIONS', 'POST', 'PROPFIND', 'PUT', 'TRACE', 'UNLOCK']
+                sendProxyViaHeaderInRequest:
+                  type: string
+                  description: >
+                    Specifies whether to append, remove, or preserve a Via 
+                    header in an HTTP request.
+                  default: HTTP_VIA_HEADER_PRESERVE
+                sendProxyViaHeaderInResponse:
+                  type: string
+                  description: >
+                    Specifies whether to append, remove, or preserve a Via 
+                    header in an HTTP response.
+                  default: HTTP_VIA_HEADER_PRESERVE
+                sendProxyViaHeaderHostName:
+                  type: string
+                  description: >
+                    Specifies the hostname to include into Via header.
+                  default: ''
+                acceptXff:
+                  type: boolean
+                  description: >
+                    Enables or disables trusting the client IP 
+                    address, and statistics from the client IP address, based on
+                     the request's XFF (X-forwarded-for) headers, if they exist.
+                  default: false
+                xffAlternativeNames:
+                  type: array
+                  description: >
+                    Specifies alternative XFF headers instead of the default 
+                    X-forwarded-for header.
+                  items:
+                    type: string
+                  default: []
+                serverAgentName:
+                  type: string
+                  description: >
+                    Specifies the value of the Server header in responses that 
+                    the BIG-IP itself generates.
+                  default: BigIP
+                fwdpDnsResolver:
+                  type: string
+                  description: >
+                    Specifies the dns-resolver object that will be used to 
+                    resolve hostnames in proxy requests.
+                  default: ''
+                fwdpRouteDomain:
+                  type: string
+                  description: >
+                    Specifies the route-domain that will be used for outbound 
+                    proxy requests.
+                  default: ''
+                fwdpTunnelName:
+                  type: string
+                  description: >
+                    Specifies the tunnel that will be used for outbound proxy 
+                    requests.  This enables other virtual servers to receive 
+                    connections initiated by the proxy service.
+                  default: ''
+                fwdpConnectAllowed:
+                  type: boolean
+                  description: >
+                    Specifies the behavior of the proxy service for CONNECT 
+                    requests.
+                  default: false
+                fwdpIpv6:
+                  type: boolean
+                  description: >
+                    Specifies that URIs will attempted to be resolved as IPv6 
+                    addresses before trying as IPv4.
+                  default: false
+                fwdpHostnames:
+                  type: array
+                  description: >
+                    Specifies the which host names are to be treated as local. 
+                    Proxy requests made for those hosts will be treated as 
+                    regular HTTP requests and will be sent to the configured 
+                    default pool.
+                  items:
+                    type: string
+                  default: []
+                hstsMode:
+                  type: string
+                  description: >
+                    Specifies whether to include the HSTS response header.
+                  default: MODE_DISABLE
+                hstsMaximumAge:
+                  type: integer
+                  description: >
+                    Specifies the maximum age to assume the connection should 
+                    remain secure.
+                  default: 16070400
+                hstsIncludeSubdomains:
+                  type: string
+                  description: >
+                    Specifies whether to include the includeSubdomains 
+                    directive in the HSTS header.
+                  default: MODE_ENABLE
+                hstsPreload:
+                  type: string
+                  description: >
+                    Specifies whether to include the preload directive in the 
+                    HSTS header.
+                  default: MODE_DISABLE
+                fwdpConnectErrorMsg:
+                  type: string
+                  description: >
+                    Specifies the error message that will be returned to the 
+                    browser when a proxy request can't be completed because of 
+                    a failure to establish the outbound connection.
+                  default: ''
+                fwdpDnsErrorMsg:
+                  type: string
+                  description: >
+                    Specifies the error message that will be returned to the 
+                    browser when a proxy request can't be completed because of 
+                    a failure to resolve the hostname in the request.
+                  default: ''
+                fwdpBadRequestErrorMsg:
+                  type: string
+                  description: >
+                    Specifies the error message that will be returned to the 
+                    browser when a proxy request can't be completed because the 
+                    request was malformed.
+                  default: ''
+                fwdpBadResponseErrorMsg:
+                  type: string
+                  description: >
+                    Specifies the error message that will be returned to the 
+                    browser when a proxy request can't be completed because the 
+                    response was malformed
+                  default: ''
+            clientssl:
+              type: object
+              properties:
+                name:
+                  description: >
+                    A unique name to identify the profile
+                  type: string
+                enableTls13:
+                  type: boolean
+                  description: >
+                    Enables/Disables TLS 1.3 protocol support
+                  default: true
+                enableTls12:
+                  type: boolean
+                  description: >
+                    Enables/Disables TLS 1.2 protocol support
+                  default: true
+                enableTls11:
+                  type: boolean
+                  description: >
+                    Enables/Disables TLS 1.1 protocol support
+                  default: false
+                ciphers:
+                  type: string
+                  description: >
+                    Specifies OpenSSL-style cipher string
+                  default: 'DEFAULT'
+                keyCertPairs:
+                  type: array
+                  description: >
+                    List of certificate key pair to use
+                  items:
+                    type: object
+                    properties:
+                      key:
+                        type: string
+                      cert:
+                        type: string
+                enableSessionTicket:
+                  description: >
+                    Enables/Disables Session Ticket support
+                  type: boolean
+                  default: true
+                enableRenegotiation:
+                  description: >
+                    Enables/Disables Renegotiation support
+                  type: boolean
+                  default: false
+                renegotiationMode:
+                  description: >
+                    Specifies the secure renegotiation mode
+                  type: string
+                  default: SSL_SECURE_RENEGOTIATION_MODE_REQUIRE
+            serverssl:
+              type: object
+              properties:
+                name:
+                  description: >
+                    A unique name to identify the profile
+                  type: string
+                enableTls13:
+                  type: boolean
+                  description: >
+                    Enables/Disables TLS 1.3 protocol support
+                  default: true
+                enableTls12:
+                  type: boolean
+                  description: >
+                    Enables/Disables TLS 1.2 protocol support
+                  default: true
+                enableTls11:
+                  type: boolean
+                  description: >
+                    Enables/Disables TLS 1.1 protocol support
+                  default: false
+                ciphers:
+                  type: string
+                  description: >
+                    OpenSSL-style cipher string
+                  default: 'DEFAULT'
+                trustedCa:
+                  description: >
+                    Specifies list of Root CAs in PEM format used for server 
+                    certificate verification
+                  type: string
+                  default: ''
+                keyCertPairs:
+                  type: array
+                  description: >
+                    List of certificate key pair to use
+                  items:
+                    type: object
+                    properties:
+                      key:
+                        type: string
+                      cert:
+                        type: string
+                  default: []
+                enableSessionTicket:
+                  type: boolean
+                  description: >
+                    Enables/Disables Session Ticket support
+                  default: false
+                enableRenegotiation:
+                  type: boolean
+                  description: >
+                    Enables/Disables Renegotiation support
+                  default: false
+                renegotiationMode:
+                  type: string
+                  description: >
+                    Specifies the secure renegotiation mode
+                  default: SSL_SECURE_RENEGOTIATION_MODE_REQUIRE_STRICT
+            spec:
+              type: object
+              properties:
+                destinationAddress:
+                  type: string
+                  default: ""
+                destinationPort: 
+                  type: integer
+                activationModes:
+                  type: string
+                  default: HTTP2_ACTIVATION_ALPN
+                concurrentStreamsPerConnection:
+                  type: integer
+                  default: 10
+                connectionIdleTimeout:
+                  type: integer
+                  default: 300
+                frameSize:
+                  type: integer
+                  default: 2048
+                insertHeader:
+                  type: boolean
+                  default: false
+                insertHeaderName:
+                  type: string
+                  default: X-HTTP2
+                receiveWindow:
+                  type: integer
+                  default: 32
+                writeSize:
+                  type: integer
+                  default: 16384
+                headerTableSize:
+                  type: integer
+                  default: 4096
+                enforceTlsRequirements:
+                  type: boolean
+                  default: true
+
+  names:
+    kind: IngressProxyHttp2
+    plural: ingressproxyhttp2s
+    singular: ingressproxyhttp2
+  scope: Namespaced

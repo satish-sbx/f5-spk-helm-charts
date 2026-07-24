@@ -1,0 +1,25 @@
+{{- if .Values.bnkMode.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: f5-cis-grpc-svc
+  namespace: {{ template "f5-bigip-ctlr.namespace" . }}
+  labels:
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+    app.kubernetes.io/name: grpc-cis-svc
+    app: {{ template "f5-bigip-ctlr.name" . }}
+    chart: {{ .Chart.Name }}-{{ .Chart.Version | replace "+" "-" }}
+    release: {{ .Release.Name }}
+    heritage: {{ .Release.Service }}
+    type: grpc
+spec:
+  type: ClusterIP
+  ports:
+  - name: grpc
+    port: 8751
+    targetPort: grpc
+    protocol: TCP
+  selector:
+    app: {{ template "f5-bigip-ctlr.name" . }}
+{{- end }}

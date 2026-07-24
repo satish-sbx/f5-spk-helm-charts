@@ -1,0 +1,24 @@
+{{- $wholeValues := include "wholeValues" . | fromYaml }}
+
+{{- range $wholeValues.topology }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "observer.logsConfigName" . }}
+  namespace: {{ $wholeValues.release.Namespace }}
+  labels:
+    logging.f5.com/loglevel-name: {{ .name }}
+  annotations:
+    logging.f5.com/containers: {{ .name }}  
+data:
+  .minlevel.yaml: |
+{{- $cm := (lookup "v1" "ConfigMap" $wholeValues.release.Namespace (include "observer.logsConfigName" .)) }}
+{{- $existing := "" }}
+{{- if $cm }}
+  {{- if hasKey $cm.data ".minlevel.yaml" }}
+    {{- $existing = index $cm.data ".minlevel.yaml" }}
+  {{- end }}
+{{- end }}
+{{ $existing | trim | indent 4 }}
+{{- end }}

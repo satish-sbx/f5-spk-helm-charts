@@ -1,0 +1,14 @@
+The Cluster Wide Controller has been installed.
+{{- if .Values.cwc.enableAuthToken }}
+====================================================
+Admin Token Feature: ENABLED
+The admin token is needed for REST API calls.
+Retrieve the token using:
+kubectl get secret {{ .Release.Name }}-auth-token -o jsonpath="{.data.token}" | base64 --decode; echo "" 
+====================================================
+{{- else }}
+====================================================
+Admin Token Feature: DISABLED
+No authentication token is required for REST API calls.
+====================================================
+{{- end }}

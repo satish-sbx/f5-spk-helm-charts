@@ -1,0 +1,2571 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: f5-big-log-profiles.k8s.f5net.com
+  annotations:
+    {{- if .Values.global.certmgr.external }}
+    cert-manager.io/inject-ca-from: "{{ .Values.conversion.namespace }}/tls-crdconversion-webhook-svr"
+    {{- else }}
+    cm.f5co.k8s.f5net.com/inject-ca-from: "{{ .Values.conversion.namespace }}/tls-crdconversion-webhook-svr"
+    {{- end }}
+spec:
+  group: k8s.f5net.com
+  versions:
+    - name: v1
+      served: true
+      storage: false
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - name: Ready
+          jsonPath: .status.conditions[?(@.type=="Programmed")].status
+          type: string
+          description: Current status of this custom resource
+        - name: Message
+          jsonPath: .status.conditions[?(@.type=="Programmed")].message
+          type: string
+          description: Message describing status of this custom resource
+        - name: Age
+          jsonPath: .metadata.creationTimestamp
+          type: date
+          description: Age of this custom resource
+      schema:
+        openAPIV3Schema:
+          type: object
+          properties:
+            status:
+              type: object
+              properties:
+                conditions:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      type:
+                        description: Current status of this custom resource
+                        type: string
+                      status:
+                        description: Status of the current condition
+                        type: string
+                      observedGeneration:
+                        type: integer
+                        format: int32
+                        default: 0
+                      reason:
+                        description: reason for the condition status
+                        type: string
+                      message:
+                        description: Message describing status of this custom resource
+                        type: string
+                      lastTransitionTime:
+                        description: latest time when this condition was updated
+                        type: string
+                currentStatus:
+                  description: DEPRECATED Current status of this custom resource
+                  type: string
+                  enum: [DEPLOYING, WAITING, SUCCESS, FAILED]
+                message:
+                  description: DEPRECATED Message describing status of this custom resource
+                  type: string
+                generationId:
+                  description: DEPRECATED
+                  type: integer
+                  format: int32
+                  default: 0
+            spec: 
+              type: object
+              properties:
+                name:
+                  type: string
+                  description: Specifies the user defined name for the log profile. This name is used to identify and reference the log profile configuration within the system.
+                  pattern: "^[0-9a-zA-Z._-]*$"
+                  default: ""
+                  minLength: 0
+                  maxLength: 255
+                publisher:
+                  type: string
+                  description: Specifies the name of the log publisher used for logging events. The publisher defines where and how log messages are sent and processed.
+                  pattern: "^[0-9a-zA-Z._-]*$"
+                  default: ""
+                  minLength: 0
+                  maxLength: 255
+                nat:
+                  type: object
+                  description: >
+                    Specifies the Network Address Translation (NAT) logging configuration. This includes settings for enabling NAT logging, LSN legacy mode, subscriber ID logging, rate limiting, and publisher name.
+                  default: {}
+                  properties:
+                    enabled:
+                      type: boolean
+                      description: Specifies to enable or disable the Network Address Translation (NAT) logging feature.
+                      enum: [true, false]
+                      default: false 
+                    lsnLegacyMode:
+                      type: boolean
+                      description: >
+                        Specifies the LSN Legacy Mode that allows you to use the legacy CGNAT/LSN logging facility instead of the new Firewall NAT logging capability. Compared to Firewall NAT logging, LSN Legacy Mode is very limited
+                      enum: [true, false]
+                      default: false
+                    logSubscriberID:
+                      type: boolean
+                      description: Logs the subscriber ID associated with a subscriber IP address.
+                      enum: [true, false]
+                      default: false
+                    aggregateRateLimit:
+                      type: integer
+                      description: >
+                        Specifies a rate limit for all combined Network Address Translation log messages per second. Beyond this rate limit, log messages are not logged until the threshold drops below the specified rate.
+                      default: 4294967295
+                      minimum: 0
+                      maximum: 4294967295
+                    publisher:
+                      type: string
+                      description: Specifies the name of the log publisher used for logging Network Address Translation events.
+                      pattern: "^[0-9a-zA-Z._-]*$"
+                      default: ""
+                      minLength: 0
+                      maxLength: 255
+                    outbound:
+                      type: object
+                      description: >
+                        Generates event log entries at start and end of the translation event for a NAT client. Triggered when the outbound session is created or outbound session is freed.
+                      default: {}
+                      properties:
+                        start:
+                          type: object
+                          description: >
+                            Generates event log entries at start of the translation event for a NAT client. Triggered when the outbound session is created.
+                          allOf:
+                            - oneOf:
+                              - properties:
+                                  formatType:
+                                    enum: ["field-list"]
+                                  fieldList:
+                                    properties:
+                                      items:
+                                        minItems: 1
+                                  userDefinedFieldList:
+                                    maxLength: 0
+                              - properties:
+                                  formatType:
+                                    enum: ["user-defined"]
+                                  userDefinedFieldList:
+                                    minLength: 1
+                                  fieldList:
+                                    properties:
+                                      items:
+                                        maxItems: 0
+                              - properties:
+                                  formatType:
+                                    enum: ["none"]
+                                  userDefinedFieldList:
+                                    maxLength: 0
+                                  fieldList:
+                                    properties:
+                                      items:
+                                        maxItems: 0
+                          default: {formatType: "none"}
+                          properties:
+                            mode:
+                              type: string
+                              description: >
+                                Specifies the mode for the outbound session to start logging. 
+                              default: "enabled"
+                              enum: ["disabled", "enabled", "backup"]
+                            includeDestAddrPort:
+                              type: boolean
+                              description: >
+                                Specifies whether to include the Destination address and port information in the logs when outbound session start mode is enabled.
+                              enum: [true, false]
+                              default: true
+                            ratelimit:
+                              type: integer
+                              description: >
+                                Specifies a rate limit for outbound NAT log messages per second. Beyond this rate limit, log messages are not logged until the threshold drops below the specified rate.
+                              default: 4294967295
+                              minimum: 0
+                              maximum: 4294967295
+                            formatType:
+                              type: string
+                              description: >
+                                Specifies the format type for the outbound NAT log messages.
+                              default: "none"
+                              enum: ["none", "field-list", "user-defined"]
+                            fieldList:
+                              type: object
+                              description: >
+                                Specifies the field list for the outbound NAT log messages.
+                              default: {}
+                              properties:
+                                items:
+                                  type: array
+                                  description: >
+                                    Specifies the fields to be included in the outbound NAT log messages.
+                                  default: []
+                                  items:
+                                    type: string
+                                    description: >
+                                      Specifies the fields to be included in the outbound NAT log messages.
+                                    enum: ["action", "bigip_hostname", "date_time", "management_ip_address", "context_name", "dest_ip", "dest_port", "event_name", "protocol", "route_domain", "src_ip", "src_port", "sub_id", "timestamp", "translated_dest_ip", "translated_dest_port", "translated_route_domain", "translated_src_ip", "translated_src_port", ""]
+                                    default: ""
+                                delimiter:
+                                  type: string
+                                  description: >
+                                    Specifies the delimiter used to separate fields in the log message.
+                                  default: ","
+                                  pattern: "^[^$]+$"
+                                  minLength: 1
+                                  maxLength: 2
+                            userDefinedFieldList:
+                              description: >
+                                Specifies user-defined field list for custom logging format. Input example format: ${timestamp},${event_name},${src_ip},${dst_ip} for customized log message structure.
+                              type: string
+                              pattern: ^([^$]|(\$\{(pem_subscriber_id|action|bigip_hostname|date_time|management_ip_address|context_name|dest_ip|dest_port|event_name|protocol|route_domain|src_ip|src_port|sub_id|timestamp|translated_dest_ip|translated_dest_port|translated_route_domain|translated_src_ip|translated_src_port)\}))*$
+                              default: ""
+                              minLength: 0
+                              maxLength: 1024
+                        end:
+                          type: object
+                          description: >
+                            Generates event log entries at end of translation event for a NAT client. Triggered when the outbound session is freed.
+                          allOf:
+                            - oneOf:
+                              - properties:
+                                  formatType:
+                                    enum: ["field-list"]
+                                  fieldList:
+                                    properties:
+                                      items:
+                                        minItems: 1
+                                  userDefinedFieldList:
+                                    maxLength: 0
+                              - properties:
+                                  formatType:
+                                    enum: ["user-defined"]
+                                  userDefinedFieldList:
+                                    minLength: 1
+                                  fieldList:
+                                    properties:
+                                      items:
+                                        maxItems: 0
+                              - properties:
+                                  formatType:
+                                    enum: ["none"]
+                                  userDefinedFieldList:
+                                    maxLength: 0
+                                  fieldList:
+                                    properties:
+                                      items:
+                                        maxItems: 0
+                          default: {formatType: "none"}
+                          properties:
+                            mode:
+                              type: string
+                              description: >
+                                Specifies the mode for outbound session end logging. Options include disabled, enabled, or backup.
+                              default: "enabled"
+                              enum: ["disabled", "enabled", "backup"]
+                            includeDestAddrPort:
+                              type: boolean
+                              description: >
+                                Including the Destination address and port information in the 
+                                logs when outbound session end mode is enabled.
+                              enum: [true, false]
+                              default: true
+                            ratelimit:
+                              type: integer
+                              description: >
+                                Specifies a rate limit for outbound NAT log messages per second. Beyond this rate limit, log messages are not logged until the threshold drops below the specified rate.
+                              default: 4294967295
+                              minimum: 0
+                              maximum: 4294967295
+                            formatType:
+                              type: string
+                              description: >
+                                Specifies the format type for the outbound NAT log messages.
+                              default: "none"
+                              enum: ["none", "field-list", "user-defined"]
+                            fieldList:
+                              type: object
+                              description: >
+                                Specifies the field list for the outbound NAT log messages.
+                              default: {}
+                              properties:
+                                items:
+                                  type: array
+                                  description: >
+                                    Specifies the fields to be included in the outbound NAT log messages.
+                                  items:
+                                    type: string
+                                    description: >
+                                      Specifies the fields to be included in the outbound NAT log messages.
+                                    enum: ["action", "bigip_hostname", "date_time", "management_ip_address", "context_name", "dest_ip", "dest_port", "duration", "event_name", "protocol", "route_domain", "src_ip", "src_port", "sub_id", "timestamp", "translated_dest_ip", "translated_dest_port", "translated_route_domain", "translated_src_ip", "translated_src_port", ""]
+                                    default: ""
+                                  default: []
+                                delimiter:
+                                  type: string
+                                  description: >
+                                    Specifies the delimiter used to separate fields in the log message.
+                                  pattern: "^[^$]+$"
+                                  default: ","
+                                  minLength: 1
+                                  maxLength: 2
+                            userDefinedFieldList:
+                              description: >
+                                Specifies user-defined field list for custom logging format. Input example format: ${timestamp},${event_name},${src_ip},${dst_ip} for customized log message structure.
+                              type: string
+                              pattern: ^([^$]|(\$\{(pem_subscriber_id|action|bigip_hostname|date_time|management_ip_address|context_name|dest_ip|dest_port|duration|event_name|protocol|route_domain|src_ip|src_port|sub_id|timestamp|translated_dest_ip|translated_dest_port|translated_route_domain|translated_src_ip|translated_src_port)\}))*$
+                              default: ""
+                              minLength: 0
+                              maxLength: 1024
+                    inbound:
+                      type: object
+                      description: >
+                        Generates event log entries at the start and end of the incoming connection event for a translated endpoint. Triggered when inbound session is created or inboud session is freed.
+                      default: {}
+                      properties:
+                        start:
+                          type: object
+                          description: >
+                            Generates event log entries at the start of the incoming connection event for a translated endpoint. Triggered when inbound session is created.
+                          allOf:
+                            - oneOf:
+                              - properties:
+                                  formatType:
+                                    enum: ["field-list"]
+                                  fieldList:
+                                    properties:
+                                      items:
+                                        minItems: 1
+                                  userDefinedFieldList:
+                                    maxLength: 0
+                              - properties:
+                                  formatType:
+                                    enum: ["user-defined"]
+                                  userDefinedFieldList:
+                                    minLength: 1
+                                  fieldList:
+                                    properties:
+                                      items:
+                                        maxItems: 0
+                              - properties:
+                                  formatType:
+                                    enum: ["none"]
+                                  userDefinedFieldList:
+                                    maxLength: 0
+                                  fieldList:
+                                    properties:
+                                      items:
+                                        maxItems: 0
+                          default: {formatType: "none"}
+                          properties:
+                            mode:
+                              type: string
+                              description: Specifies the mode for inbound session start logging. This controls whether logging is enabled, disabled, or set to backup mode.
+                              default: "enabled"
+                              enum: ["disabled", "enabled", "backup"]
+                            ratelimit:
+                              type: integer
+                              description: Specifies the rate limit for inbound NAT log messages per second. Beyond this rate limit, messages are not logged until the threshold drops.
+                              default: 4294967295
+                              minimum: 0
+                              maximum: 4294967295
+                            formatType:
+                              type: string
+                              description: Specifies the format type for inbound NAT log messages. This determines how the log messages are structured and formatted.
+                              default: "none"
+                              enum: ["none", "field-list", "user-defined"]
+                            fieldList:
+                              type: object
+                              description: Specifies the field list configuration for inbound NAT log messages. This defines which fields are included in the log output.
+                              default: {}
+                              properties:
+                                items:
+                                  type: array
+                                  description: Specifies the individual fields to be included in the inbound NAT log messages for detailed logging information.
+                                  default: []
+                                  items:
+                                    type: string
+                                    description: Specifies a single field name to be included in the inbound NAT log messages for tracking specific data.
+                                    enum: ["action", "bigip_hostname", "date_time", "management_ip_address", "context_name", "dest_ip", "dest_port", "event_name", "protocol", "route_domain", "src_ip", "src_port", "sub_id", "timestamp", "translated_dest_ip", "translated_dest_port", "translated_route_domain", "translated_src_ip", "translated_src_port", ""]
+                                    default: ""
+                                delimiter:
+                                  type: string
+                                  description: Specifies the delimiter character used to separate fields in the log message output for proper formatting.
+                                  default: ","
+                                  pattern: "^[^$]+$"
+                                  minLength: 1
+                                  maxLength: 2
+                            userDefinedFieldList:
+                              description: >
+                                Specifies user-defined field list for custom logging format. Input example format: ${timestamp},${event_name},${src_ip},${dst_ip} for customized log message structure.
+                              type: string
+                              pattern: ^([^$]|(\$\{(pem_subscriber_id|action|bigip_hostname|date_time|management_ip_address|context_name|dest_ip|dest_port|event_name|protocol|route_domain|src_ip|src_port|sub_id|timestamp|translated_dest_ip|translated_dest_port|translated_route_domain|translated_src_ip|translated_src_port)\}))*$
+                              default: ""
+                              minLength: 0
+                              maxLength: 1024
+                        end:
+                          type: object
+                          description: >
+                            Generates event log entries at the end of the incoming connection event for a translated endpoint. Triggered when the inbound session is freed. 
+                          allOf:
+                            - oneOf:
+                              - properties:
+                                  formatType:
+                                    enum: ["field-list"]
+                                  fieldList:
+                                    properties:
+                                      items:
+                                        minItems: 1
+                                  userDefinedFieldList:
+                                    maxLength: 0
+                              - properties:
+                                  formatType:
+                                    enum: ["user-defined"]
+                                  userDefinedFieldList:
+                                    minLength: 1
+                                  fieldList:
+                                    properties:
+                                      items:
+                                        maxItems: 0
+                              - properties:
+                                  formatType:
+                                    enum: ["none"]
+                                  userDefinedFieldList:
+                                    maxLength: 0
+                                  fieldList:
+                                    properties:
+                                      items:
+                                        maxItems: 0
+                          default: {formatType: "none"}
+                          properties:
+                            mode:
+                              type: string
+                              description: Specifies the mode for inbound session end logging. This controls whether logging is enabled, disabled, or set to backup mode.
+                              default: "enabled"
+                              enum: ["disabled", "enabled", "backup"]
+                            ratelimit:
+                              type: integer
+                              description: Specifies the rate limit for inbound NAT end log messages per second. Beyond this rate limit, messages are not logged until threshold drops.
+                              default: 4294967295
+                              minimum: 0
+                              maximum: 4294967295
+                            formatType:
+                              type: string
+                              description: Specifies the format type for inbound NAT end log messages. This determines how the log messages are structured and formatted.
+                              default: "none"
+                              enum: ["none", "field-list", "user-defined"]
+                            fieldList:
+                              type: object
+                              description: Specifies the field list configuration for inbound NAT end log messages. This defines which fields are included in the log output.
+                              default: {}
+                              properties:
+                                items:
+                                  type: array
+                                  description: Specifies the individual fields to be included in the inbound NAT end log messages for detailed logging information.
+                                  default: []
+                                  items:
+                                    type: string
+                                    description: Specifies a single field name to be included in the inbound NAT end log messages for tracking specific data.
+                                    enum: ["action", "bigip_hostname", "date_time", "management_ip_address", "context_name", "dest_ip", "dest_port", "duration", "event_name", "protocol", "route_domain", "src_ip", "src_port", "sub_id", "timestamp", "translated_dest_ip", "translated_dest_port", "translated_route_domain", "translated_src_ip", "translated_src_port", ""]
+                                    default: ""
+                                delimiter:
+                                  type: string
+                                  description: Specifies the delimiter character used to separate fields in the log message output for proper formatting.
+                                  pattern: "^[^$]+$"
+                                  default: ","
+                                  minLength: 1
+                                  maxLength: 2
+                            userDefinedFieldList:
+                              description: >
+                                Specifies user-defined field list for custom logging format. Input example format: ${timestamp},${event_name},${src_ip},${dst_ip} for customized log message structure.
+                              type: string
+                              pattern: ^([^$]|(\$\{(pem_subscriber_id|action|bigip_hostname|date_time|management_ip_address|context_name|dest_ip|dest_port|duration|event_name|protocol|route_domain|src_ip|src_port|sub_id|timestamp|translated_dest_ip|translated_dest_port|translated_route_domain|translated_src_ip|translated_src_port)\}))*$
+                              default: ""
+                              minLength: 0
+                              maxLength: 1024
+                    quotaExceeded:
+                      type: object
+                      description: Specifies the logging configuration for NAT quota exceeded events. This section controls how quota exceeded events are logged and formatted.
+                      allOf:
+                        - oneOf:
+                          - properties:
+                              formatType:
+                                enum: ["field-list"]
+                              fieldList:
+                                properties:
+                                  items:
+                                    minItems: 1
+                              userDefinedFieldList:
+                                maxLength: 0
+                          - properties:
+                              formatType:
+                                enum: ["user-defined"]
+                              userDefinedFieldList:
+                                minLength: 1
+                              fieldList:
+                                properties:
+                                  items:
+                                    maxItems: 0
+                          - properties:
+                              formatType:
+                                enum: ["none"]
+                              userDefinedFieldList:
+                                maxLength: 0
+                              fieldList:
+                                properties:
+                                  items:
+                                    maxItems: 0
+                      default: {formatType: "none"}
+                      properties:
+                        mode:
+                          type: string
+                          description: Specifies the mode for quota exceeded logging. This controls whether logging is enabled, disabled, or set to backup mode.
+                          default: "enabled"
+                          enum: ["disabled", "enabled", "backup"]
+                        ratelimit:
+                          type: integer
+                          description: Specifies the rate limit for quota exceeded log messages per second. Beyond this rate limit, messages are not logged until threshold drops.
+                          default: 4294967295
+                          minimum: 0
+                          maximum: 4294967295
+                        formatType:
+                          type: string
+                          description: Specifies the format type for quota exceeded log messages. This determines how the log messages are structured and formatted.
+                          default: "none"
+                          enum: ["none", "field-list", "user-defined"]
+                        fieldList:
+                          type: object
+                          description: Specifies the field list configuration for quota exceeded log messages. This defines which fields are included in the log output.
+                          default: {}
+                          properties:
+                            items:
+                              type: array
+                              description: Specifies the individual fields to be included in the quota exceeded log messages for detailed logging information.
+                              items:
+                                type: string
+                                description: Specifies a single field name to be included in the quota exceeded log messages for tracking specific data.
+                                enum: ["action", "bigip_hostname", "date_time", "management_ip_address", "context_name", "dest_ip", "dest_port", "event_name", "protocol", "route_domain", "src_ip", "src_port", "sub_id", "timestamp", "translation_error", "translation_object", ""]
+                                default: ""
+                              default: []
+                            delimiter:
+                              type: string
+                              description: Specifies the delimiter character used to separate fields in the log message output for proper formatting.
+                              pattern: "^[^$]+$"
+                              default: ","
+                              minLength: 1
+                              maxLength: 2
+                        userDefinedFieldList:
+                          description: >
+                            Specifies user-defined field list for custom logging format. Input example format: ${timestamp},${event_name},${src_ip},${dst_ip} for customized log message structure.
+                          type: string
+                          pattern: ^([^$]|(\$\{(pem_subscriber_id|bigip_hostname|management_ip_address|context_name|dest_ip|dest_port|event_name|protocol|route_domain|src_ip|src_port|sub_id|timestamp|translation_error|translation_object|date_time|action)\}))*$
+                          default: ""
+                          minLength: 0
+                          maxLength: 1024
+                    errors:
+                      type: object
+                      description: Specifies the logging configuration for NAT error events. This section controls how error events are logged and formatted.
+                      allOf:
+                        - oneOf:
+                          - properties:
+                              formatType:
+                                enum: ["field-list"]
+                              fieldList:
+                                properties:
+                                  items:
+                                    minItems: 1
+                              userDefinedFieldList:
+                                maxLength: 0
+                          - properties:
+                              formatType:
+                                enum: ["user-defined"]
+                              userDefinedFieldList:
+                                minLength: 1
+                              fieldList:
+                                properties:
+                                  items:
+                                    maxItems: 0
+                          - properties:
+                              formatType:
+                                enum: ["none"]
+                              userDefinedFieldList:
+                                maxLength: 0
+                              fieldList:
+                                properties:
+                                  items:
+                                    maxItems: 0
+                      default: {formatType: "none"}
+                      properties:
+                        mode:
+                          type: string
+                          description: Specifies the mode for error logging. This controls whether logging is enabled, disabled, or set to backup mode.
+                          default: "enabled"
+                          enum: ["disabled", "enabled", "backup"]
+                        ratelimit:
+                          type: integer
+                          description: Specifies the rate limit for error log messages per second. Beyond this rate limit, messages are not logged until threshold drops.
+                          default: 4294967295
+                          minimum: 0
+                          maximum: 4294967295
+                        formatType:
+                          type: string
+                          description: Specifies the format type for error log messages. This determines how the log messages are structured and formatted.
+                          default: "none"
+                          enum: ["none", "field-list", "user-defined"]
+                        fieldList:
+                          type: object
+                          description: Specifies the field list configuration for error log messages. This defines which fields are included in the log output.
+                          default: {}
+                          properties:
+                            items:
+                              type: array
+                              description: Specifies the individual fields to be included in the error log messages for detailed logging information.
+                              items:
+                                type: string
+                                description: Specifies a single field name to be included in the error log messages for tracking specific data.
+                                enum: ["action", "bigip_hostname", "date_time", "management_ip_address", "context_name", "dest_ip", "dest_port", "event_name", "protocol", "route_domain", "src_ip", "src_port", "sub_id", "timestamp", "translation_error", "translation_object", ""]
+                                default: ""
+                              default: []
+                            delimiter:
+                              type: string
+                              description: Specifies the delimiter character used to separate fields in the log message output for proper formatting.
+                              pattern: "^[^$]+$"
+                              default: ","
+                              minLength: 1
+                              maxLength: 2
+                        userDefinedFieldList:
+                          description: >
+                            Specifies user-defined field list for custom logging format. Input example format: ${timestamp},${event_name},${src_ip},${dst_ip} for customized log message structure.
+                          pattern: ^([^$]|(\$\{(pem_subscriber_id|action|bigip_hostname|date_time|management_ip_address|context_name|dest_ip|dest_port|event_name|protocol|route_domain|src_ip|src_port|sub_id|timestamp|translation_error|translation_object)\}))*$
+                          type: string
+                          default: ""
+                          minLength: 0
+                          maxLength: 1024
+                firewall:
+                  type: object
+                  description: Specifies the firewall logging configuration. This section controls various firewall-related logging features including network events, port misuse, IP intelligence, and traffic statistics.
+                  default: {}
+                  properties:
+                    enabled:
+                      type: boolean
+                      description: Specifies whether to enable or disable firewall logging. When enabled, firewall events will be logged according to the configured settings.
+                      enum: [true, false]
+                      default: false
+                    flowspec:
+                      type: object
+                      description: Specifies the configuration for logging Flowspec events. Flowspec is a BGP extension that allows for flow-based traffic filtering and rate limiting.
+                      default: {}
+                      properties:
+                        publisher:
+                          type: string
+                          description: >
+                            Specifies the name of the log publisher used for logging Firewall Flowspec events.
+                          pattern: "^[0-9a-zA-Z._-]*$"
+                          default: ""
+                          minLength: 0
+                          maxLength: 255
+                    ipIntelligence:
+                      type: object
+                      description: Specifies the configuration for logging IP Intelligence events. IP Intelligence provides threat detection based on IP reputation and geographic location.
+                      default: {}
+                      properties:
+                        publisher:
+                          type: string
+                          description: >
+                            Specifies the name of the log publisher used for logging IP Intelligence events.
+                          pattern: "^[0-9a-zA-Z._-]*$"
+                          default: ""
+                          minLength: 0
+                          maxLength: 255
+                        geo:
+                          type: boolean
+                          description: >
+                            Enables or disables logging of the geo location for IP intelligence shun events.
+                          enum: [true, false]
+                          default: true
+                        rtbh:
+                          type: boolean
+                          description: >
+                            Enables or disables logging of the Remote Triggered Black Hole (RTBH) events. RTBH filtering drops undesirable traffic before it enters a protected network.
+                          enum: [true, false]
+                          default: true
+                        scrubber:
+                          type: boolean
+                          description: >
+                            Enables or disables logging of IP intelligence scrubber events. Scrubber events indicate when traffic is being processed by traffic scrubbing services.
+                          enum: [true, false]
+                          default: true
+                        shun:
+                          type: boolean
+                          description: >
+                            Enables or disables logging of IP intelligence shun events. Shun events occur when traffic from suspicious IP addresses is blocked.
+                          enum: [true, false]
+                          default: true
+                        translation:
+                          type: boolean
+                          description: >
+                            Enables or disables logging of IP intelligence translation events. Translation events relate to address translation in network processing.
+                          enum: [true, false]
+                          default: false
+                        aggregateRate:
+                          type: integer
+                          description: >
+                            Specifies a rate limit for all combined IP Intelligence log messages per second. Beyond this rate limit, log messages are not logged until the threshold drops below the specified rate.
+                          default: 4294967295 
+                          minimum: 0
+                          maximum: 4294967295
+                    trafficStats:
+                      type: object
+                      description: >
+                        Enables or disables logging of the number of active flows on the client side. The number of flows is logged globally, per virtual server and per route domain periodically if the number of active flows increases or decreases.
+                      default: {}
+                      properties:
+                        activeFlows:
+                          type: boolean
+                          description: >
+                            Enables or disables logging of the number of active flows on the client side.
+                          enum: [true, false]
+                          default: true
+                        reapedFlows:
+                          type: boolean
+                          description: >
+                            Enables or disables logging of the number of reaped flows on the client side. The number of flows is logged globally, per virtual server and per route domain periodically if the number of active flows increases or decreases.
+                          enum: [true, false]
+                          default: true
+                        missedFlows:
+                          type: boolean
+                          description: >
+                            Enables or disables logging of the number of TCP packets (non SYN/ACK) that were dropped because the flow table lookup failed. The number of packets is logged globally,  and per route domain periodically.
+                          enum: [true, false]
+                          default: true
+                        synCookies:
+                          type: boolean
+                          description: >
+                            Enables or disables the logging of the number of syncookies generated, accepted, and rejected globally  and per virtual server. These log messages are generated periodically. The default is false.
+                          enum: [true, false]
+                          default: true
+                        syncookiesWhitelist:
+                          type: boolean
+                          description: >
+                            Enables and disables logging of the number of syncookies whitelist hits, accepted and rejected globally and per virtual server. These log messages are generated periodically. The default is false.
+                          enum: [true, false]
+                          default: true
+                        publisher:
+                          type: string
+                          description: >
+                            Specifies the name of the log publisher to use to log traffic statistics
+                          pattern: "^[0-9a-zA-Z._-]*$"
+                          default: ""
+                          minLength: 0
+                          maxLength: 255
+                    portMisuse:
+                      type: object
+                      description: Specifies the configuration for logging port misuse events. Port misuse detection helps identify when ports are being used for unauthorized or suspicious activities.
+                      default: {}
+                      properties:
+                        publisher:
+                          type: string
+                          description: >
+                            Specifies the name of the log publisher used for logging port misuse events.
+                          pattern: "^[0-9a-zA-Z._-]*$"
+                          default: ""
+                          maxLength: 255
+                        aggregateRate:
+                          type: integer
+                          description: >
+                            Specifies a rate limit for all combined port misuse log messages per second. Beyond this rate limit, log messages are not logged until the threshold drops below the specified rate.
+                          default: 4294967295
+                          minimum: 0
+                          maximum: 4294967295
+                    network:
+                      type: object
+                      description: Specifies the configuration for logging network firewall events. This includes ACL matches, IP errors, TCP events, and various network-related logging settings.
+                      default: {}
+                      properties:
+                        publisher:
+                          type: string
+                          description: >
+                            Specifies the name of the log publisher used for logging network events.
+                          pattern: "^[0-9a-zA-Z._-]*$"
+                          default: ""
+                          maxLength: 255
+                        aggregateRate:
+                          type: integer
+                          description: >
+                            Specifies a rate limit for all combined network log messages per second. Beyond this rate limit, log messages are not logged until the threshold drops below the specified rate.
+                          default: 4294967295
+                          minimum: 0
+                          maximum: 4294967295
+                        events:
+                          type: object
+                          description: >
+                            Specifies the network events to be logged. The default is to log all events.
+                          default: {}
+                          properties:
+                            aclMatchAccept:
+                              type: boolean
+                              description: >
+                                Enables or disables the logging of packets that match ACL rules configured with the actions Accept or Accept Decisively.
+                              enum: [true, false]
+                              default: true
+                            aclMatchDrop:
+                              type: boolean
+                              description: >
+                                Enables or disables the logging of packets that match ACL rules configured with the action Drop.
+                              enum: [true, false]
+                              default: true
+                            aclMatchReject:
+                              type: boolean
+                              description: >
+                                Enables or disables the logging of packets that match ACL rules configured with the action Reject.
+                              enum: [true, false]
+                              default: true
+                            ipErrors:
+                              type: boolean
+                              description: >
+                                Specifies to enable or disable the logging of IP error packets.
+                              enum: [true, false]
+                              default: true
+                            tcpErrors:
+                              type: boolean
+                              description: >
+                                Specifies to enable or disable the logging of TCP error packets.
+                              enum: [true, false]
+                              default: true
+                            tcpEvents:
+                              type: boolean
+                              description: >
+                                Specifies to enable or disable the logging of TCP events.
+                              enum: [true, false]
+                              default: false
+                            translationFields:
+                              type: boolean
+                              description: >
+                                Specifies to enable or disable the logging of translation fields in network log messages.
+                              enum: [true, false]
+                              default: false
+                            userAlways:
+                              type: boolean
+                              description: >
+                                Specifies to enable or disable the logging of user information in network log messages.
+                              enum: [true, false]
+                              default: false
+                            geoAlways:
+                              type: boolean
+                              description: >
+                                Enables or disables the logging of Geographic IP location information fields in ACL match and TCP logging. Geographic information includes the country code of Source Address and Destination Address.
+                              enum: [true, false]
+                              default: false
+                            uuidField:   
+                              type: boolean
+                              description: >
+                                Enables or disables the logging of the ACL rule UUID field in ACL match and ACL match and TCP logging. If the acl_rule_uuid field is explicitly specified in field-list or user-defined formats, the UUID value is logged regardless of the state of this option.
+                              enum: [true, false]
+                              default: false
+                            aclToBoxDeny:
+                              type: boolean
+                              description: >
+                               Enables or disables the logging of traffic that is coming to management IP address. If drop or reset log is already enabled, enabling this  field creates one more log.
+                              enum: [true, false]
+                              default: false
+                        ratelimit:
+                          type: object
+                          description: Specifies the rate limits for different types of network events. These limits control how many log messages per second are generated for each event type.
+                          default: {}
+                          properties:
+                            aclMatchAccept:
+                              type: integer
+                              description: >
+                                Rate limit for the logging of packets that match ACL rules configured with the actions Accept or Accept Decisively.
+                              default: 4294967295
+                              minimum: 0
+                              maximum: 4294967295
+                            aclMatchDrop:
+                              type: integer
+                              description: >
+                                Rate limit for the logging of packets that match ACL rules configured with the action Drop.
+                              default: 4294967295
+                              minimum: 0
+                              maximum: 4294967295
+                            aclMatchReject:
+                              type: integer
+                              description: >
+                                Rate limit for the logging of packets that match ACL rules configured with the action Reject.
+                              default: 4294967295
+                              minimum: 0
+                              maximum: 4294967295
+                            ipErrors:
+                              type: integer
+                              description: >
+                                Specifies the rate limit for the logging of IP error packets.
+                              default: 4294967295
+                              minimum: 0
+                              maximum: 4294967295
+                            tcpErrors:
+                              type: integer
+                              description: >
+                                Specifies the rate limit for the logging of TCP error packets.                  
+                              default: 4294967295
+                              minimum: 0
+                              maximum: 4294967295
+                            tcpEvents:
+                              type: integer
+                              description: >
+                                Specifies the rate limit for the logging of TCP events.
+                              default: 4294967295
+                              minimum: 0
+                              maximum: 4294967295
+                        format:
+                          type: object
+                          description: >
+                            Specifies the format for network log messages. The default is "none", which means no specific format is applied. 
+                          allOf:
+                            - oneOf:
+                              - properties:
+                                  type:
+                                    enum: ["field-list"]
+                                  networkFieldList:
+                                    properties:
+                                      items:
+                                        minItems: 1
+                                  userDefinedFieldList:
+                                    maxLength: 0
+                              - properties:
+                                  type:
+                                    enum: ["user-defined"]
+                                  userDefinedFieldList:
+                                    minLength: 1
+                                  networkFieldList:
+                                    properties:
+                                      items:
+                                        maxItems: 0
+                              - properties:
+                                  type:
+                                    enum: ["none"]
+                                  userDefinedFieldList:
+                                    maxLength: 0
+                                  networkFieldList:
+                                    properties:
+                                      items:
+                                        maxItems: 0
+                          default: {type: "none"}
+                          properties:
+                            type:
+                              type: string
+                              description: Specifies the format type for network log messages. This determines how the log messages are structured and formatted.
+                              default: "none"
+                              enum: ["none", "field-list", "user-defined"]
+                            userDefinedFieldList:
+                              type: string
+                              description: >
+                                Specifies user-defined field list for custom network logging format. Input example format: ${date_time},${protocol},${src_ip},${dst_ip} for customized log message structure.
+                              pattern: ^([^$]|(\$\{(pem_subscriber_id|action|bigip_hostname|date_time|management_ip_address|acl_policy_name|context_name|dest_ip|dest_port|event_name|protocol|route_domain|src_ip|src_port|sub_id|timestamp|translated_dest_ip|translated_dest_port|translated_route_domain|translated_src_ip|translated_src_port)\}))*$
+                              default: ""
+                              minLength: 0
+                              maxLength: 1024
+                            networkFieldList:
+                              type: object
+                              description: Specifies the network field list configuration for network log messages. This defines which fields are included in the network log output.
+                              default: {}
+                              properties:
+                                delimiter:
+                                  type: string
+                                  description: Specifies the delimiter character used to separate fields in the network log message output for proper formatting.
+                                  default: ","
+                                  pattern: "^[^$]+$"
+                                  minLength: 1
+                                  maxLength: 2
+                                items:
+                                  type: array
+                                  description: Specifies the individual fields to be included in the network log messages for detailed logging information.
+                                  default: []
+                                  items:
+                                    type: string
+                                    description: Specifies a single field name to be included in the network log messages for tracking specific network data.
+                                    pattern: "^[a-z_]*$"
+                                    default: ""
+                                    minLength: 0
+                                    maxLength: 255
+                dns:
+                  type: object
+                  description: >
+                    DNS logging configuration settings. This object defines how DNS queries and responses
+                    are logged, including whether logging is turned on, the amount of detail recorded,
+                    and where the log messages are sent.
+                  default: {}
+                  properties:
+                    enabled:
+                      type: boolean
+                      description: Specifies whether to enable or disable DNS logging. When enabled, DNS query and response messages will be logged according to the configured settings.
+                      enum: [true, false]
+                      default: false
+                    description:
+                      type: string
+                      description: >
+                        Specifies a user defined description for the DNS logging configuration. This description helps identify and document the purpose of this DNS logging setup.
+                      pattern: '^[0-9a-zA-Z.\s,\/_-]*$'
+                      default: ""
+                      minLength: 0
+                      maxLength: 255
+                    queryLogging:
+                      type: boolean
+                      description: >
+                        Specifies whether to enable or disable logging of DNS query messages. When enabled, all DNS query requests will be logged.
+                      enum: [true, false]
+                      default: true
+                    responseLogging:
+                      type: boolean
+                      description: >
+                        Specifies whether to enable or disable logging of DNS response messages. When enabled, all DNS response messages will be logged.
+                      enum: [true, false]
+                      default: false
+                    completeAnswer:
+                      type: boolean
+                      description: >
+                        Specifies whether to include the complete answer section in the DNS response log messages. When enabled, full answer details are logged.
+                      enum: [true, false]
+                      default: true
+                    queryId:
+                      type: boolean
+                      description: >
+                        Specifies whether to include the query ID in the DNS query and response log messages.
+                        Query IDs help correlate requests with responses.
+                      enum: [true, false]
+                      default: false
+                    source:
+                      type: boolean
+                      description: Specifies whether the system logs the source (the BIG-IP system that receives the packet) in DNS query and response log messages.
+                      enum: [true, false]
+                      default: true
+                    timeStamp:
+                      type: boolean
+                      description: >
+                        Specifies whether to include the timestamp in the DNS query and response log messages.
+                        Timestamps provide temporal context for logged events.
+                      enum: [true, false]
+                      default: true
+                    view:
+                      type: boolean
+                      description: >
+                        Specifies whether to include the DNS view name in query log messages.
+                        A view determines which DNS data is served based on configurable matching criteria.
+                      enum: [true, false]
+                      default: true
+                    publisher:
+                      type: string
+                      description: >
+                        Specifies the name of the log publisher F5BigLogHslpub to be used for Protocol Inspection log messages.
+                      pattern: "^[0-9a-zA-Z._-]*$"
+                      default: ""
+                      minLength: 0
+                      maxLength: 255
+                protocolInspection:
+                  type: object
+                  description: Specifies the configuration for protocol inspection logging. Protocol inspection provides detailed analysis and logging of network protocols for security monitoring and troubleshooting purposes.
+                  default: {}
+                  properties:
+                    enabled:
+                      type: boolean
+                      description: Specifies whether to enable or disable protocol inspection logging. When enabled, protocol inspection events will be logged according to the configured settings.
+                      enum: [true, false]
+                      default: false
+                    publisher:
+                      type: string
+                      description: >
+                         Specifies the name of the log publisher F5BigLogHslpub to be used for ALG log messages.
+                      pattern: "^[0-9a-zA-Z._-]*$"
+                      default: ""
+                      maxLength: 255
+                    logPacket:
+                      type: boolean
+                      description: >
+                        Enable or disable logging of packet payload that matches the
+                        protocol inspection profile.
+                      enum: [true, false]
+                      default: false
+                algLogging:
+                  type: object
+                  description: Specifies the configuration for Application Layer Gateway (ALG) logging. ALG logging provides detailed information about application-specific protocol handling and connection management.
+                  default: {}
+                  properties:
+                    enabled:
+                      type: boolean
+                      description: >
+                        Enables the ALG logging feature. When enabled, ALG events and connection information will be logged according to the configured settings.
+                      default: false
+                      enum: [true, false]
+                    publisher:
+                      type: string
+                      description: >
+                        Name of the log publisher to be used for ALG log messages.
+                      pattern: "^[0-9a-zA-Z._-]*$"
+                      default: ""
+                      minLength: 0
+                      maxLength: 255
+                    csvFormat:
+                      type: boolean
+                      description: >
+                        Generates log entries in comma-separated-values (csv) format. When enabled, ALG log messages will be formatted as CSV for easier parsing and analysis.
+                      default: false
+                      enum: [true, false]
+                    dataChannel:
+                      type: object
+                      description: Specifies the configuration for logging ALG data channel events. Data channels are used for actual data transfer in protocols that separate control and data connections.
+                      default: {}
+                      properties:
+                        start:
+                          type: object
+                          description: Specifies the configuration for logging data channel start events. These events occur when a data channel connection is established.
+                          default: {}
+                          properties:
+                            mode:
+                              type: string
+                              default: "disabled"
+                              enum: ["disabled", "enabled"]
+                              description: >
+                                Generates event log entries at the start of data channel connection for an ALGclient.
+                                Triggered when the data channel connection is established.
+                            includeDestAddrPort:
+                              type: boolean
+                              enum: [true, false]
+                              default: false
+                              description: >
+                                Including the Destination address and port information in the 
+                                logs when data channel start mode is enabled.
+                        end:
+                          type: object
+                          description: Specifies the configuration for logging data channel end events. These events occur when a data channel connection is terminated.
+                          default: {}
+                          properties:
+                            mode:
+                              type: string
+                              default: "disabled"
+                              enum: ["disabled", "enabled"]
+                              description: >
+                                Generates event log entries at the end of data channel connection for an ALG client.
+                                Triggered when the data channel connection is freed.
+                            includeDestAddrPort:
+                              type: boolean
+                              enum: [true, false]
+                              default: false
+                              description: >
+                                Including the Destination address and port information in the 
+                                logs when data channel end mode is enabled.
+                    controlChannel:
+                      type: object
+                      description: Specifies the configuration for logging ALG control channel events. Control channels are used for command and control communication in protocols that separate control and data.
+                      default: {}
+                      properties:
+                        start:
+                          type: object
+                          description: Specifies the configuration for logging control channel start events. These events occur when a control channel connection is established.
+                          default: {}
+                          properties:
+                            mode:
+                              type: string
+                              default: "disabled"
+                              enum: ["disabled", "enabled"]
+                              description: >
+                                Generates event log entries at the start of control channel connection for an ALGclient.
+                                Triggered when the control channel connection is established
+                            includeDestAddrPort:
+                              type: boolean
+                              enum: [true, false]
+                              default: false
+                              description: >
+                                Including the Destination address and port information in the 
+                                logs when control channel start mode is enabled.
+                        end:
+                          type: object
+                          description: Specifies the configuration for logging control channel end events. These events occur when a control channel connection is terminated.
+                          default: {}
+                          properties:
+                            mode:
+                              type: string
+                              default: "disabled"
+                              enum: ["disabled", "enabled"]
+                              description: >
+                                Generates event log entries at the end of control channel connection for an ALGclient.
+                                Triggered when the control channel connection is freed.
+                            includeDestAddrPort:
+                              type: boolean
+                              enum: [true, false]
+                              default: false
+                              description: >
+                                Including the Destination address and port information in the 
+                                logs when control channel end mode is enabled.
+                pe:
+                  type: object
+                  description: Specifies the configuration for Policy Enforcement (PE) logging. PE logging provides detailed information about policy enforcement decisions and actions for traffic monitoring and compliance reporting.
+                  default: {"reportingType": "disabled"}
+                  oneOf:
+                    - properties:
+                        reportingType:
+                          enum: ["session-reporting"]
+                        reportingFields:
+                          items:
+                            enum: ["All", "Report ID", "Timestamp (s)", "Timestamp (ms)", "Record Type", "Subscriber ID", "Subscriber ID Type", "Application ID",
+                                   "Volume (Uplink)", "Volume (Downlink)", "Report Version", "3GPP Parameters", "Calling Station ID", "Called Station ID", "Last Record Sent (s)",
+                                   "Concurrent Flows", "New Flows", "Terminated Flows", "Total Transactions", "Successful Transactions", "Duration (s)", "Record Reason", "Gate Drop Count"]
+                    - properties:
+                        reportingType:
+                          enum: ["flow-reporting"]
+                        reportingFields:
+                          items:
+                            enum: ["All", "Report ID", "Timestamp (s)", "Timestamp (ms)", "Record Type", "Subscriber ID", "Subscriber ID Type", "Application ID",
+                                   "Volume (Uplink)", "Volume (Downlink)", "Report Version", "Source IP", "Source Port", "Destination IP", "Destination Port", "IP Protocol",
+                                   "URL Category ID", "Flow Start (s)", "Flow Start (ms)", "Flow Stop (s)", "Flow Stop (ms)", "Total Transactions", "Route Domain", "Vlan ID",
+                                   "Flow Duration (s)", "Flow Duration (ms)", "SNI", "Video Content Provider", "Video Resolution", "Video Bit Rate", "Handshake RTT"]
+                    - properties:
+                        reportingType:
+                          enum: ["disabled"]
+                  properties:
+                    reportingType:
+                      type: string
+                      description: Specifies the type of PE reporting to enable. This determines the format and content of policy enforcement reports generated by the system.
+                      enum: ["flow-reporting", "disabled"]
+                      default: "disabled"
+                    reportingFields:
+                      type: array
+                      description: Specifies the list of fields to include in PE reports. These fields determine what information is captured and reported for policy enforcement events.
+                      default: []
+                      items:
+                        type: string
+                        description: Specifies a single field name to be included in the PE reports for tracking specific policy enforcement data and metrics.
+                        enum: ["All", "Report ID", "Timestamp (s)", "Timestamp (ms)", "Record Type", "Subscriber ID", "Subscriber ID Type", "Application ID",
+                               "Volume (Uplink)", "Volume (Downlink)", "Report Version", "3GPP Parameters", "Calling Station ID", "Called Station ID", "Last Record Sent (s)",
+                               "Concurrent Flows", "New Flows", "Terminated Flows", "Total Transactions", "Successful Transactions", "Duration (s)", "Record Reason",
+                               "Gate Drop Count", "Source IP", "Source Port", "Destination IP", "Destination Port", "IP Protocol", "URL Category ID", "Flow Start (s)",
+                               "Flow Start (ms)", "Flow Stop (s)", "Flow Stop (ms)", "Total Transactions", "Route Domain", "Vlan ID", "Flow Duration (s)", "Flow Duration (ms)",
+                               "SNI", "Video Content Provider", "Video Resolution", "Video Bit Rate", "Handshake RTT"]
+                        default: "All"
+                    usageVolumeThreshold:
+                      type: object
+                      description: >
+                        Specifies the usage volume thresholds for generating PE reports. These thresholds determine when reports are triggered based on data volume usage patterns and limits.
+                      default: {}
+                      properties:
+                        downLink:
+                          type: integer
+                          description: Specifies the downlink data volume threshold in bytes for triggering PE reports. When this threshold is exceeded, a report will be generated.
+                          default: 0
+                          minimum: 0
+                          maximum: 4294967295
+                        upLink:
+                          type: integer
+                          description: Specifies the uplink data volume threshold in bytes for triggering PE reports. When this threshold is exceeded, a report will be generated.
+                          default: 0
+                          minimum: 0
+                          maximum: 4294967295
+                        total:
+                          type: integer
+                          description: Specifies the uplink and downlink total data volume threshold in bytes for triggering PE reports. When this threshold is exceeded, a report will be generated.
+                          default: 0
+                          minimum: 0
+                          maximum: 4294967295
+                    intervalThreshold:
+                      type: integer
+                      description: >
+                        Specifies the interval threshold in seconds for generating periodic reports. The default is 0, which means periodic reporting is disabled.
+                      default: 0
+                      minimum: 0
+                      maximum: 4294967295
+                    formatScript:
+                      type: string
+                      description: >
+                        Specifies the script to format the log messages. The script is executed on the BIG-IP system and can be used to customize the log message format.
+                      pattern: ^.*$
+                      default: ""
+                      minLength: 0
+                      maxLength: 65520
+                  required:
+                    - reportingType
+    - name: v2
+      served: true
+      storage: true
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - name: Ready
+          jsonPath: .status.conditions[?(@.type=="Programmed")].status
+          type: string
+          description: Current status of this custom resource
+        - name: Message
+          jsonPath: .status.conditions[?(@.type=="Programmed")].message
+          type: string
+          description: Message describing status of this custom resource
+        - name: Age
+          jsonPath: .metadata.creationTimestamp
+          type: date
+          description: Age of this custom resource
+      schema:
+        openAPIV3Schema:
+          type: object
+          properties:
+            status:
+              type: object
+              properties:
+                conditions:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      type:
+                        description: Current status of this custom resource
+                        type: string
+                      status:
+                        description: Status of the current condition
+                        type: string
+                      observedGeneration:
+                        type: integer
+                        format: int32
+                        default: 0
+                      reason:
+                        description: reason for the condition status
+                        type: string
+                      message:
+                        description: Message describing status of this custom resource
+                        type: string
+                      lastTransitionTime:
+                        description: latest time when this condition was updated
+                        type: string
+                currentStatus:
+                  description: DEPRECATED Current status of this custom resource
+                  type: string
+                  enum: [DEPLOYING, WAITING, SUCCESS, FAILED]
+                message:
+                  description: DEPRECATED Message describing status of this custom resource
+                  type: string
+                generationId:
+                  description: DEPRECATED
+                  type: integer
+                  format: int32
+                  default: 0
+            spec: 
+              type: object
+              properties:
+                name:
+                  type: string
+                  description: Specifies the user defined name for the log profile. This name is used to identify and reference the log profile configuration within the system.
+                  pattern: "^[0-9a-zA-Z._-]*$"
+                  default: ""
+                  minLength: 0
+                  maxLength: 255
+                publisher:
+                  type: string
+                  description: Specifies the name of the log publisher used for logging events. The publisher defines where and how log messages are sent and processed.
+                  pattern: "^[0-9a-zA-Z._-]*$"
+                  default: ""
+                  minLength: 0
+                  maxLength: 255
+                nat:
+                  type: object
+                  description: >
+                    Specifies the Network Address Translation (NAT) logging configuration. This includes settings for enabling NAT logging, LSN legacy mode, subscriber ID logging, rate limiting, and publisher name.
+                  default: {}
+                  properties:
+                    enabled:
+                      type: boolean
+                      description: Specifies to enable or disable the Network Address Translation (NAT) logging feature.
+                      enum: [true, false]
+                      default: false 
+                    lsnLegacyMode:
+                      type: boolean
+                      description: >
+                        Specifies the LSN Legacy Mode that allows you to use the legacy CGNAT/LSN logging facility instead of the new Firewall NAT logging capability. Compared to Firewall NAT logging, LSN Legacy Mode is very limited
+                      enum: [true, false]
+                      default: false
+                    logSubscriberID:
+                      type: boolean
+                      description: Logs the subscriber ID associated with a subscriber IP address.
+                      enum: [true, false]
+                      default: false
+                    aggregateRateLimit:
+                      type: integer
+                      description: >
+                        Specifies a rate limit for all combined Network Address Translation log messages per second. Beyond this rate limit, log messages are not logged until the threshold drops below the specified rate.
+                      default: 4294967295
+                      minimum: 0
+                      maximum: 4294967295
+                    publisher:
+                      type: string
+                      description: Specifies the name of the log publisher used for logging Network Address Translation events.
+                      pattern: "^[0-9a-zA-Z._-]*$"
+                      default: ""
+                      minLength: 0
+                      maxLength: 255
+                    outbound:
+                      type: object
+                      description: >
+                        Generates event log entries at start and end of the translation event for a NAT client. Triggered when the outbound session is created or outbound session is freed.
+                      default: {}
+                      properties:
+                        start:
+                          type: object
+                          description: >
+                            Generates event log entries at start of the translation event for a NAT client. Triggered when the outbound session is created.
+                          allOf:
+                            - oneOf:
+                              - properties:
+                                  formatType:
+                                    enum: ["field-list"]
+                                  fieldList:
+                                    properties:
+                                      items:
+                                        minItems: 1
+                                  userDefinedFieldList:
+                                    maxLength: 0
+                              - properties:
+                                  formatType:
+                                    enum: ["user-defined"]
+                                  userDefinedFieldList:
+                                    minLength: 1
+                                  fieldList:
+                                    properties:
+                                      items:
+                                        maxItems: 0
+                              - properties:
+                                  formatType:
+                                    enum: ["none"]
+                                  userDefinedFieldList:
+                                    maxLength: 0
+                                  fieldList:
+                                    properties:
+                                      items:
+                                        maxItems: 0
+                          default: {formatType: "none"}
+                          properties:
+                            mode:
+                              type: string
+                              description: >
+                                Specifies the mode for the outbound session to start logging. 
+                              default: "enabled"
+                              enum: ["disabled", "enabled", "backup"]
+                            includeDestAddrPort:
+                              type: boolean
+                              description: >
+                                Specifies whether to include the Destination address and port information in the logs when outbound session start mode is enabled.
+                              enum: [true, false]
+                              default: true
+                            ratelimit:
+                              type: integer
+                              description: >
+                                Specifies a rate limit for outbound NAT log messages per second. Beyond this rate limit, log messages are not logged until the threshold drops below the specified rate.
+                              default: 4294967295
+                              minimum: 0
+                              maximum: 4294967295
+                            formatType:
+                              type: string
+                              description: >
+                                Specifies the format type for the outbound NAT log messages.
+                              default: "none"
+                              enum: ["none", "field-list", "user-defined"]
+                            fieldList:
+                              type: object
+                              description: >
+                                Specifies the field list for the outbound NAT log messages.
+                              default: {}
+                              properties:
+                                items:
+                                  type: array
+                                  description: >
+                                    Specifies the fields to be included in the outbound NAT log messages.
+                                  default: []
+                                  items:
+                                    type: string
+                                    description: >
+                                      Specifies the fields to be included in the outbound NAT log messages.
+                                    enum: ["action", "bigip_hostname", "date_time", "management_ip_address", "context_name", "dest_ip", "dest_port", "event_name", "protocol", "route_domain", "src_ip", "src_port", "sub_id", "timestamp", "translated_dest_ip", "translated_dest_port", "translated_route_domain", "translated_src_ip", "translated_src_port", ""]
+                                    default: ""
+                                delimiter:
+                                  type: string
+                                  description: >
+                                    Specifies the delimiter used to separate fields in the log message.
+                                  default: ","
+                                  pattern: "^[^$]+$"
+                                  minLength: 1
+                                  maxLength: 2
+                            userDefinedFieldList:
+                              description: >
+                                Specifies user-defined field list for custom logging format. Input example format: ${timestamp},${event_name},${src_ip},${dst_ip} for customized log message structure.
+                              type: string
+                              pattern: ^([^$]|(\$\{(pem_subscriber_id|action|bigip_hostname|date_time|management_ip_address|context_name|dest_ip|dest_port|event_name|protocol|route_domain|src_ip|src_port|sub_id|timestamp|translated_dest_ip|translated_dest_port|translated_route_domain|translated_src_ip|translated_src_port)\}))*$
+                              default: ""
+                              minLength: 0
+                              maxLength: 1024
+                        end:
+                          type: object
+                          description: >
+                            Generates event log entries at end of translation event for a NAT client. Triggered when the outbound session is freed.
+                          allOf:
+                            - oneOf:
+                              - properties:
+                                  formatType:
+                                    enum: ["field-list"]
+                                  fieldList:
+                                    properties:
+                                      items:
+                                        minItems: 1
+                                  userDefinedFieldList:
+                                    maxLength: 0
+                              - properties:
+                                  formatType:
+                                    enum: ["user-defined"]
+                                  userDefinedFieldList:
+                                    minLength: 1
+                                  fieldList:
+                                    properties:
+                                      items:
+                                        maxItems: 0
+                              - properties:
+                                  formatType:
+                                    enum: ["none"]
+                                  userDefinedFieldList:
+                                    maxLength: 0
+                                  fieldList:
+                                    properties:
+                                      items:
+                                        maxItems: 0
+                          default: {formatType: "none"}
+                          properties:
+                            mode:
+                              type: string
+                              description: >
+                                Specifies the mode for outbound session end logging. Options include disabled, enabled, or backup.
+                              default: "enabled"
+                              enum: ["disabled", "enabled", "backup"]
+                            includeDestAddrPort:
+                              type: boolean
+                              description: >
+                                Including the Destination address and port information in the 
+                                logs when outbound session end mode is enabled.
+                              enum: [true, false]
+                              default: true
+                            ratelimit:
+                              type: integer
+                              description: >
+                                Specifies a rate limit for outbound NAT log messages per second. Beyond this rate limit, log messages are not logged until the threshold drops below the specified rate.
+                              default: 4294967295
+                              minimum: 0
+                              maximum: 4294967295
+                            formatType:
+                              type: string
+                              description: >
+                                Specifies the format type for the outbound NAT log messages.
+                              default: "none"
+                              enum: ["none", "field-list", "user-defined"]
+                            fieldList:
+                              type: object
+                              description: >
+                                Specifies the field list for the outbound NAT log messages.
+                              default: {}
+                              properties:
+                                items:
+                                  type: array
+                                  description: >
+                                    Specifies the fields to be included in the outbound NAT log messages.
+                                  items:
+                                    type: string
+                                    description: >
+                                      Specifies the fields to be included in the outbound NAT log messages.
+                                    enum: ["action", "bigip_hostname", "date_time", "management_ip_address", "context_name", "dest_ip", "dest_port", "duration", "event_name", "protocol", "route_domain", "src_ip", "src_port", "sub_id", "timestamp", "translated_dest_ip", "translated_dest_port", "translated_route_domain", "translated_src_ip", "translated_src_port", ""]
+                                    default: ""
+                                  default: []
+                                delimiter:
+                                  type: string
+                                  description: >
+                                    Specifies the delimiter used to separate fields in the log message.
+                                  pattern: "^[^$]+$"
+                                  default: ","
+                                  minLength: 1
+                                  maxLength: 2
+                            userDefinedFieldList:
+                              description: >
+                                Specifies user-defined field list for custom logging format. Input example format: ${timestamp},${event_name},${src_ip},${dst_ip} for customized log message structure.
+                              type: string
+                              pattern: ^([^$]|(\$\{(pem_subscriber_id|action|bigip_hostname|date_time|management_ip_address|context_name|dest_ip|dest_port|duration|event_name|protocol|route_domain|src_ip|src_port|sub_id|timestamp|translated_dest_ip|translated_dest_port|translated_route_domain|translated_src_ip|translated_src_port)\}))*$
+                              default: ""
+                              minLength: 0
+                              maxLength: 1024
+                    inbound:
+                      type: object
+                      description: >
+                        Generates event log entries at the start and end of the incoming connection event for a translated endpoint. Triggered when inbound session is created or inboud session is freed.
+                      default: {}
+                      properties:
+                        start:
+                          type: object
+                          description: >
+                            Generates event log entries at the start of the incoming connection event for a translated endpoint. Triggered when inbound session is created.
+                          allOf:
+                            - oneOf:
+                              - properties:
+                                  formatType:
+                                    enum: ["field-list"]
+                                  fieldList:
+                                    properties:
+                                      items:
+                                        minItems: 1
+                                  userDefinedFieldList:
+                                    maxLength: 0
+                              - properties:
+                                  formatType:
+                                    enum: ["user-defined"]
+                                  userDefinedFieldList:
+                                    minLength: 1
+                                  fieldList:
+                                    properties:
+                                      items:
+                                        maxItems: 0
+                              - properties:
+                                  formatType:
+                                    enum: ["none"]
+                                  userDefinedFieldList:
+                                    maxLength: 0
+                                  fieldList:
+                                    properties:
+                                      items:
+                                        maxItems: 0
+                          default: {formatType: "none"}
+                          properties:
+                            mode:
+                              type: string
+                              description: Specifies the mode for inbound session start logging. This controls whether logging is enabled, disabled, or set to backup mode.
+                              default: "enabled"
+                              enum: ["disabled", "enabled", "backup"]
+                            ratelimit:
+                              type: integer
+                              description: Specifies the rate limit for inbound NAT log messages per second. Beyond this rate limit, messages are not logged until the threshold drops.
+                              default: 4294967295
+                              minimum: 0
+                              maximum: 4294967295
+                            formatType:
+                              type: string
+                              description: Specifies the format type for inbound NAT log messages. This determines how the log messages are structured and formatted.
+                              default: "none"
+                              enum: ["none", "field-list", "user-defined"]
+                            fieldList:
+                              type: object
+                              description: Specifies the field list configuration for inbound NAT log messages. This defines which fields are included in the log output.
+                              default: {}
+                              properties:
+                                items:
+                                  type: array
+                                  description: Specifies the individual fields to be included in the inbound NAT log messages for detailed logging information.
+                                  default: []
+                                  items:
+                                    type: string
+                                    description: Specifies a single field name to be included in the inbound NAT log messages for tracking specific data.
+                                    enum: ["action", "bigip_hostname", "date_time", "management_ip_address", "context_name", "dest_ip", "dest_port", "event_name", "protocol", "route_domain", "src_ip", "src_port", "sub_id", "timestamp", "translated_dest_ip", "translated_dest_port", "translated_route_domain", "translated_src_ip", "translated_src_port", ""]
+                                    default: ""
+                                delimiter:
+                                  type: string
+                                  description: Specifies the delimiter character used to separate fields in the log message output for proper formatting.
+                                  default: ","
+                                  pattern: "^[^$]+$"
+                                  minLength: 1
+                                  maxLength: 2
+                            userDefinedFieldList:
+                              description: >
+                                Specifies user-defined field list for custom logging format. Input example format: ${timestamp},${event_name},${src_ip},${dst_ip} for customized log message structure.
+                              type: string
+                              pattern: ^([^$]|(\$\{(pem_subscriber_id|action|bigip_hostname|date_time|management_ip_address|context_name|dest_ip|dest_port|event_name|protocol|route_domain|src_ip|src_port|sub_id|timestamp|translated_dest_ip|translated_dest_port|translated_route_domain|translated_src_ip|translated_src_port)\}))*$
+                              default: ""
+                              minLength: 0
+                              maxLength: 1024
+                        end:
+                          type: object
+                          description: >
+                            Generates event log entries at the end of the incoming connection event for a translated endpoint. Triggered when inbound session is terminated.
+                          allOf:
+                            - oneOf:
+                              - properties:
+                                  formatType:
+                                    enum: ["field-list"]
+                                  fieldList:
+                                    properties:
+                                      items:
+                                        minItems: 1
+                                  userDefinedFieldList:
+                                    maxLength: 0
+                              - properties:
+                                  formatType:
+                                    enum: ["user-defined"]
+                                  userDefinedFieldList:
+                                    minLength: 1
+                                  fieldList:
+                                    properties:
+                                      items:
+                                        maxItems: 0
+                              - properties:
+                                  formatType:
+                                    enum: ["none"]
+                                  userDefinedFieldList:
+                                    maxLength: 0
+                                  fieldList:
+                                    properties:
+                                      items:
+                                        maxItems: 0
+                          default: {formatType: "none"}
+                          properties:
+                            mode:
+                              type: string
+                              description: Specifies the mode for inbound session end logging. This controls whether logging is enabled, disabled, or set to backup mode.
+                              default: "enabled"
+                              enum: ["disabled", "enabled", "backup"]
+                            ratelimit:
+                              type: integer
+                              description: Specifies the rate limit for inbound NAT end log messages per second. Beyond this rate limit, messages are not logged until the threshold drops.
+                              default: 4294967295
+                              minimum: 0
+                              maximum: 4294967295
+                            formatType:
+                              type: string
+                              description: Specifies the format type for inbound NAT end log messages. This determines how the log messages are structured and formatted.
+                              default: "none"
+                              enum: ["none", "field-list", "user-defined"]
+                            fieldList:
+                              type: object
+                              description: Specifies the field list configuration for inbound NAT end log messages. This defines which fields are included in the log output.
+                              default: {}
+                              properties:
+                                items:
+                                  type: array
+                                  description: Specifies the individual fields to be included in the inbound NAT end log messages for detailed logging information.
+                                  default: []
+                                  items:
+                                    type: string
+                                    description: Specifies a single field name to be included in the inbound NAT end log messages for tracking specific data.
+                                    enum: ["action", "bigip_hostname", "date_time", "management_ip_address", "context_name", "dest_ip", "dest_port", "duration", "event_name", "protocol", "route_domain", "src_ip", "src_port", "sub_id", "timestamp", "translated_dest_ip", "translated_dest_port", "translated_route_domain", "translated_src_ip", "translated_src_port", ""]
+                                    default: ""
+                                delimiter:
+                                  type: string
+                                  description: Specifies the delimiter character used to separate fields in the log message output for proper formatting.
+                                  default: ","
+                                  pattern: "^[^$]+$"
+                                  minLength: 1
+                                  maxLength: 2
+                            userDefinedFieldList:
+                              description: >
+                                Specifies user-defined field list for custom logging format. Input example format: ${timestamp},${event_name},${src_ip},${dst_ip} for customized log message structure.
+                              type: string
+                              pattern: ^([^$]|(\$\{(pem_subscriber_id|action|bigip_hostname|date_time|management_ip_address|context_name|dest_ip|dest_port|duration|event_name|protocol|route_domain|src_ip|src_port|sub_id|timestamp|translated_dest_ip|translated_dest_port|translated_route_domain|translated_src_ip|translated_src_port)\}))*$
+                              default: ""
+                              minLength: 0
+                              maxLength: 1024
+                    quotaExceeded:
+                      type: object
+                      description: Specifies the logging configuration for NAT quota exceeded events. This section controls how quota exceeded events are logged and formatted.
+                      allOf:
+                        - oneOf:
+                          - properties:
+                              formatType:
+                                enum: ["field-list"]
+                              fieldList:
+                                properties:
+                                  items:
+                                    minItems: 1
+                              userDefinedFieldList:
+                                maxLength: 0
+                          - properties:
+                              formatType:
+                                enum: ["user-defined"]
+                              userDefinedFieldList:
+                                minLength: 1
+                              fieldList:
+                                properties:
+                                  items:
+                                    maxItems: 0
+                          - properties:
+                              formatType:
+                                enum: ["none"]
+                              userDefinedFieldList:
+                                maxLength: 0
+                              fieldList:
+                                properties:
+                                  items:
+                                    maxItems: 0
+                      default: {formatType: "none"}
+                      properties:
+                        mode:
+                          type: string
+                          description: Specifies the mode for quota exceeded logging. This controls whether logging is enabled, disabled, or set to backup mode.
+                          default: "enabled"
+                          enum: ["disabled", "enabled", "backup"]
+                        ratelimit:
+                          type: integer
+                          description: Specifies the rate limit for quota exceeded log messages per second. Beyond this rate limit, messages are not logged until threshold drops.
+                          default: 4294967295
+                          minimum: 0
+                          maximum: 4294967295
+                        formatType:
+                          type: string
+                          description: Specifies the format type for quota exceeded log messages. This determines how the log messages are structured and formatted.
+                          default: "none"
+                          enum: ["none", "field-list", "user-defined"]
+                        fieldList:
+                          type: object
+                          description: Specifies the field list configuration for quota exceeded log messages. This defines which fields are included in the log output.
+                          default: {}
+                          properties:
+                            items:
+                              type: array
+                              description: Specifies the individual fields to be included in the quota exceeded log messages for detailed logging information.
+                              items:
+                                type: string
+                                description: Specifies a single field name to be included in the quota exceeded log messages for tracking specific data.
+                                enum: ["action", "bigip_hostname", "date_time", "management_ip_address", "context_name", "dest_ip", "dest_port", "event_name", "protocol", "route_domain", "src_ip", "src_port", "sub_id", "timestamp", "translation_error", "translation_object", ""]
+                                default: ""
+                              default: []
+                            delimiter:
+                              type: string
+                              description: Specifies the delimiter character used to separate fields in the log message output for proper formatting.
+                              pattern: "^[^$]+$"
+                              default: ","
+                              minLength: 1
+                              maxLength: 2
+                        userDefinedFieldList:
+                          description: >
+                            Specifies user-defined field list for custom logging format. Input example format: ${timestamp},${event_name},${src_ip},${dst_ip} for customized log message structure.
+                          type: string
+                          pattern: ^([^$]|(\$\{(pem_subscriber_id|bigip_hostname|management_ip_address|context_name|dest_ip|dest_port|event_name|protocol|route_domain|src_ip|src_port|sub_id|timestamp|translation_error|translation_object|date_time|action)\}))*$
+                          default: ""
+                          minLength: 0
+                          maxLength: 1024
+                    errors:
+                      type: object
+                      description: Specifies the logging configuration for NAT error events. This section controls how error events are logged and formatted.
+                      allOf:
+                        - oneOf:
+                          - properties:
+                              formatType:
+                                enum: ["field-list"]
+                              fieldList:
+                                properties:
+                                  items:
+                                    minItems: 1
+                              userDefinedFieldList:
+                                maxLength: 0
+                          - properties:
+                              formatType:
+                                enum: ["user-defined"]
+                              userDefinedFieldList:
+                                minLength: 1
+                              fieldList:
+                                properties:
+                                  items:
+                                    maxItems: 0
+                          - properties:
+                              formatType:
+                                enum: ["none"]
+                              userDefinedFieldList:
+                                maxLength: 0
+                              fieldList:
+                                properties:
+                                  items:
+                                    maxItems: 0
+                      default: {formatType: "none"}
+                      properties:
+                        mode:
+                          type: string
+                          description: Specifies the mode for error logging. This controls whether logging is enabled, disabled, or set to backup mode.
+                          default: "enabled"
+                          enum: ["disabled", "enabled", "backup"]
+                        ratelimit:
+                          type: integer
+                          description: Specifies the rate limit for error log messages per second. Beyond this rate limit, messages are not logged until threshold drops.
+                          default: 4294967295
+                          minimum: 0
+                          maximum: 4294967295
+                        formatType:
+                          type: string
+                          description: Specifies the format type for error log messages. This determines how the log messages are structured and formatted.
+                          default: "none"
+                          enum: ["none", "field-list", "user-defined"]
+                        fieldList:
+                          type: object
+                          description: Specifies the field list configuration for error log messages. This defines which fields are included in the log output.
+                          default: {}
+                          properties:
+                            items:
+                              type: array
+                              description: Specifies the individual fields to be included in the error log messages for detailed logging information.
+                              items:
+                                type: string
+                                description: Specifies a single field name to be included in the error log messages for tracking specific data.
+                                enum: ["action", "bigip_hostname", "date_time", "management_ip_address", "context_name", "dest_ip", "dest_port", "event_name", "protocol", "route_domain", "src_ip", "src_port", "sub_id", "timestamp", "translation_error", "translation_object", ""]
+                                default: ""
+                              default: []
+                            delimiter:
+                              type: string
+                              description: Specifies the delimiter character used to separate fields in the log message output for proper formatting.
+                              pattern: "^[^$]+$"
+                              default: ","
+                              minLength: 1
+                              maxLength: 2
+                        userDefinedFieldList:
+                          description: >
+                            Specifies user-defined field list for custom logging format. Input example format: ${timestamp},${event_name},${src_ip},${dst_ip} for customized log message structure.
+                          type: string
+                          pattern: ^([^$]|(\$\{(pem_subscriber_id|action|bigip_hostname|date_time|management_ip_address|context_name|dest_ip|dest_port|event_name|protocol|route_domain|src_ip|src_port|sub_id|timestamp|translation_error|translation_object)\}))*$
+                          default: ""
+                          minLength: 0
+                          maxLength: 1024
+                firewall:
+                  type: object
+                  description: Specifies the firewall logging configuration. This section controls various firewall-related logging features including network events, port misuse, IP intelligence, and traffic statistics.
+                  default: {}
+                  properties:
+                    enabled:
+                      type: boolean
+                      description: Specifies whether to enable or disable firewall logging. When enabled, firewall events will be logged according to the configured settings.
+                      enum: [true, false]
+                      default: false
+                    flowspec:
+                      type: object
+                      description: Specifies the configuration for logging Flowspec events. Flowspec is a BGP extension that allows for flow-based traffic filtering and rate limiting.
+                      default: {}
+                      properties:
+                        publisher:
+                          type: string
+                          description: >
+                            Specifies the name of the log publisher used for logging Firewall Flowspec events.
+                          pattern: "^[0-9a-zA-Z._-]*$"
+                          default: ""
+                          minLength: 0
+                          maxLength: 255
+                    ipIntelligence:
+                      type: object
+                      description: Specifies the configuration for logging IP Intelligence events. IP Intelligence provides threat detection based on IP reputation and geographic location.
+                      default: {}
+                      properties:
+                        publisher:
+                          type: string
+                          description: >
+                            Specifies the name of the log publisher used for logging IP Intelligence events.
+                          pattern: "^[0-9a-zA-Z._-]*$"
+                          default: ""
+                          minLength: 0
+                          maxLength: 255
+                        geo:
+                          type: boolean
+                          description: >
+                            Enables or disables logging of the geo location for IP intelligence shun events.
+                          enum: [true, false]
+                          default: true
+                        rtbh:
+                          type: boolean
+                          description: >
+                            Enables or disables logging of the Remote Triggered Black Hole (RTBH) events. RTBH filtering drops undesirable traffic before it enters a protected network.
+                          enum: [true, false]
+                          default: true
+                        scrubber:
+                          type: boolean
+                          description: >
+                            Enables or disables logging of IP intelligence scrubber events. Scrubber events indicate when traffic is being processed by traffic scrubbing services.
+                          enum: [true, false]
+                          default: true
+                        shun:
+                          type: boolean
+                          description: >
+                            Enables or disables logging of IP intelligence shun events. Shun events occur when traffic from suspicious IP addresses is blocked.
+                          enum: [true, false]
+                          default: true
+                        translation:
+                          type: boolean
+                          description: >
+                            Enables or disables logging of IP intelligence translation events. Translation events relate to address translation in network processing.
+                          enum: [true, false]
+                          default: false
+                        aggregateRate:
+                          type: integer
+                          description: >
+                            Specifies a rate limit for all combined IP Intelligence log messages per second. Beyond this rate limit, log messages are not logged until the threshold drops below the specified rate.
+                          default: 4294967295 
+                          minimum: 0
+                          maximum: 4294967295
+                    trafficStats:
+                      type: object
+                      description: >
+                        Enables or disables logging of the number of active flows on the client side. The number of flows is logged globally, per virtual server and per route domain periodically if the number of active flows increases or decreases.
+                      default: {}
+                      properties:
+                        activeFlows:
+                          type: boolean
+                          description: >
+                            Enables or disables logging of the number of active flows on the client side.
+                          enum: [true, false]
+                          default: true
+                        reapedFlows:
+                          type: boolean
+                          description: >
+                            Enables or disables logging of the number of reaped flows on the client side. The number of flows is logged globally, per virtual server and per route domain periodically if the number of active flows increases or decreases.
+                          enum: [true, false]
+                          default: true
+                        missedFlows:
+                          type: boolean
+                          description: >
+                            Enables or disables logging of the number of TCP packets (non SYN/ACK) that were dropped because the flow table lookup failed. The number of packets is logged globally,  and per route domain periodically.
+                          enum: [true, false]
+                          default: true
+                        synCookies:
+                          type: boolean
+                          description: >
+                            Enables or disables the logging of the number of syncookies generated, accepted, and rejected globally  and per virtual server. These log messages are generated periodically. The default is false.
+                          enum: [true, false]
+                          default: true
+                        syncookiesWhitelist:
+                          type: boolean
+                          description: >
+                            Enables and disables logging of the number of syncookies whitelist hits, accepted and rejected globally and per virtual server. These log messages are generated periodically. The default is false.
+                          enum: [true, false]
+                          default: true
+                        publisher:
+                          type: string
+                          description: >
+                            Specifies the name of the log publisher to use to log traffic statistics
+                          pattern: "^[0-9a-zA-Z._-]*$"
+                          default: ""
+                          minLength: 0
+                          maxLength: 255
+                    portMisuse:
+                      type: object
+                      description: Specifies the configuration for logging port misuse events. Port misuse detection helps identify when ports are being used for unauthorized or suspicious activities.
+                      default: {}
+                      properties:
+                        publisher:
+                          type: string
+                          description: >
+                            Specifies the name of the log publisher used for logging port misuse events.
+                          pattern: "^[0-9a-zA-Z._-]*$"
+                          default: ""
+                          maxLength: 255
+                        aggregateRate:
+                          type: integer
+                          description: >
+                            Specifies a rate limit for all combined port misuse log messages per second. Beyond this rate limit, log messages are not logged until the threshold drops below the specified rate.
+                          default: 4294967295
+                          minimum: 0
+                          maximum: 4294967295
+                    network:
+                      type: object
+                      description: Specifies the configuration for logging network firewall events. This includes ACL matches, IP errors, TCP events, and various network-related logging settings.
+                      default: {}
+                      properties:
+                        publisher:
+                          type: string
+                          description: >
+                            Specifies the name of the log publisher used for logging network events.
+                          pattern: "^[0-9a-zA-Z._-]*$"
+                          default: ""
+                          maxLength: 255
+                        aggregateRate:
+                          type: integer
+                          description: >
+                            Specifies a rate limit for all combined network log messages per second. Beyond this rate limit, log messages are not logged until the threshold drops below the specified rate.
+                          default: 4294967295
+                          minimum: 0
+                          maximum: 4294967295
+                        events:
+                          type: object
+                          description: >
+                            Specifies the network events to be logged. The default is to log all events.
+                          default: {}
+                          properties:
+                            aclMatchAccept:
+                              type: boolean
+                              description: >
+                                Enables or disables the logging of packets that match ACL rules configured with the actions Accept or Accept Decisively.
+                              enum: [true, false]
+                              default: true
+                            aclMatchDrop:
+                              type: boolean
+                              description: >
+                                Enables or disables the logging of packets that match ACL rules configured with the action Drop.
+                              enum: [true, false]
+                              default: true
+                            aclMatchReject:
+                              type: boolean
+                              description: >
+                                Enables or disables the logging of packets that match ACL rules configured with the action Reject.
+                              enum: [true, false]
+                              default: true
+                            ipErrors:
+                              type: boolean
+                              description: >
+                                Specifies to enable or disable the logging of IP error packets.
+                              enum: [true, false]
+                              default: true
+                            tcpErrors:
+                              type: boolean
+                              description: >
+                                Specifies to enable or disable the logging of TCP error packets.
+                              enum: [true, false]
+                              default: true
+                            tcpEvents:
+                              type: boolean
+                              description: >
+                                Specifies to enable or disable the logging of TCP events.
+                              enum: [true, false]
+                              default: false
+                            translationFields:
+                              type: boolean
+                              description: >
+                                Specifies to enable or disable the logging of translation fields in network log messages.
+                              enum: [true, false]
+                              default: false
+                            userAlways:
+                              type: boolean
+                              description: >
+                                Specifies to enable or disable the logging of user information in network log messages.
+                              enum: [true, false]
+                              default: false
+                            geoAlways:
+                              type: boolean
+                              description: >
+                                Enables or disables the logging of Geographic IP location information fields in ACL match and TCP logging. Geographic information includes the country code of Source Address and Destination Address.
+                              enum: [true, false]
+                              default: false
+                            uuidField:   
+                              type: boolean
+                              description: >
+                                Enables or disables the logging of the ACL rule UUID field in ACL match and ACL match and TCP logging. If the acl_rule_uuid field is explicitly specified in field-list or user-defined formats, the UUID value is logged regardless of the state of this option.
+                              enum: [true, false]
+                              default: false
+                            aclToBoxDeny:
+                              type: boolean
+                              description: >
+                               Enables or disables the logging of traffic that is coming to management IP address. If drop or reset log is already enabled, enabling this  field creates one more log.
+                              enum: [true, false]
+                              default: false
+                        ratelimit:
+                          type: object
+                          description: Specifies the rate limits for different types of network events. These limits control how many log messages per second are generated for each event type.
+                          default: {}
+                          properties:
+                            aclMatchAccept:
+                              type: integer
+                              description: >
+                                Rate limit for the logging of packets that match ACL rules configured with the actions Accept or Accept Decisively.
+                              default: 4294967295
+                              minimum: 0
+                              maximum: 4294967295
+                            aclMatchDrop:
+                              type: integer
+                              description: >
+                                Rate limit for the logging of packets that match ACL rules configured with the action Drop.
+                              default: 4294967295
+                              minimum: 0
+                              maximum: 4294967295
+                            aclMatchReject:
+                              type: integer
+                              description: >
+                                Rate limit for the logging of packets that match ACL rules configured with the action Reject.
+                              default: 4294967295
+                              minimum: 0
+                              maximum: 4294967295
+                            ipErrors:
+                              type: integer
+                              description: >
+                                Specifies the rate limit for the logging of IP error packets.
+                              default: 4294967295
+                              minimum: 0
+                              maximum: 4294967295
+                            tcpErrors:
+                              type: integer
+                              description: >
+                                Specifies the rate limit for the logging of TCP error packets.                  
+                              default: 4294967295
+                              minimum: 0
+                              maximum: 4294967295
+                            tcpEvents:
+                              type: integer
+                              description: >
+                                Specifies the rate limit for the logging of TCP events.
+                              default: 4294967295
+                              minimum: 0
+                              maximum: 4294967295
+                        format:
+                          type: object
+                          description: >
+                            Specifies the format for network log messages. The default is "none", which means no specific format is applied. 
+                          allOf:
+                            - oneOf:
+                              - properties:
+                                  type:
+                                    enum: ["field-list"]
+                                  networkFieldList:
+                                    properties:
+                                      items:
+                                        minItems: 1
+                                  userDefinedFieldList:
+                                    maxLength: 0
+                              - properties:
+                                  type:
+                                    enum: ["user-defined"]
+                                  userDefinedFieldList:
+                                    minLength: 1
+                                  networkFieldList:
+                                    properties:
+                                      items:
+                                        maxItems: 0
+                              - properties:
+                                  type:
+                                    enum: ["none"]
+                                  userDefinedFieldList:
+                                    maxLength: 0
+                                  networkFieldList:
+                                    properties:
+                                      items:
+                                        maxItems: 0
+                          default: {type: "none"}
+                          properties:
+                            type:
+                              type: string
+                              description: Specifies the format type for network log messages. This determines how the log messages are structured and formatted.
+                              default: "none"
+                              enum: ["none", "field-list", "user-defined"]
+                            userDefinedFieldList:
+                              type: string
+                              description: >
+                                Specifies user-defined field list for custom network logging format. Input example format: ${date_time},${protocol},${src_ip},${dst_ip} for customized log message structure.
+                              pattern: ^([^$]|(\$\{(pem_subscriber_id|action|bigip_hostname|date_time|management_ip_address|acl_policy_name|context_name|dest_ip|dest_port|event_name|protocol|route_domain|src_ip|src_port|sub_id|timestamp|translated_dest_ip|translated_dest_port|translated_route_domain|translated_src_ip|translated_src_port)\}))*$
+                              default: ""
+                              minLength: 0
+                              maxLength: 1024
+                            networkFieldList:
+                              type: object
+                              description: Specifies the network field list configuration for network log messages. This defines which fields are included in the network log output.
+                              default: {}
+                              properties:
+                                delimiter:
+                                  type: string
+                                  description: Specifies the delimiter character used to separate fields in the network log message output for proper formatting.
+                                  default: ","
+                                  pattern: "^[^$]+$"
+                                  minLength: 1
+                                  maxLength: 2
+                                items:
+                                  type: array
+                                  description: Specifies the individual fields to be included in the network log messages for detailed logging information.
+                                  default: []
+                                  items:
+                                    type: string
+                                    description: Specifies a single field name to be included in the network log messages for tracking specific network data.
+                                    pattern: "^[a-z_]*$"
+                                    default: ""
+                                    minLength: 0
+                                    maxLength: 255
+                dns:
+                  type: object
+                  description: >
+                    Enables or disables DNS logging. If enabled, DNS query and response messages are logged.
+                  default: {}
+                  properties:
+                    enabled:
+                      type: boolean
+                      description: Specifies whether to enable or disable DNS logging. When enabled, DNS query and response messages will be logged according to the configured settings.
+                      enum: [true, false]
+                      default: false
+                    description:
+                      type: string
+                      description: >
+                        Specifies a user defined description for the DNS logging configuration. This description helps identify and document the purpose of this DNS logging setup.
+                      pattern: '^[0-9a-zA-Z.\s,\/_-]*$'
+                      default: ""
+                      minLength: 0
+                      maxLength: 255
+                    queryLogging:
+                      type: boolean
+                      description: >
+                        Specifies whether to enable or disable logging of DNS query messages. When enabled, all DNS query requests will be logged.
+                      enum: [true, false]
+                      default: true
+                    responseLogging:
+                      type: boolean
+                      description: >
+                        Specifies whether to enable or disable logging of DNS response messages. When enabled, all DNS response messages will be logged.
+                      enum: [true, false]
+                      default: false
+                    combinedLogging:
+                      type: boolean
+                      enum: [true, false]
+                      description: Enable and combine both DNS query and response logging in single logging message, overrides individual options.
+                      default: false
+                    completeAnswer:
+                      type: boolean
+                      description: >
+                        Specifies whether to include the complete answer section in the DNS response messages. When enabled, full answer details are logged.
+                      enum: [true, false]
+                      default: true
+                    queryId:
+                      type: boolean
+                      description: >
+                        Specifies whether to include the query ID in the DNS query and response messages. Query IDs help correlate requests with responses.
+                      enum: [true, false]
+                      default: false
+                    source:
+                      type: boolean
+                      description: Include the log message originator in the query and response messages.
+                      enum: [true, false]
+                      default: true
+                    timeStamp:
+                      type: boolean
+                      description: >
+                        Specifies whether to include the timestamp in the DNS query and response messages. Timestamps provide temporal context for logged events.
+                      enum: [true, false]
+                      default: true
+                    view:
+                      type: boolean
+                      description: >
+                        Specifies whether to include the DNS view in the query and response messages. DNS views allow different responses based on client location.
+                      enum: [true, false]
+                      default: true
+                    publisher:
+                      type: string
+                      description: Name of the log publisher to be used for DNS log messages.
+                      pattern: "^[0-9a-zA-Z._-]*$"
+                      default: ""
+                      minLength: 0
+                      maxLength: 255
+                protocolInspection:
+                  type: object
+                  description: Specifies the configuration for protocol inspection logging. Protocol inspection provides detailed analysis and logging of network protocols for security monitoring and troubleshooting purposes.
+                  default: {}
+                  properties:
+                    enabled:
+                      type: boolean
+                      description: Specifies whether to enable or disable protocol inspection logging. When enabled, protocol inspection events will be logged according to the configured settings.
+                      enum: [true, false]
+                      default: false
+                    publisher:
+                      type: string
+                      description: >
+                        Specifies the name of the log publisher F5BigLogHslpub to be used for Protocol Inspection log messages.
+                      pattern: "^[0-9a-zA-Z._-]*$"
+                      default: ""
+                      minLength: 0
+                      maxLength: 255
+                    logPacket:
+                      type: boolean
+                      description: >
+                        Enable or disable logging of packet payload that matches the
+                        protocol inspection profile.
+                      enum: [true, false]
+                      default: false
+                algLogging:
+                  type: object
+                  description: Specifies the configuration for Application Layer Gateway (ALG) logging. ALG logging provides detailed information about application-specific protocol handling and connection management.
+                  default: {}
+                  properties:
+                    enabled:
+                      type: boolean
+                      description: >
+                        Enables the ALG logging feature. When enabled, ALG events and connection information will be logged according to the configured settings.
+                      enum: [true, false]
+                      default: false
+                    publisher:
+                      type: string
+                      description: >
+                        Specifies the name of the log publisher F5BigLogHslpub to be used for ALG log messages.
+                      pattern: "^[0-9a-zA-Z._-]*$"
+                      default: ""
+                      minLength: 0
+                      maxLength: 255
+                    csvFormat:
+                      type: boolean
+                      description: >
+                        Generates log entries in comma-separated-values (csv) format. When enabled, ALG log messages will be formatted as CSV for easier parsing and analysis.
+                      enum: [true, false]
+                      default: false
+                    dataChannel:
+                      type: object
+                      description: Specifies the configuration for logging ALG data channel events. Data channels are used for actual data transfer in protocols that separate control and data connections.
+                      default: {}
+                      properties:
+                        start:
+                          type: object
+                          description: Specifies the configuration for logging data channel start events. These events occur when a data channel connection is established.
+                          default: {}
+                          properties:
+                            mode:
+                              type: string
+                              default: "disabled"
+                              enum: ["disabled", "enabled"]
+                              description: >
+                                Generates event log entries at the start of data channel connection for an ALGclient.
+                                Triggered when the data channel connection is established.
+                            includeDestAddrPort:
+                              type: boolean
+                              enum: [true, false]
+                              default: false
+                              description: >
+                                Including the Destination address and port information in the 
+                                logs when data channel start mode is enabled.
+                        end:
+                          type: object
+                          description: Specifies the configuration for logging data channel end events. These events occur when a data channel connection is terminated.
+                          default: {}
+                          properties:
+                            mode:
+                              type: string
+                              default: "disabled"
+                              enum: ["disabled", "enabled"]
+                              description: >
+                                Generates event log entries at the end of data channel connection for an ALG client.
+                                Triggered when the data channel connection is freed.
+                            includeDestAddrPort:
+                              type: boolean
+                              enum: [true, false]
+                              default: false
+                              description: >
+                                Including the Destination address and port information in the 
+                                logs when data channel end mode is enabled.
+                    controlChannel:
+                      type: object
+                      description: Specifies the configuration for logging ALG control channel events. Control channels are used for command and control communication in protocols that separate control and data.
+                      default: {}
+                      properties:
+                        start:
+                          type: object
+                          description: Specifies the configuration for logging control channel start events. These events occur when a control channel connection is established.
+                          default: {}
+                          properties:
+                            mode:
+                              type: string
+                              default: "disabled"
+                              enum: ["disabled", "enabled"]
+                              description: >
+                                Generates event log entries at the start of control channel connection for an ALGclient.
+                                Triggered when the control channel connection is established
+                            includeDestAddrPort:
+                              type: boolean
+                              enum: [true, false]
+                              default: false
+                              description: >
+                                Including the Destination address and port information in the 
+                                logs when control channel start mode is enabled.
+                        end:
+                          type: object
+                          description: Specifies the configuration for logging control channel end events. These events occur when a control channel connection is terminated.
+                          default: {}
+                          properties:
+                            mode:
+                              type: string
+                              default: "disabled"
+                              enum: ["disabled", "enabled"]
+                              description: >
+                                Generates event log entries at the end of control channel connection for an ALGclient.
+                                Triggered when the control channel connection is freed.
+                            includeDestAddrPort:
+                              type: boolean
+                              enum: [true, false]
+                              default: false
+                              description: >
+                                Including the Destination address and port information in the 
+                                logs when control channel end mode is enabled.
+                pe:
+                  type: object
+                  description: Specifies the configuration for Policy Enforcement (PE) logging. PE logging provides detailed information about policy enforcement decisions and actions for traffic monitoring and compliance reporting.
+                  default: {"reportingType": "disabled"}
+                  oneOf:
+                    - properties:
+                        reportingType:
+                          enum: ["session-reporting"]
+                        reportingFields:
+                          items:
+                            enum: ["All", "Report ID", "Timestamp (s)", "Timestamp (ms)", "Record Type", "Subscriber ID", "Subscriber ID Type", "Application ID",
+                                   "Volume (Uplink)", "Volume (Downlink)", "Report Version", "3GPP Parameters", "Calling Station ID", "Called Station ID", "Last Record Sent (s)",
+                                   "Concurrent Flows", "New Flows", "Terminated Flows", "Total Transactions", "Successful Transactions", "Duration (s)", "Record Reason", "Gate Drop Count"]
+                    - properties:
+                        reportingType:
+                          enum: ["flow-reporting"]
+                        reportingFields:
+                          items:
+                            enum: ["All", "Report ID", "Timestamp (s)", "Timestamp (ms)", "Record Type", "Subscriber ID", "Subscriber ID Type", "Application ID",
+                                   "Volume (Uplink)", "Volume (Downlink)", "Report Version", "Source IP", "Source Port", "Destination IP", "Destination Port", "IP Protocol",
+                                   "URL Category ID", "Flow Start (s)", "Flow Start (ms)", "Flow Stop (s)", "Flow Stop (ms)", "Total Transactions", "Route Domain", "Vlan ID",
+                                   "Flow Duration (s)", "Flow Duration (ms)", "SNI", "Video Content Provider", "Video Resolution", "Video Bit Rate", "Handshake RTT"]
+                    - properties:
+                        reportingType:
+                          enum: ["disabled"]
+                  properties:
+                    reportingType:
+                      type: string
+                      description: Specifies the type of PE reporting to enable. This determines the format and content of policy enforcement reports generated by the system.
+                      enum: ["session-reporting", "flow-reporting", "disabled"]
+                      default: "disabled"
+                    reportingFields:
+                      type: array
+                      description: Specifies the list of fields to include in PE reports. These fields determine what information is captured and reported for policy enforcement events.
+                      default: []
+                      items:
+                        type: string
+                        description: Specifies a single field name to be included in the PE reports for tracking specific policy enforcement data and metrics.
+                        enum: ["All", "Report ID", "Timestamp (s)", "Timestamp (ms)", "Record Type", "Subscriber ID", "Subscriber ID Type", "Application ID",
+                               "Volume (Uplink)", "Volume (Downlink)", "Report Version", "3GPP Parameters", "Calling Station ID", "Called Station ID", "Last Record Sent (s)",
+                               "Concurrent Flows", "New Flows", "Terminated Flows", "Total Transactions", "Successful Transactions", "Duration (s)", "Record Reason",
+                               "Gate Drop Count", "Source IP", "Source Port", "Destination IP", "Destination Port", "IP Protocol", "URL Category ID", "Flow Start (s)",
+                               "Flow Start (ms)", "Flow Stop (s)", "Flow Stop (ms)", "Total Transactions", "Route Domain", "Vlan ID", "Flow Duration (s)", "Flow Duration (ms)",
+                               "SNI", "Video Content Provider", "Video Resolution", "Video Bit Rate", "Handshake RTT"]
+                        default: "All"
+                    usageVolumeThreshold:
+                      type: object
+                      description: >
+                        Specifies the usage volume thresholds for generating PE reports. These thresholds determine when reports are triggered based on data volume usage patterns and limits.
+                      default: {}
+                      properties:
+                        downLink:
+                          type: integer
+                          description: Specifies the downlink data volume threshold in bytes for triggering PE reports. When this threshold is exceeded, a report will be generated.
+                          default: 0
+                          minimum: 0
+                          maximum: 4294967295
+                        upLink:
+                          type: integer
+                          description: Specifies the uplink data volume threshold in bytes for triggering PE reports. When this threshold is exceeded, a report will be generated.
+                          default: 0
+                          minimum: 0
+                          maximum: 4294967295
+                        total:
+                          type: integer
+                          description: Specifies the uplink and downlink total data volume threshold in bytes for triggering PE reports. When this threshold is exceeded, a report will be generated.
+                          default: 0
+                          minimum: 0
+                          maximum: 4294967295
+                    intervalThreshold:
+                      type: integer
+                      description: >
+                        Specifies the interval threshold in seconds for generating periodic reports. The default is 0, which means periodic reporting is disabled.
+                      default: 0
+                      minimum: 0
+                      maximum: 4294967295
+                    formatScript:
+                      type: string
+                      description: >
+                        Specifies the script to format the log messages. The script is executed on the BIG-IP system and can be used to customize the log message format.
+                      pattern: '^.*$'
+                      default: ""
+                      minLength: 0
+                      maxLength: 65520
+                  required:
+                    - reportingType
+  conversion:
+    strategy: Webhook
+    webhook:
+      clientConfig:
+        caBundle: ""
+        service:
+          name: crdconversion-webhook-svc
+          namespace: "{{ .Values.conversion.namespace }}"
+          path: /f5-crd-converter
+          port: 9750
+      conversionReviewVersions: [v1, v2]
+  names:
+    kind: F5BigLogProfile
+    plural: f5-big-log-profiles
+    singular: f5-big-log-profile
+    shortNames:
+    - logprof
+  scope: Namespaced

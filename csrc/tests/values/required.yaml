@@ -1,0 +1,53 @@
+image:
+  repository: "test"
+  tag: "latest"
+  pullPolicy: "IfNotPresent"
+
+imageCredentials:
+  name: "test-registry-secret"
+
+csrc:
+  name: "csrc"
+  f5_csm_qkview:
+    enabled: false
+    grpc_port: 9090
+  pseudoCNI:
+    grpc_port: 9091
+
+pod:
+  annotations: {}
+
+affinity: {}
+
+fluentbit_sidecar:
+  enabled: false
+
+global:
+  certmgr:
+    external: false
+  core:
+    streaming: true
+    mountPath: /var/crash
+    coremonAddr: f5-coremond.f5-utils:8088
+
+f5MiniCniInstall: false
+platformType: "other"
+logLevel: "info"
+daemonsetMode: "regular"
+gslbEnabled: false
+
+config:
+  disableChecksumOffload: false
+  excludeCidr: ""
+
+CNI:
+  name: "test-cni"
+  namespace: "kube-system"
+
+appNamespaces: []
+
+resources:
+  limits:
+    memory: "128Mi"
+  requests:
+    memory: "64Mi"

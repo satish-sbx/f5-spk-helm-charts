@@ -1,0 +1,7 @@
+---
+# Modified from and/or generated from (possibly modified), cert-manager source
+---
+{{ range .Values.extraObjects }}
+---
+{{ tpl . $ }}
+{{ end }}

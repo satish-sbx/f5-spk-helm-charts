@@ -1,0 +1,141 @@
+{{ $certmgr := lookup "apiextensions.k8s.io/v1" "CustomResourceDefinition" "" "certificates.cm.f5co.k8s.f5net.com" }}
+{{ $f5cert := lookup "apiextensions.k8s.io/v1" "CustomResourceDefinition" "" "certificates.cert-manager.io" }}
+{{- if or $certmgr $f5cert }}
+{{- if .Values.global.certmgr.external }}
+apiVersion: cert-manager.io/v1
+{{- else }}
+apiVersion: cm.f5co.k8s.f5net.com/v1
+{{- end }}
+kind: Certificate
+metadata:
+  name: tls-rabbit-amqp-svr
+  namespace: {{ .Release.Namespace }}
+spec:
+  subject:
+    countries:
+      - US
+    provinces:
+      - Washington
+    localities:
+      - Seattle
+    organizations:
+      - F5 Networks
+    organizationalUnits:
+      - PD
+  emailAddresses:
+    - clientcert@f5net.com
+  commonName: f5net
+  dnsNames:
+    - f5net
+    - {{ include "rabbitmq.svcName" . }}
+  # SecretName is the name of the secret resource that will be automatically created and managed by this Certificate resource.
+  # It will be populated with a private key and certificate, signed by the denoted issuer.
+  secretName: tls-rabbit-amqp-svr-secret
+  # IssuerRef is a reference to the issuer for this certificate.
+  {{- if .Values.global.certmgr.external }}
+  issuerRef: {{ toYaml .Values.global.certmgr.issuerRef | nindent 4 }}
+  {{- else }}
+  issuerRef:
+    name: default-cert-issuer
+    kind: ClusterIssuer
+  {{- end }}
+  duration: 1h
+  privateKey:
+    rotationPolicy: Always
+    encoding: PKCS1
+    algorithm: RSA
+    size: 4096
+  revisionHistoryLimit: 10
+{{- end }}
+---
+#certificate for communication from CWC Orchestrator to Qkview process
+{{- if .Values.global.certmgr.external }}
+apiVersion: cert-manager.io/v1
+{{- else }}
+apiVersion: cm.f5co.k8s.f5net.com/v1
+{{- end }}
+kind: Certificate
+metadata:
+  name: tls-rabbitqkview-grpc-svr
+  namespace: {{ .Release.Namespace }}
+spec:
+  subject:
+    countries:
+      - US
+    provinces:
+      - Washington
+    localities:
+      - Seattle
+    organizations:
+      - F5 Networks
+    organizationalUnits:
+      - PD
+  emailAddresses:
+    - clientcert@f5net.com
+  dnsNames:
+     - f5-rabbit.{{ .Release.Namespace }}
+  commonName: f5net.com
+  # SecretName is the name of the secret resource that will be automatically created and managed by this Certificate resource.
+  # It will be populated with a private key and certificate, signed by the denoted issuer.
+  secretName: tls-rabbitqkview-grpc-svr-secret
+  # IssuerRef is a reference to the issuer for this certificate.
+  {{- if .Values.global.certmgr.external }}
+  issuerRef: {{ toYaml .Values.global.certmgr.issuerRef | nindent 4 }}
+  {{- else }}
+  issuerRef:
+    name: default-cert-issuer
+    kind: ClusterIssuer
+  {{- end }}
+  duration: 1h
+  privateKey:
+    rotationPolicy: Always
+    encoding: PKCS1
+    algorithm: RSA
+    size: 4096
+  revisionHistoryLimit: 10
+---
+# Check if cert-manager,  fluentbit sidecar enabled
+{{- if and (.Values.fluentbit_sidecar.enabled) }}
+{{- if .Values.global.certmgr.external }}
+apiVersion: cert-manager.io/v1
+{{- else }}
+apiVersion: cm.f5co.k8s.f5net.com/v1
+{{- end }}
+kind: Certificate
+metadata:
+  name: tls-rabbit-fluentbit-tcp-clt
+  namespace: {{ .Release.Namespace }}
+spec:
+  subject:
+    countries:
+      - US
+    provinces:
+      - Washington
+    localities:
+      - Seattle
+    organizations:
+      - F5 Networks
+    organizationalUnits:
+      - PD
+  emailAddresses:
+    - clientcert@f5net.com
+  commonName: f5net.com
+  # SecretName is the name of the secret resource that will be automatically created and managed by this Certificate resource.
+  # It will be populated with a private key and certificate, signed by the denoted issuer.
+  secretName: tls-rabbit-fluentbit-tcp-clt-secret
+  # IssuerRef is a reference to the issuer for this certificate.
+  {{- if .Values.global.certmgr.external }}
+  issuerRef: {{ toYaml .Values.global.certmgr.issuerRef | nindent 4 }}
+  {{- else }}
+  issuerRef:
+    name: default-cert-issuer
+    kind: ClusterIssuer
+  {{- end }}
+  duration: 1h
+  privateKey:
+    rotationPolicy: Always
+    encoding: PKCS1
+    algorithm: RSA
+    size: 4096
+  revisionHistoryLimit: 10
+{{- end }}

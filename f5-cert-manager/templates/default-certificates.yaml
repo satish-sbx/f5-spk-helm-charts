@@ -1,0 +1,52 @@
+{{- if (and .Values.logging_sidecar.enabled .Values.logging_sidecar.fluentbit.tls.enabled) }}
+# This secret is created empty so it is present for the volume mount step in the pod
+# This is populated with the default certificate in the initContainer
+apiVersion: v1
+kind: Secret
+metadata:
+  name: tls-certmgr-fluentbit-clt-secret
+  namespace: {{ .Release.Namespace }}
+type: kubernetes.io/tls
+data:
+  ca.crt:  {{ "empty" | b64enc }}
+  tls.crt: {{ "empty" | b64enc }}
+  tls.key: {{ "empty" | b64enc }}
+---
+{{- if (lookup "apiextensions.k8s.io/v1" "CustomResourceDefinition" "" "certificates.cm.f5co.k8s.f5net.com") }}
+apiVersion: cm.f5co.k8s.f5net.com/v1
+kind: Certificate
+metadata:
+  name: tls-certmgr-fluentbit-clt
+  namespace: {{ .Release.Namespace }}
+spec:
+  subject:
+    countries:
+      - US
+    provinces:
+      - Washington
+    localities:
+      - Seattle
+    organizations:
+      - F5 Networks
+    organizationalUnits:
+      - PD
+  emailAddresses:
+    - clientcert@f5net.com
+  commonName: f5net.com
+  # SecretName is the name of the secret resource that will be automatically created and managed by this Certificate resource.
+  # It will be populated with a private key and certificate, signed by the denoted issuer.
+  secretName: tls-certmgr-fluentbit-clt-secret
+  # IssuerRef is a reference to the issuer for this certificate.
+  issuerRef:
+    name: default-cert-issuer
+    kind: ClusterIssuer
+  # Lifetime of the Certificate is 1 hour, not configurable
+  duration: 1h
+  privateKey:
+    rotationPolicy: Always
+    encoding: PKCS1
+    algorithm: RSA
+    size: 4096
+  revisionHistoryLimit: 10
+{{- end }}
+{{- end }}

@@ -1,0 +1,322 @@
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: "f5-{{ .Values.image.name }}"
+  namespace: {{ .Release.Namespace }} 
+  labels:
+    name: "f5-{{ .Values.image.name }}"
+spec:
+  selector:
+    matchLabels:
+      name: "f5-{{ .Values.image.name }}"
+      run: {{ .Values.csrc.name }}
+  template:
+    metadata:
+      {{- if .Values.pod.annotations }}
+      annotations:
+        {{ toYaml .Values.pod.annotations | nindent 8 }}
+      {{- end }}
+      labels:
+        name: "f5-{{ .Values.image.name }}"
+        run: {{ .Values.csrc.name }}
+    spec:
+      imagePullSecrets:
+        - name: {{ .Values.imageCredentials.name }}
+      {{- if .Values.affinity }}
+      affinity:
+        {{ toYaml .Values.affinity | nindent 8 }}
+      {{- end }}
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      containers:
+        - name: {{ .Values.image.name }}
+          securityContext:
+            privileged: true
+            readOnlyRootFilesystem: true
+          image: "{{ .Values.image.repository }}/{{ .Values.image.name }}:{{ .Values.image.tag }}"
+          ports:
+          - name: grpc-port
+            containerPort: {{ .Values.csrc.f5_csm_qkview.grpc_port | int }}
+            protocol: TCP
+          imagePullPolicy: "{{ .Values.image.pullPolicy }}"
+          readinessProbe:
+            tcpSocket:
+              port: {{ .Values.csrc.pseudoCNI.grpc_port | int }}
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            tcpSocket:
+              port: 28888
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          startupProbe:
+            tcpSocket:
+              port: 28888
+            failureThreshold: 5
+            periodSeconds: 30
+          env:
+            - name: QK_GRPC_PORT
+              value: "{{ .Values.csrc.f5_csm_qkview.grpc_port }}"
+            - name: QK_TLS_CA_BUNDLE
+              value: "/tls/spk-csrc/grpc/svr/ca.crt"
+            - name: QK_TLS_CERT_FILE
+              value: "/tls/spk-csrc/grpc/svr/tls.crt"
+            - name: QK_TLS_KEY_FILE
+              value: "/tls/spk-csrc/grpc/svr/tls.key"
+            - name: QK_TLS_CERT_RETRY_WAIT
+              value: "5s"
+            - name: SPK_ROUTE_INTERFACE
+              value: "{{ .Values.config.interfacename }}" 
+            - name: TMM_POD_INTERFACE
+              value: "{{ .Values.config.tmmpodinterfacename }}"
+            - name: SPK_BASE_ROUTE_TABLE_ID
+              value: "{{ .Values.config.iptableid }}"
+            - name: PSEUDOCNI_GRPC_PORT
+              value: "{{ .Values.csrc.pseudoCNI.grpc_port }}"
+            - name: DAEMONSET_NODE_NAME
+              valueFrom:
+                fieldRef:
+                  apiVersion: v1
+                  fieldPath: spec.nodeName
+            - name: POD_IP
+              valueFrom:
+                fieldRef:
+                  apiVersion: v1
+                  fieldPath: status.podIP
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  apiVersion: v1
+                  fieldPath: metadata.name
+            - name: CRASHAGENT_SRC_DIR
+              value: {{ .Values.global.core.mountPath | default "/var/crash" | quote }}
+            - name: CRASHAGENT_DEST_DIR
+              value: "/var/crashagent/cores"
+            - name: CRASHAGENT_STREAMING
+              value: {{ .Values.global.core.streaming | quote }}
+            - name: CRASHAGENT_COREMON_ADDR
+              value: {{ .Values.global.core.coremonAddr | default "0.0.0.0:8088" | quote }}
+            - name: NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: NODE
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+            - name: F5_MINI_CNI_INSTALL
+              value: "{{ .Values.f5MiniCniInstall }}"
+            - name: DAEMONSET_MODE
+              value: "{{ .Values.daemonsetMode }}"
+            - name: IP_FAMILY
+              value: "{{ .Values.ipFamily }}"
+            - name: PLATFORM_TYPE
+              value: "{{ .Values.platformType }}"
+            - name: DISABLE_CHECKSUM_OFFLOAD
+              value: "{{ .Values.config.disableChecksumOffload }}"
+            - name: CONTAINER_NAME
+              value: "{{ .Values.image.name }}"
+            - name: CONTAINER_IMAGE_VERSION
+              value: "{{ .Values.image.tag }}"
+            - name: EXCLUDE_CIDR
+              value: "{{ .Values.config.excludeCidr }}"
+            - name: LOG_LEVEL
+              value: "{{ .Values.logLevel }}"
+            - name: CNI_NAME
+              value: "{{ .Values.CNI.name }}"
+            - name: CNI_NAMESPACE
+              value: "{{ .Values.CNI.namespace }}"
+            - name: LIST_OF_APP_NAMESPACES
+              value: "{{ join "," .Values.appNamespaces }}"
+          {{- if .Values.fluentbit_sidecar.enabled }}
+            - name: FLUENTBIT_ENABLED
+              value: "true"
+          {{- end }}
+          {{- if eq .Values.daemonsetMode "regular"}}
+            - name: GSLB_ENABLED
+              value: "{{ .Values.gslbEnabled }}"
+          {{- end }}
+          lifecycle:
+            preStop:
+              exec:
+                command: ["/usr/bin/crashagent", "-wait"]
+          volumeMounts:
+          - name: tls-pseudocni-csrc-grpc-svr-volume
+            mountPath: /tls/pseudocni-csrc/grpc/svr
+            readOnly: true
+          - name: tls-qkviewcsrc-grpc-svr-volume
+            mountPath: /tls/spk-csrc/grpc/svr
+            readOnly: true
+          {{- if .Values.f5MiniCniInstall }}
+          - name: opt-cni-volume
+            mountPath: /opt/cni/bin
+          - name: var-cni-volume
+            mountPath: /var/lib/cni/bin
+          {{- end }}
+          - name: route-table-path
+            mountPath: /csrc/rt_tables
+          {{- if .Values.fluentbit_sidecar.enabled }}
+          - name: f5-log-pipes
+            mountPath: /var/run/f5
+          {{- end }}
+          {{- if not .Values.global.core.streaming }}
+          - name: f5-csrc-core-store
+            mountPath: /var/crashagent/cores 
+            readOnly: false
+          {{- end }}
+          - name: kernel-cores
+            mountPath: {{ .Values.global.core.mountPath | default "/var/crash" }}
+            subPath: {{ .Values.image.name }}-cores
+          - name: vol-mount-tmp
+            mountPath: /tmp
+            subPath: csrc-tmp
+          - name: vol-mount-run
+            mountPath: /run
+            subPath: csrc-run
+          - name: volume-log-level
+            mountPath: /logs
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+        
+        {{- if .Values.fluentbit_sidecar.enabled }}
+        - name: {{ .Values.fluentbit_sidecar.name }}
+          image: "{{ .Values.fluentbit_sidecar.image.repository }}/{{ .Values.fluentbit_sidecar.image.name }}:{{ .Values.fluentbit_sidecar.image.tag }}"
+          imagePullPolicy: {{ .Values.fluentbit_sidecar.image.pullPolicy }}
+          securityContext:
+            privileged: false
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: false
+          stdin: true
+          tty: true
+          env:
+            - name: QK_TLS_CA_BUNDLE
+              value: "/tls/fluentbit/grpc/svr/ca.crt"
+            - name: QK_TLS_CERT_FILE
+              value: "/tls/fluentbit/grpc/svr/tls.crt"
+            - name: QK_TLS_KEY_FILE
+              value: "/tls/fluentbit/grpc/svr/tls.key"
+            - name: QK_TLS_CERT_RETRY_WAIT
+              value: "5s"
+            - name: CRASHAGENT_SRC_DIR
+              value: {{ .Values.global.core.mountPath | default "/var/crash" | quote }}
+            - name: CRASHAGENT_DEST_DIR
+              value: "/var/crashagent/cores"
+            - name: CRASHAGENT_STREAMING
+              value: {{ .Values.global.core.streaming | quote }}
+            - name: CRASHAGENT_COREMON_ADDR
+              value: {{ .Values.global.core.coremonAddr | default "0.0.0.0:8088" | quote }}
+            - name: CONTAINER_NAME
+              value: "{{ .Values.fluentbit_sidecar.name }}"
+            - name: CONTAINER_IMAGE_VERSION
+              value: "{{ .Values.fluentbit_sidecar.image.tag }}"
+            - name: NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: NODE
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  apiVersion: v1
+                  fieldPath: metadata.name
+            - name: POD
+              valueFrom:
+                fieldRef:
+                  apiVersion: v1
+                  fieldPath: metadata.name
+            - name: POD_ID
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.uid                      
+          lifecycle:
+            preStop:
+              exec:
+                command: ["/usr/bin/crashagent", "-wait"]
+          volumeMounts:
+            {{- toYaml .Values.fluentbit_sidecar.volumeMounts | nindent 12 }}
+            - name: tls-qkviewcsrc-grpc-svr-volume
+              mountPath: /tls/fluentbit/grpc/svr
+              readOnly: true
+          {{- if .Values.fluentbit_sidecar.fluentbit.tls.enabled }}
+            - name: tls-csrcfluentbit-tcp-clt-volume
+              mountPath: /tls/csrcfluentbit/tcp/clt
+          {{- end }}
+          {{- if not .Values.global.core.streaming }}
+            - name: f5-csrc-core-store
+              mountPath: /var/crashagent/cores
+              readOnly: false
+          {{- end }}
+            - name: kernel-cores
+              mountPath: {{ .Values.global.core.mountPath | default "/var/crash" }}
+              subPath: {{ .Values.fluentbit_sidecar.name }}-cores
+            - name: vol-mount-tmp
+              mountPath: /tmp
+              subPath: fluentbit-tmp
+            - name: vol-mount-run
+              mountPath: /run
+              subPath: fluentbit-run
+        {{- end }}
+      volumes:
+      - name: tls-pseudocni-csrc-grpc-svr-volume
+        secret:
+          secretName: tls-pseudocni-csrc-grpc-svr-secret
+      - name: tls-qkviewcsrc-grpc-svr-volume
+        secret:
+          secretName: tls-qkviewcsrc-grpc-svr-secret
+      {{- if .Values.f5MiniCniInstall }}
+      - name: opt-cni-volume
+        hostPath:
+          # directory location on host
+          path: /opt/cni/bin
+      - name: var-cni-volume
+        hostPath:
+          # directory location on host
+          path: /var/lib/cni/bin
+      {{- end }}
+      - name: route-table-path
+        hostPath:
+          # directory location on host
+          path: {{ .Values.config.routeTablePath }}
+          type: File
+      - name: vol-mount-tmp
+        emptyDir: {}
+      - name: vol-mount-run
+        emptyDir: {}  
+      - name: volume-log-level
+        configMap:
+          name: {{ include "csrc.logsConfigName" . }}  
+      {{- if not .Values.global.core.streaming }}
+      - name: f5-csrc-core-store
+        hostPath:
+          path: /home/crash/f5
+          type: DirectoryOrCreate
+      {{- end }}
+      - name: kernel-cores
+        emptyDir: {}
+      {{- if .Values.fluentbit_sidecar.enabled }}
+      - name: f5-log-pipes
+        emptyDir: {}
+      - name: f5-csrc-fluentbit-config
+        configMap:
+          name: f5-csrc-fluentbit-config
+      {{- if .Values.fluentbit_sidecar.fluentbit.tls.enabled }}
+      - name: tls-csrcfluentbit-tcp-clt-volume
+        secret:
+          secretName: tls-csrcfluentbit-tcp-clt-secret
+      {{- end}}
+      {{- end}}
+      tolerations:
+      - key: node-role.kubernetes.io/control-plane
+        effect: NoSchedule

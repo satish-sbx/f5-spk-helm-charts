@@ -1,0 +1,50 @@
+apiVersion: v1
+kind: ConfigMap
+metadata: 
+  name: cwc-qkview-cm
+data:
+  default_req: |
+    {
+      "pod_patterns": ["*"],
+      "kube_resources": [
+        {{- if (eq .Values.rbac.multiNSDeployment false) }}
+        {"group_version_resource": {"group": "ingress*f5net*", "version": "*", "resource": "*"}, "name_patterns": ["*"]},
+        {"group_version_resource": {"group": "k8s.f5net.com", "version": "*", "resource": "*"}, "name_patterns": ["*"]},
+        {"group_version_resource": {"group": "", "version": "*", "resource": "pods*"}, "name_patterns": ["*"]},
+        {"group_version_resource": {"group": "", "version": "*", "resource": "configmaps"}, "name_patterns": ["*"]},
+        {"group_version_resource": {"group": "", "version": "*", "resource": "events"}, "name_patterns": ["*"]},
+        {"group_version_resource": {"group": "", "version": "*", "resource": "services"}, "name_patterns": ["*"]},
+        {"group_version_resource": {"group": "apps", "version": "*", "resource": "deployments"}, "name_patterns": ["*"]},
+        {"group_version_resource": {"group": "apps", "version": "*", "resource": "daemonsets"}, "name_patterns": ["*"]},
+        {"group_version_resource": {"group": "apps", "version": "*", "resource": "statefulsets"}, "name_patterns": ["*"]},
+        {"group_version_resource": {"group": "metrics.k8s.io", "version": "*", "resource": "pods"}, "name_patterns": ["*"]},
+        {"group_version_resource": {"group": "metrics.f5.net", "version": "*", "resource": "scrapes"}, "name_patterns": ["*"], "optional": true},
+        {"group_version_resource": {"group": "metrics.f5.net", "version": "*", "resource": "scrapetemplates"}, "name_patterns": ["*"], "optional": true}
+        {{- else }}
+        {"group_version_resource": {"group": "ingress*f5net*", "version": "*", "resource": "*"}, "name_patterns": ["*"]},
+        {"group_version_resource": {"group": "apiextensions.k8s.io", "version": "*", "resource": "customresourcedefinitions"}, "name_patterns": ["*"]},
+        {"group_version_resource": {"group": "k8s.f5net.com", "version": "*", "resource": "*"}, "name_patterns": ["*"]},
+        {"group_version_resource": {"group": "", "version": "*", "resource": "pods*"}, "name_patterns": ["*"]},
+        {"group_version_resource": {"group": "", "version": "*", "resource": "configmaps"}, "name_patterns": ["*"]},
+        {"group_version_resource": {"group": "", "version": "*", "resource": "events"}, "name_patterns": ["*"]},
+        {"group_version_resource": {"group": "", "version": "*", "resource": "services"}, "name_patterns": ["*"]},
+        {"group_version_resource": {"group": "", "version": "*", "resource": "namespaces"}, "name_patterns": ["*"]},
+        {"group_version_resource": {"group": "", "version": "*", "resource": "nodes"}, "name_patterns": ["*"]},
+        {"group_version_resource": {"group": "apps", "version": "*", "resource": "deployments"}, "name_patterns": ["*"]},
+        {"group_version_resource": {"group": "apps", "version": "*", "resource": "daemonsets"}, "name_patterns": ["*"]},
+        {"group_version_resource": {"group": "apps", "version": "*", "resource": "statefulsets"}, "name_patterns": ["*"]},
+        {"group_version_resource": {"group": "metrics.k8s.io", "version": "*", "resource": "pods"}, "name_patterns": ["*"]},
+        {"group_version_resource": {"group": "metrics.f5.net", "version": "*", "resource": "scrapeclasses"}, "name_patterns": ["*"], "optional": true},
+        {"group_version_resource": {"group": "metrics.f5.net", "version": "*", "resource": "scrapes"}, "name_patterns": ["*"], "optional": true},
+        {"group_version_resource": {"group": "metrics.f5.net", "version": "*", "resource": "scrapetemplates"}, "name_patterns": ["*"], "optional": true}
+        {{- end }}
+      ],
+      "kube_pod_logs": [
+        {"pod_pattern": "*", "container_pattern": "*", "tail": 1000},
+        {"pod_pattern": "*", "container_pattern": "*", "previous": true, "tail": 3000},
+        {"pod_pattern": "*", "container_pattern": "*fluent*", "previous": true},
+        {"pod_pattern": "*", "container_pattern": "*fluent*"},
+        {"pod_pattern": "*otel*", "container_pattern": "*", "previous": true},
+        {"pod_pattern": "*otel*", "container_pattern": "*"}
+      ]
+    }

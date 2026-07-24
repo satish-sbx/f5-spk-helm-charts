@@ -1,0 +1,354 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: f5-big-dns-zones.k8s.f5net.com
+spec:
+  group: k8s.f5net.com
+  versions:
+    - name: v1
+      # Each version can be enabled/disabled by Served flag. 
+      served: true
+      # One and only one version must be marked as the storage version.
+      storage: true
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - name: Ready
+          jsonPath: .status.conditions[?(@.type=="Programmed")].status
+          type: string
+          description: Current status of this custom resource
+        - name: Message
+          jsonPath: .status.conditions[?(@.type=="Programmed")].message
+          type: string
+          description: Message describing status of this custom resource
+        - name: Age
+          jsonPath: .metadata.creationTimestamp
+          type: date
+          description: Age of this custom resource
+      schema:
+        openAPIV3Schema:
+          type: object
+          properties:
+            status:
+              type: object
+              properties:
+                conditions:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      type:
+                        description: Current status of this custom resource
+                        type: string
+                      status:
+                        description: Status of the current condition
+                        type: string
+                      observedGeneration:
+                        type: integer
+                        format: int32
+                        default: 0
+                      reason:
+                        description: reason for the condition status
+                        type: string
+                      message:
+                        description: Message describing status of this custom resource
+                        type: string
+                      lastTransitionTime:
+                        description: latest time when this condition was updated
+                        type: string
+                currentStatus:
+                  description: DEPRECATED Current status of this custom resource
+                  type: string
+                  enum: [DEPLOYING, WAITING, SUCCESS, FAILED]
+                message:
+                  description: DEPRECATED Message describing status of this custom resource
+                  type: string
+                generationId:
+                  description: DEPRECATED
+                  type: integer
+                  format: int32
+                  default: 0
+            spec:
+              type: object
+              default: {}
+              properties:
+                dnsxAllowNotifyFrom:
+                  description: The IP addresses from which the system accepts NOTIFY messages for this DNS Express zone.
+                  type: array
+                  default: []
+                  items:
+                    type: string
+                    description: >
+                      Specifies the IP address from which system accepts the NOTIFY messages.
+                    oneOf:
+                      # ipv4
+                      - pattern: '^(([0-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-5])\.){3}([0-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-5])$'
+                        minLength: 0
+                        maxLength: 19
+                      # ipv6
+                      - pattern: '^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$'
+                        minLength: 0
+                        maxLength: 43
+                      # Accept empty address
+                      - pattern: "^$"
+                    default: ""   
+                dnsxServer:
+                  description: The back-end authoritative nameserver from which to retrieve zone information for DNS Express
+                  type: object
+                  default: {}
+                  properties:
+                    name:
+                      description: >
+                        Specifies the name used to identify the backend authoritative nameserver.
+                      type: string
+                      pattern: '^[0-9a-zA-Z.\-_]*$'
+                      maxLength: 255
+                      minLength: 0
+                      default: ""
+                    address:
+                      description: >
+                        Specifies the IP address to identify the backend authoritative nameserver.
+                      type: string
+                      oneOf:
+                        # ipv4 or empty
+                        - pattern: '(^$)|(^(([0-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-5])\.){3}([0-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-5])$)'
+                          minLength: 7
+                          maxLength: 19
+                        # ipv6 or empty
+                        - pattern: '(^$)|(^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$)'
+                          minLength: 2
+                          maxLength: 43
+                        # Accepts Empty address
+                        - pattern: "^$"
+                      default: ""
+                    port:
+                      description: >
+                        Specifes the service port of the backend authoritative name server.
+                      type: integer
+                      default: 53
+                      minimum: 0
+                      maximum: 65535
+                    tsigKey:
+                      description: >
+                        Specifies the TSIG key associated with the backend authoritative name server.
+                      type: object
+                      default:
+                        name: ""
+                        secret: ""
+                      anyOf:
+                      - required: [name, secret]
+                      - required: [name, secretRef]
+                      properties:
+                        name:
+                          description: The name of TSIG key which should match nameserver config.
+                          type: string
+                          pattern: '^[0-9a-zA-Z.\-_]*$'
+                          maxLength: 255
+                          minLength: 0
+                          default: ""
+                        algorithm:
+                          description: The algorithm that was used to generate this TSIG key.
+                          type: string
+                          default: "hmacmd5"
+                          enum: ["hmacmd5", "hmacsha1", "hmacsha256"]
+                        secret:
+                          description: TSIG key secret text generated by compatible key generation tool. If secretRef is provided, this field is ignored.
+                          type: string
+                          pattern: '^(?:[A-Za-z0-9+\/]{4})*(?:[A-Za-z0-9+\/]{4}|[A-Za-z0-9+\/]{3}=|[A-Za-z0-9+\/]{2}==)?$|^[0-9a-zA-Z.\-_]*$' 
+                          minLength: 0
+                          maxLength: 88
+                          default: ""
+                          #   * MD5: 64-byte block size.
+                          #   * SHA1: 64-byte block size.
+                          #   * SHA256: 64-byte block size.
+                          # max secret key based on above enum values
+                        secretRef:
+                          description: Reference to a Kubernetes Secret containing the TSIG key secret. Takes priority over the inline secret field.
+                          type: object
+                          default: {}
+                          properties:
+                            name:
+                              description: Name of the secret containing the TSIG key. Takes priority over the inline secret field.
+                              type: string
+                              minLength: 0
+                              maxLength: 253
+                              pattern: '^[0-9a-zA-Z.\-_]*$'
+                              default: ""
+                            keyField:
+                              description: The field name in the secret containing the TSIG key. Defaults to 'key'.
+                              type: string
+                              pattern: '^[0-9a-zA-Z.\-_]*$'
+                              minLength: 1
+                              maxLength: 253
+                              default: "key"
+                clientNameServers:
+                  description: >
+                    Specifies the DNS nameservers allowed to transfer the DNS zone.
+                  type: array
+                  default: []
+                  items:
+                    type: object
+                    description: >
+                      Specifies the object containing the configuration of the client name server.
+                    properties:
+                      name:
+                        description: >  # Review
+                          Specifies the name to identify the client side name server. 
+                        type: string
+                        pattern: '^[0-9a-zA-Z.\-_]*$'
+                        minLength: 0
+                        maxLength: 255
+                        default: ""
+                        # Check the other params from backend
+                      address:  # 
+                        description: >
+                          Specifies the IP address of the client side name server.
+                        type: string
+                        default: 127.0.0.1
+                        oneOf:
+                          # ipv4 or empty
+                          - pattern: '(^$)|(^(([0-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-5])\.){3}([0-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-5])$)'
+                            minLength: 7
+                            maxLength: 19
+                          # ipv6 or empty
+                          - pattern: '(^$)|(^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$)'
+                            minLength: 2
+                            maxLength: 43                      
+                      port:
+                        description: >
+                          Specifies the service port of the client side name server.
+                        type: integer
+                        default: 53
+                        minimum: 0
+                        maximum: 65535
+                      tsigKey:
+                        description: >
+                          Specifies the TSIG key associated with the client side nameserver.
+                        type: object
+                        default:
+                          name: ""
+                          secret: ""
+                        anyOf:
+                        - required: [name, secret]
+                        - required: [name, secretRef]
+                        properties:
+                          name:
+                            description: The name of TSIG key which should match nameserver config.
+                            type: string
+                            pattern: '^[0-9a-zA-Z.\-_]*$'
+                            maxLength: 255
+                            minLength: 0
+                            default: ""
+                          algorithm:
+                            description: The algorithm that was used to generate this TSIG key.
+                            type: string
+                            default: "hmacmd5"
+                            enum: ["hmacmd5", "hmacsha1", "hmacsha256"]
+                          secret:
+                            description: TSIG key secret text generated by compatible key generation tool. If secretRef is provided, this field is ignored.
+                            type: string
+                            pattern: '^(?:[A-Za-z0-9+\/]{4})*(?:[A-Za-z0-9+\/]{4}|[A-Za-z0-9+\/]{3}=|[A-Za-z0-9+\/]{2}==)?$|^[0-9a-zA-Z.\-_]*$'
+                            minLength: 0
+                            maxLength: 88
+                            default: ""
+                            #   * MD5: 64-byte block size.
+                            #   * SHA1: 64-byte block size.
+                            #   * SHA256: 64-byte block size.
+                            # max secret key based on above enum values
+                          secretRef:
+                            description: Reference to a Kubernetes Secret containing the TSIG key secret. Takes priority over the inline secret field.
+                            type: object
+                            default: {}
+                            properties:
+                              name:
+                                description: Name of the Kubernetes Secret containing the TSIG key secret. Must reference an existing secret in the same namespace.
+                                type: string
+                                minLength: 0
+                                maxLength: 253
+                                pattern: '^[0-9a-zA-Z.\-_]*$'
+                                default: ""
+                              keyField:
+                                description: The field name in the secret containing the TSIG key. Defaults to 'key'.
+                                type: string
+                                pattern: '^[0-9a-zA-Z.\-_]*$'
+                                minLength: 1
+                                maxLength: 253
+                                default: "key"
+                dnsxEnabled:
+                  description: >
+                    Specifies whether the DNS Express is enabled for the zone.
+                  type: boolean
+                  default: true
+                  enum: [true, false]
+                dnsxNotifyAction:
+                  description: The action the system takes when a NOTIFY message is received for this DNS Express zone.
+                  type: string
+                  default: "consume"
+                  enum: ["bypass", "consume", "repeat"]
+                dnsxResponsePolicyZone:
+                  description: Specifies whether this DNS Express zone is treated as a DNS response policy zone.
+                  type: boolean
+                  default: false
+                  enum: [true, false]
+                serverTsigKey:
+                  description: Specifies the TSIG key the system uses to sign request forwarded to a pool of DNS servers.
+                  type: object
+                  default:
+                    name: ""
+                    secret: ""
+                  anyOf:
+                  - required: [name, secret]
+                  - required: [name, secretRef]
+                  properties:
+                    name:
+                      description: The name of TSIG key which should match authoritative server config.
+                      type: string
+                      pattern: '^[0-9a-zA-Z.\-_]*$'
+                      maxLength: 255
+                      minLength: 0
+                      default: ""
+                    algorithm:
+                      description: The algorithm that was used to generate this TSIG key.
+                      type: string
+                      default: "hmacmd5"
+                      enum: ["hmacmd5", "hmacsha1", "hmacsha256"]
+                    secret:
+                      description: TSIG key secret text generated by compatible key generation tool. If secretRef is provided, this field is ignored.
+                      type: string
+                      pattern: '^(?:[A-Za-z0-9+\/]{4})*(?:[A-Za-z0-9+\/]{4}|[A-Za-z0-9+\/]{3}=|[A-Za-z0-9+\/]{2}==)?$|^[0-9a-zA-Z.\-_]*$'
+                      minLength: 0
+                      maxLength: 88
+                      default: ""
+                      #   * MD5: 64-byte block size.
+                      #   * SHA1: 64-byte block size.
+                      #   * SHA256: 64-byte block size.
+                      # max secret key based on above enum values
+                    secretRef:
+                      description: Reference to a Kubernetes Secret containing the TSIG key secret. Takes priority over the inline secret field.
+                      type: object
+                      default: {}
+                      properties:
+                        name:
+                          description: Name of the Kubernetes Secret containing the TSIG key secret. Must reference an existing secret in the same namespace.
+                          type: string
+                          minLength: 0
+                          maxLength: 253
+                          pattern: '^[0-9a-zA-Z.\-_]*$'
+                          default: ""
+                        keyField:
+                          description: The field name in the secret containing the TSIG key. Defaults to 'key'.
+                          type: string
+                          pattern: '^[0-9a-zA-Z.\-_]*$'
+                          minLength: 1
+                          maxLength: 253
+                          default: "key"
+                dnsxVerifyNotifyTsig:
+                  description: Specifies whether the system verifies the identity of the authoritative nameserver that sends updated information for this DNS Express zone.
+                  type: boolean
+                  default: true
+                  enum: [true, false]
+  names:
+    kind: F5BigDnsZone
+    plural: f5-big-dns-zones
+    singular: f5-big-dns-zone
+  scope: Namespaced

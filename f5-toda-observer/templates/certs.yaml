@@ -1,0 +1,48 @@
+{{- $wholeValues := include "wholeValues" . | fromYaml }}
+
+{{- range $wholeValues.topology }}
+---
+{{- if $wholeValues.values.global.certmgr }}
+apiVersion: cert-manager.io/v1
+{{- else }}
+apiVersion: cm.f5co.k8s.f5net.com/v1
+{{- end }}
+kind: Certificate
+metadata:
+  name: {{ .name }}
+  namespace: {{ $wholeValues.release.Namespace }}
+spec:
+  subject:
+    countries:
+      - US
+    provinces:
+      - Washington
+    localities:
+      - Seattle
+    organizations:
+      - F5 Networks
+    organizationalUnits:
+      - PD
+  emailAddresses:
+    - clientcert@f5net.com
+  dnsNames:
+    - {{ .name }}
+    - {{ .name }}.{{ $wholeValues.release.Namespace }}
+    - "*.{{ .name }}.{{ $wholeValues.release.Namespace }}.svc.{{ $wholeValues.values.clusterDomain }}"
+  commonName: f5net.com
+  secretName: {{.name}}-cert-secret
+  {{- if $wholeValues.values.global.certmgr }}
+  issuerRef: {{ toYaml $wholeValues.values.global.certmgr.issuerRef | nindent 4 }}
+  {{- else }}
+  issuerRef:
+    name: default-cert-issuer
+    kind: ClusterIssuer
+  {{- end }}  
+  duration: 1h
+  privateKey:
+    rotationPolicy: Always
+    encoding: PKCS1
+    algorithm: RSA
+    size: 4096
+  revisionHistoryLimit: {{ $wholeValues.values.revisionHistoryLimit }}
+{{- end }}

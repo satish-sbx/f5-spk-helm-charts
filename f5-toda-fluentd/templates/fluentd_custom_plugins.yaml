@@ -1,0 +1,31 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: f5-toda-fluentd-custom-plugins
+data:
+  {{- if .Values.syslogInputPlugin.flattenExtraData }}
+  filter_syslog_extradata_parser.rb: |
+    require 'fluent/plugin/filter'
+
+    module Fluent::Plugin
+      class ExtradataFilter < Filter
+        Fluent::Plugin.register_filter('syslog_extradata_parser', self)
+        def filter_stream(tag, es)
+          es.each do |time, record|
+ 
+            # Process the record if 'extradata' exists
+            if record['extradata']
+              # Parse key-value pairs from 'extradata' and convert to hash
+              parsed_data = record['extradata'].scan(/(\w+)="([^"]*?)"/).to_h
+              # Merge parsed data into the record
+              parsed_data.each { |k, v| record[k] = v }
+              # Remove the 'extradata' field
+              record.delete('extradata')
+            end
+
+          end
+          return es
+        end
+      end
+    end
+  {{- end }}

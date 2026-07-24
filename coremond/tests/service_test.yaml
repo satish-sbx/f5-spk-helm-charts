@@ -1,0 +1,90 @@
+suite: Test service
+
+templates:
+  - templates/service.yaml
+
+documentSelector:
+  path: metadata.name
+  value: f5-coremond
+
+tests:
+  - it: "should render as Service"
+    asserts:
+      - isKind:
+          of: Service
+
+  - it: "should render correct ports"
+    release:
+        name: test-release
+    set:
+      service:
+        headless: true 
+        ports:
+          - port: 12345
+            name: test-port
+            targetPort: 12345
+            protocol: UDP
+          - port: 1111
+            name: test-port
+            targetPort: 1111
+            protocol: TCP  
+      crashagent:
+        enabled: false
+    asserts:
+      - equal:
+          path: "spec.ports"
+          value:
+            - name: test-port
+              port: 12345
+              protocol: UDP
+              targetPort: 12345
+            - name: test-port
+              port: 1111
+              protocol: TCP
+              targetPort: 1111
+      - equal:
+          path: "spec.clusterIP"
+          value: None
+
+  - it: "shouldn't render clusterIP if headless false"
+    set:
+      service:
+        headless: false
+      crashagent:
+        enabled: false
+    asserts:
+      - notExists:
+          path: "spec.clusterIP"
+
+  - it: "should render correct selector labels"
+    release:
+      name: test-release
+    set:
+      image:
+        name: test-coremond
+      crashagent:
+        enabled: false
+    asserts:
+      - equal:
+          path: "spec.selector['app.kubernetes.io/name']"
+          value: 
+            test-coremond
+      - equal:
+          path: "spec.selector['app.kubernetes.io/instance']"
+          value: 
+            test-release
+
+  - it: "should set internalTrafficPolicy Local for DaemonSet"
+    set:
+      kind: DaemonSet
+      service:
+        type: ClusterIP
+        ports:
+          - port: 12345
+            name: test-port
+            targetPort: 12345
+            protocol: TCP
+    asserts:
+      - equal:
+          path: spec.internalTrafficPolicy
+          value: Local

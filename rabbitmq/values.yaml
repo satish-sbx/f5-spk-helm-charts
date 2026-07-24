@@ -1,0 +1,108 @@
+
+
+replicaCount: 1
+
+global:
+  core:
+    streaming: true
+    mountPath: /var/crash
+    coremonAddr: f5-coremond.f5-utils:8088
+  certmgr:
+    external: false
+    ## If using an external cert-manager installation, the issuerRef must be populated with the required fields. Please refer to cert-manager CRD schema.
+    # issuerRef:
+    #   name: cert-issuer
+    #   kind: Issuer
+    #   group: cert-manager.io
+
+
+fluentbit_sidecar:
+  # Enable/Disable sidecar
+  enabled: true
+  name: fluentbit
+  # Image container definition
+  image:
+      name: f5-fluentbit
+      tag: v1.5.2-0.0.6
+      pullPolicy: IfNotPresent
+  volumeMounts:
+    - name: f5-log-pipes
+      mountPath: /var/run/f5
+      readOnly: true
+    - name: f5-rabbit-fluentbit-config
+      mountPath: /fluent-bit/etc/
+  fluentbit:
+    # Interval to flush output (seconds)
+    flush_interval: 1
+    # Error/warning/info/debug/trace
+    debug: true
+    logLevel: info
+    # Pipe reading parameters
+    input:
+      pipes:
+        bufSize: 8096
+        intervalSec: 1
+        intervalNsec: 0
+    tls:
+      enabled: false
+      # TLS debug verbosity level, values: 0 (No debug), 1 (Error), 2 (State change), 3 (Informational) and 4 (Verbose)
+      debug: 1
+      # Force certificate validation
+      verify: Off
+      # key string known by the remote Fluentd used for authorization.
+      shared_key: f5-toda-shared-key
+  fluentd:
+    host: 'f5-toda-fluentd.default.svc.cluster.local'
+    port: 54321
+
+
+image:
+  name: rabbit
+  tag: v0.6.2-0.0.3
+  pullPolicy: Always
+
+# specify whether rbac resources should be created.
+rbac:
+  create: true
+
+# The name of the secret containing docker registry credentials.
+# Optional
+# imageCredentials:
+#   name: f5ingress-regsecret
+
+nameOverride: ""
+fullnameOverride: ""
+
+pod:
+  ## The annotations of the RabbitMQ pod.
+  annotations: {}
+
+resources:
+  # We usually recommend not to specify default resources and to leave this as a conscious
+  # choice for the user. If you do want to specify resources, uncomment the following
+  # lines, adjust them as necessary, and remove the curly braces.
+  limits:
+    cpu: 500m
+    memory: 1Gi
+  requests:
+    cpu: 300m
+    memory: 512Mi
+
+## enum for identifying platform type. By default it is set to none. User need to define the platform type (ocp,robin,tanzu) while deployment.
+platformType: none
+
+nodeSelector: {}
+
+tolerations: []
+
+affinity: {}
+
+f5_csm_qkview:
+  grpc_port: 19891
+
+serviceAccount:
+  # Specifies whether a service account should be created
+  create: true
+  # The name of the service account to use.
+  # If not set and create is true, a name is generated using the fullname template
+  name:

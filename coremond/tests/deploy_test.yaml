@@ -1,0 +1,243 @@
+suite: Test deployment
+
+templates:
+  - templates/deployment.yaml
+
+documentSelector:
+  path: metadata.name
+  value: f5-coremond
+
+tests:
+  - it: "should render as DaemonSet"
+    asserts:
+      - isKind:
+          of: DaemonSet
+
+  - it: "should render correct selector labels"
+    release:
+      name: test-release
+    set:
+      image:
+        name: test-coremond
+    asserts:
+      - equal:
+          path: "spec.selector.matchLabels['app.kubernetes.io/name']"
+          value: test-coremond
+      - equal:
+          path: "spec.selector.matchLabels['app.kubernetes.io/instance']"
+          value: test-release
+
+  - it: "should render correct podAnnotations"
+    set:
+      podAnnotations:
+        testAnno: true
+    asserts:
+      - equal:
+          path: "spec.template.metadata.annotations"
+          value:
+            testAnno: true
+
+  - it: "should render correct template labels"
+    release:
+      name: test-release
+    set:
+      image:
+        name: test-coremond
+    asserts:
+      - equal:
+          path: "spec.template.metadata.labels['app.kubernetes.io/name']"
+          value: test-coremond
+      - equal:
+          path: "spec.template.metadata.labels['app.kubernetes.io/instance']"
+          value: test-release
+
+  - it: "should render spec serviceAccountName"
+    asserts:
+      - equal:
+          path: "spec.template.spec.serviceAccountName"
+          value: f5-coremond
+
+  - it: "should render pod default security context"
+    asserts:
+      - equal:
+          path: "spec.template.spec.securityContext"
+          value: {}
+
+  - it: "should render pod security context"
+    set:
+      podSecurityContext:
+        privileged: false
+        allowPrivilegeEscalation: false
+        runAsNonRoot: true
+        readOnlyRootFilesystem: true
+    asserts:
+      - equal:
+          path: "spec.template.spec.securityContext"
+          value:
+            allowPrivilegeEscalation: false
+            privileged: false
+            runAsNonRoot: true
+            readOnlyRootFilesystem: true
+
+  - it: "should render init containers disabled"
+    set:
+      initContainers:
+        enabled: false
+    asserts:
+      - notExists:
+          path: "spec.template.spec.initContainers"
+
+  - it: "should render init containers enabled"
+    set:
+      initContainers:
+        enabled: true
+    asserts:
+      - exists:
+          path: "spec.template.spec.initContainers[?(@.name=='init-coremond-dir')]"
+
+      - equal:
+          path: "spec.template.spec.initContainers[?(@.name=='init-coremond-dir')].args"
+          value:
+            - -core_pattern=
+            - -chcon=
+            - /home/crash/f5
+            - "0"
+            - "2000"
+            - "3000"
+            - "7053"
+            - "10000"
+
+  - it: "should render init containers empty users list"
+    set:
+      initContainers:
+        enabled: true
+        users: []
+        corePattern: "|/usr/bin/crashhandler %P %U %G %s %t %e"
+        chcon: "-Rt sandbox_file_t"
+        securityContext:
+          privileged: false
+    asserts:
+      - equal:
+          path: "spec.template.spec.initContainers[?(@.name=='init-coremond-dir')].args"
+          value:
+            - -core_pattern=|/usr/bin/crashhandler %P %U %G %s %t %e
+            - -chcon=-Rt sandbox_file_t
+            - /home/crash/f5
+          securityContext:
+            privileged: false
+
+  - it: "should render nodeSelector"
+    set:
+      nodeSelector:
+        role: worker
+    asserts:
+      - equal:
+          path: spec.template.spec.nodeSelector
+          value:
+            role: worker
+
+  - it: "should render affinity"
+    set:
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: "topology.kubernetes.io/zone"
+                    operator: In
+                    values:
+                      - us-west
+                      - us-east
+    asserts:
+      - equal:
+          path: "spec.template.spec.affinity.nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution.nodeSelectorTerms[0].matchExpressions"
+          value:
+            - key: topology.kubernetes.io/zone
+              operator: In
+              values:
+                - us-west
+                - us-east
+
+  - it: "should render tolerations"
+    set:
+      tolerations:
+        - key: "environment"
+          operator: "Equal"
+          value: "test"
+          effect: "NoSchedule"
+    asserts:
+      - equal:
+          path: "spec.template.spec.tolerations"
+          value:
+            - effect: NoSchedule
+              key: environment
+              operator: Equal
+              value: test
+
+  - it: "should render container name"
+    set:
+      image:
+        name: test-coremon
+    asserts:
+      - exists:
+          path: "spec.template.spec.containers[?(@.name=='test-coremon')]"
+
+  - it: "should render security context for not 'robin' or 'other'"
+    asserts:
+      - equal:
+          path: "spec.template.spec.containers[?(@.name=='f5-coremond')].securityContext"
+          value:
+            privileged: true
+            allowPrivilegeEscalation: true
+            readOnlyRootFilesystem: true
+
+  - it: "should render security context 'robin' container"
+    set:
+      platformType: robin
+    asserts:
+      - equal:
+          path: "spec.template.spec.containers[?(@.name=='f5-coremond')].securityContext"
+          value:
+            privileged: false
+            allowPrivilegeEscalation: false
+            runAsNonRoot: false
+            readOnlyRootFilesystem: true
+
+  - it: "should render correct resource limits"
+    set:
+      resources:
+        limits:
+          cpu: "2"
+          memory: 123
+        requests:
+          cpu: "3"
+          memory: 456
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[?(@.name=='f5-coremond')].resources
+          value:
+            limits:
+              memory: 123Mi
+              cpu: 2
+            requests:
+              memory: 456Mi
+              cpu: 3
+
+  - it: "should have required mounts"
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[?(@.name=='f5-coremond')].volumeMounts
+          any: true
+          content:
+            mountPath: /tmp
+      - contains:
+          path: spec.template.spec.containers[?(@.name=='f5-coremond')].volumeMounts
+          any: true
+          content:
+            mountPath: /run
+
+  - it: "volume shared-dir should be emptyDir"
+    asserts:
+      - equal:
+          path: spec.template.spec.volumes[?(@.name=="shared-dir")].emptyDir
+          value: {}

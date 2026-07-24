@@ -1,0 +1,230 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: f5-spk-vlans.k8s.f5net.com
+spec:
+  group: k8s.f5net.com
+  versions:
+    - name: v1
+      served: true
+      # One and only one version must be marked as the storage version.
+      storage: true
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - name: Ready
+          jsonPath: .status.conditions[?(@.type=="Programmed")].status
+          type: string
+          description: Current status of this custom resource
+        - name: Message
+          jsonPath: .status.conditions[?(@.type=="Programmed")].message
+          type: string
+          description: Message describing status of this custom resource
+        - name: Age
+          jsonPath: .metadata.creationTimestamp
+          type: date
+          description: Age of this custom resource
+      schema:
+        openAPIV3Schema:
+          type: object
+          required:
+          - spec
+          properties:
+            status:
+              type: object
+              properties:
+                conditions:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      type:
+                        description: Current status of this custom resource
+                        type: string
+                      status:
+                        description: Status of the current condition
+                        type: string
+                      observedGeneration:
+                        type: integer
+                        format: int32
+                        default: 0
+                      reason:
+                        description: reason for the condition status
+                        type: string
+                      message:
+                        description: Message describing status of this custom resource
+                        type: string
+                      lastTransitionTime:
+                        description: latest time when this condition was updated
+                        type: string
+                currentStatus:
+                  description: DEPRECATED Current status of this custom resource
+                  type: string
+                  enum: [DEPLOYING, WAITING, SUCCESS, FAILED]
+                message:
+                  description: DEPRECATED Message describing status of this custom resource
+                  type: string
+                generationId:
+                  description: DEPRECATED
+                  type: integer
+                  format: int32
+                  default: 0
+            spec:
+              type: object
+              description: >
+                Specifies the CRD fields. For a blank/default spec use `spec: {}`
+              required:
+              - interfaces
+              x-kubernetes-validations:
+              - rule: "!has(self.active_interface) || self.active_interface == '' || self.active_interface in self.interfaces"
+                message: "active_interface must be either empty or one of the interfaces listed in the interfaces array"
+              - rule: "self.trunk_hash != 'static' || self.interfaces.size() == 2"
+                message: "When trunk_hash is 'static', interfaces must contain exactly 2 items"
+              properties:
+                name:
+                  description: Specifies the name of the VLAN object in the TMM configuration.
+                  type: string
+                  pattern: "^[0-9a-zA-Z._-]*$"
+                  default: ""
+                  minLength: 0
+                  maxLength: 255
+                tag:
+                  description: Specifies the tagging ID applied to the configuration VLAN object.
+                  type: integer
+                  default: 0
+                  minimum: 0
+                  maximum: 4094
+                interfaces:
+                  description: Specifies one or more interfaces to associate with the VLAN object.
+                  type: array
+                  minItems: 1
+                  items:
+                    description: Specifies the network interfaces as strings for the configuration of VLAN object.
+                    type: string
+                    pattern: "^[0-9a-zA-Z._ -]*$"
+                    default: ""
+                    minLength: 0
+                    maxLength: 32
+                selfip_v4s:
+                  description: Specifies a list of IPv4 Self IP addresses associated with the VLAN. Each TMM replica receives an IP address in the element order.
+                  type: array
+                  default: []
+                  items:
+                    description: Specifies the each IPv4 address as string for the configuration of VLAN object.
+                    type: string
+                    pattern: '(^$)|(^(([0-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-5])\.){3}([0-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-5])$)'
+                    default: ""
+                    minLength: 0
+                    maxLength: 15
+                prefixlen_v4:
+                  description: Specifies the subnet mask to be used with IPv4 Self IP addresses.
+                  type: integer
+                  default: 24
+                  minimum: 0
+                  maximum: 32
+                selfip_v6s:
+                  description: Specifies a list of IPv6 Self IP addresses associated with the VLAN. Each TMM replica receives an IP address in the element order.
+                  type: array
+                  default: []
+                  items:
+                    description: Specifies the each IPv6 address as string for the configuration of VLAN object.
+                    type: string
+                    pattern: '(^$)|(^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$)'
+                    default: ""
+                    minLength: 0
+                    maxLength: 39
+                prefixlen_v6:
+                  description: Specifies the subnet mask to be used with IPv6 Self IP addresses.
+                  type: integer
+                  default: 120
+                  minimum: 0
+                  maximum: 128
+                allowed_services:
+                  description: Specifies a list of protocols and the protocol service ports this VLAN accepts.
+                  type: array
+                  default: []
+                  items:
+                    type: object
+                    description: >
+                      Specifies the protocol and port for the configuration of VLAN object.
+                    properties:
+                      protocol:
+                        type: string
+                        description: Specifies the type of protocol traffic accepted by the VLAN.
+                        pattern: ^(tcp|udp|[0-9]|[1-9][0-9]|1[0-9]{2}|2[0-4][0-9]|25[0-5])$
+                        minLength: 0
+                        maxLength: 32
+                      port:
+                        type: string
+                        description: Specifies the service port traffic that can be accepted by the VLAN.
+                        pattern: '^$|^([0-9]|[1-9][0-9]{1,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])$'
+                        default: ""
+                        minLength: 0
+                        maxLength: 5
+                mtu:
+                  description: Specifies the maximum transmission unit in bytes that can be transmitted over a network connection.
+                  type: integer
+                  default: 1500
+                  minimum: 576
+                  maximum: 9198
+                trunk_hash:
+                  description: Specifies the hashing algorithm used to distribute packets across bonded interfaces. 
+                  type: string
+                  enum: [src-dst-mac, dst-mac, index, src-dst-ipport, static]
+                  default: src-dst-ipport
+                bonded:
+                  description: Specifies the combine multiple interfaces into a single bonded interface.
+                  type: boolean
+                  enum: [true, false]
+                  default: false
+                internal:
+                  description: Specifies the enable or disable of routing annotations for internal Pods, This must be set on the internal VLAN, and can only be enabled on one VLAN.
+                  type: boolean
+                  enum: [true, false]
+                  default: false
+                category:
+                  description: Specifies a unique, user defined category for the VLAN configuration.
+                  type: string
+                  pattern: "^[a-zA-Z0-9._-]+$"
+                  default: "external"
+                  minLength: 1
+                  maxLength: 255
+                cmp_hash:
+                  description: Specifies the hashing algorithm to be used for the VLAN.
+                  type: string
+                  default: "DEFAULT"
+                  enum: [DEFAULT, SRC_ADDR, DST_ADDR, SRC_DST_ADDR_PORT]
+                pod_hash:
+                  description: Specifies the pod hashing algorithm to be used for DAG.                
+                  type: string
+                  default: "DISABLED"
+                  enum: [DISABLED, SRC_ADDR, DST_ADDR]
+                auto_lasthop:
+                  description: Specifies the auto last hop feature that sends return traffic to the MAC address transmitting the request that can be AUTO_LASTHOP_DEFAULT, AUTO_LASTHOP_ENABLED or AUTO_LASTHOP_DISABLED.
+                  type: string
+                  default: "AUTO_LASTHOP_DEFAULT"
+                  enum: [AUTO_LASTHOP_DEFAULT, AUTO_LASTHOP_ENABLED, AUTO_LASTHOP_DISABLED]
+                vrf:
+                  type: string
+                  description: >
+                    The name of the VRF (tenant) this VLAN belongs to. If not specified, the
+                    VLAN will be created in the default RouteDomain.
+                    This field is immutable after creation.
+                  pattern: "^$|^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+                  default: ""
+                  minLength: 0
+                  maxLength: 255
+                active_interface:
+                  description: Preferred active interface for ACTIVE_STANDBY LAG mode. Must be one of the interfaces listed in the interfaces array. If not specified, the first interface in the list will be used as the initial active interface.
+                  type: string
+                  pattern: "^[0-9a-zA-Z._ -]*$"
+                  default: ""
+                  minLength: 0
+                  maxLength: 32
+  names:
+    kind: F5SPKVlan
+    plural: f5-spk-vlans
+    singular: f5-spk-vlan
+    # shortNames:
+    # - vlan
+  scope: Namespaced

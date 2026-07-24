@@ -1,0 +1,16 @@
+{{ $base_port := (.Values.crdconversion.service.port | int )}}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Values.crdconversion.service.name }}
+  labels:
+    app: {{ .Values.crdconversion.name }}
+    type: webhook
+spec:
+  selector:
+    app: {{ .Values.crdconversion.name }}
+  ports:
+    - protocol: TCP
+      name: webhook-crdconversion
+      port: {{ $base_port }}
+      targetPort: {{ $base_port }}

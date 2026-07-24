@@ -1,0 +1,184 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: f5-big-dnsx-global-optionses.k8s.f5net.com
+spec:
+  group: k8s.f5net.com
+  versions:
+    - name: v1
+      served: true
+      storage: true
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - name: Ready
+          jsonPath: .status.conditions[?(@.type=="Programmed")].status
+          type: string
+          description: Current status of this custom resource
+        - name: Message
+          jsonPath: .status.conditions[?(@.type=="Programmed")].message
+          type: string
+          description: Message describing status of this custom resource
+        - name: Age
+          jsonPath: .metadata.creationTimestamp
+          type: date
+          description: Age of this custom resource
+      schema:
+        openAPIV3Schema:
+          type: object
+          required:
+          - spec
+          properties:
+            status:
+              type: object
+              properties:
+                conditions:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      type:
+                        description: Current status of this custom resource
+                        type: string
+                      status:
+                        description: Status of the current condition
+                        type: string
+                      observedGeneration:
+                        type: integer
+                        format: int32
+                        default: 0
+                      reason:
+                        description: reason for the condition status
+                        type: string
+                      message:
+                        description: Message describing status of this custom resource
+                        type: string
+                      lastTransitionTime:
+                        description: latest time when this condition was updated
+                        type: string
+                currentStatus:
+                  description: DEPRECATED Current status of this custom resource
+                  type: string
+                  enum: [DEPLOYING, WAITING, SUCCESS, FAILED]
+                message:
+                  description: DEPRECATED Message describing status of this custom resource
+                  type: string
+                generationId:
+                  description: DEPRECATED
+                  type: integer
+                  format: int32
+                  default: 0
+            spec:
+              type: object
+              description: >
+                Specifies the CRD fields. For a blank/default spec use `spec: {}`
+              default: {}
+              properties:
+                rrsetRotate:
+                  description: >
+                    Controls the rotation of RRset when responding to a query.
+                  type: string
+                  default: "random"
+                  enum: ["none", "tmid", "random"]
+                includeDs:
+                  description: >
+                    Controls the inclusion of DS RR despite the lack of RRSIG.
+                  type: boolean
+                  default: false
+                  enum: [true, false]
+                minimalResponse:
+                  description: >
+                    Controls the inclusion of extra RRs in the Auth/Add sections.
+                  type: boolean
+                  default: false
+                  enum: [true, false]
+                dbWriteNsd:
+                  description: >
+                    Controls the creation and writing of the NSD style db file.
+                  type: boolean
+                  default: false
+                  enum: [true, false]
+                dbWriteDelay:
+                  description: >
+                    Time to delay (seconds) after changes have been received
+                    before writing out the database.
+                  type: integer
+                  default: 15
+                  minimum: 0
+                  maximum: 4294967295
+                rrPerZoneStats:
+                  description: >
+                    Collect per-zone query statistics in rapid response mode
+                    in exchange for a performance penalty.
+                  type: boolean
+                  default: true
+                  enum: [true, false]
+                rrTcpClose:
+                  description: >
+                    When handling TCP requests in rapid response mode close.
+                    For "client" - let the client close the connection and
+                    respond with FIN|ACK. For "server" - FIN the connection
+                    with the response and respond to client FIN with ACK.
+                    For "reset" - FIN the connection with the response and
+                    respond to client FIN with RST.
+                  type: string
+                  default: "server"
+                  enum: ["client", "server", "reset"]
+                rpzUpdateTime:
+                  description: >
+                    Time of day to update the tmm db if an RPZ zone has received
+                    an update 0 is reserved as the unset value if we go from
+                    non-zero to 0 and a timer is active, we'll dump immediately.
+                  type: integer
+                  default: 0
+                  minimum: 0
+                  maximum: 86400
+                xfrJitter:
+                  description: >
+                    Controls whether jitter is applied to the zone transfer interval.
+                  type: boolean
+                  default: false
+                  enum: [true, false]
+                xfrPendingMax:
+                  description: >
+                    Specifies the maximum number of outstanding zone transfers that are allowed.
+                  type: integer
+                  default: 100
+                  minimum: 1
+                  maximum: 16384
+                xfrNotifyDelay:
+                  description: >
+                    Time (in seconds) to delay after an Notify has been
+                    received before queueing an [AI]XFR.
+                  type: integer
+                  default: 5
+                  minimum: 0
+                  maximum: 4294967295
+                maxNotifyPerSec:
+                  description: >
+                    Specifies the maximum number of notifies allowed to process per second.
+                  type: integer
+                  default: 0
+                  minimum: 0
+                  maximum: 4294967295
+                dumpAsText:
+                  description: >
+                    Enabling this causes zxfrd to dump zone contents when
+                    saving the db and dump all XFR requests and responses
+                    in text format to stderr. This is very CPU and disk/memory
+                    intensive to turn on.
+                  type: boolean
+                  default: false
+                  enum: [true, false]
+                xfrTimeout:
+                  description: >
+                    Specifies the timeout value for idle DNS Express zone transfers.
+                  type: integer
+                  default: 5
+                  minimum: 1
+                  maximum: 60
+  names:
+    kind: F5BigDnsxGlobalOptions
+    plural: f5-big-dnsx-global-optionses
+    singular: f5-big-dnsx-global-options
+  scope: Namespaced

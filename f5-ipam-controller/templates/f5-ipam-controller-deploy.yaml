@@ -1,0 +1,252 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ template "f5-ipam-controller.fullname" . }}
+  namespace: {{ template "f5-ipam-controller.namespace" . }}
+  labels:
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+    app.kubernetes.io/name: {{ template "f5-ipam-controller.name" . }}
+    app: {{ template "f5-ipam-controller.name" . }}
+    chart: {{ .Chart.Name }}-{{ .Chart.Version | replace "+" "-" }}
+    release: {{ .Release.Name }}
+    heritage: {{ .Release.Service }}
+spec:
+{{- if .Values.updateStrategy }}
+  strategy:
+    type: {{  .Values.updateStrategy }}
+{{- end }}
+  replicas: 1
+  selector:
+    matchLabels:
+      app: {{ template "f5-ipam-controller.name" . }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/instance: {{ .Release.Name }}
+        app.kubernetes.io/managed-by: {{ .Release.Service }}
+        app.kubernetes.io/name: {{ template "f5-ipam-controller.name" . }}
+        app: {{ template "f5-ipam-controller.name" . }}
+        release: {{ .Release.Name }}
+    spec:
+{{- if .Values.affinity }}
+      affinity:
+{{ toYaml .Values.affinity | indent 8 }}
+{{- end }}
+      serviceAccountName: {{ template "f5-ipam-controller.serviceAccountName" . }}
+{{- if .Values.ImagePullSecrets }}
+      imagePullSecrets:
+      {{- range $pullSecret := .Values.ImagePullSecrets }}
+        - name: {{ $pullSecret }}
+      {{- end }}
+{{- end }}
+      securityContext:
+         {{- $securityContext := .Values.securityContext | default dict }}
+        runAsUser: {{ $securityContext.runAsUser | default 7053 }}
+        runAsGroup: {{ $securityContext.runAsGroup | default 7053 }}
+        fsGroup: {{ $securityContext.fsGroup | default 7053 }}
+      containers:
+      - name: {{ template "f5-ipam-controller.name" . }}
+        {{if .Values.ficimage}}
+        image: "{{ .Values.ficimage.repository }}/{{ .Values.ficimage.name }}:{{ .Values.ficimage.tag }}"
+        {{- end }}
+        env:
+        {{- range $key, $value := .Values.infoblox }}
+           {{- if eq $key "infoblox-login-secret" }}
+          - name: INFOBLOX_CREDENTIALS_DIRECTORY
+            value: "/tmp/creds"
+          {{- else}}
+          - name: {{ $key | replace "-" "_" | upper }}
+            value: "{{ $value }}"
+          {{- end }}
+        {{- end }}
+        {{- if and .Values.watchNamespaces (gt (len .Values.watchNamespaces) 0) }}
+          - name: NAMESPACES
+            value: "{{ join "," .Values.watchNamespaces }}"
+        {{- end }}
+        {{- if .Values.fluentbitSidecar.enabled }}
+          - name: LOG_LEVEL
+            value: "debug"
+          - name: SIDECAR_ENABLED
+            value: "true"
+        {{- end }}
+        {{- if .Values.metricsServer }}
+          - name: ENABLE_PROMETHEUS_METRICS
+            value: "{{ .Values.metricsServer.enabled }}"
+          - name: PROMETHEUS_METRICS_LISTEN_PORT
+            value: "{{ .Values.metricsServer.port }}"
+        {{- end }}
+        {{- if .Values.f5_csm_qkview.enabled }}
+          - name: QK_GRPC_PORT
+            value: "{{ .Values.f5_csm_qkview.grpc.port }}"
+          - name: QK_TLS_CA_BUNDLE
+            value: "/etc/ssl/certs/ca-root-cert.pem"
+          - name: QK_TLS_CERT_FILE
+            value: "/etc/ssl/certs/server-cert.pem"
+          - name: QK_TLS_KEY_FILE
+            value: "/etc/ssl/certs/server-key.pem"
+          - name: QK_TLS_CERT_RETRY_WAIT
+            value: "5s"
+          - name: CONTAINER_NAME
+            value: {{ template "f5-ipam-controller.name" . }}
+          - name: USING_CERT_ORCHESTRATOR
+            value: "true"
+        ports:
+          - containerPort: {{ .Values.f5_csm_qkview.grpc.port }}
+            name: {{ .Values.f5_csm_qkview.grpc.name }}
+            protocol: TCP
+        {{- end }}
+        securityContext:
+          readOnlyRootFilesystem: true
+        volumeMounts:
+          - name: f5-core-store
+            mountPath: /var/crash
+            readOnly: false
+          - name: fic-supervisord-log
+            mountPath: /tmp
+          - name: fic-run-crash-agent
+            mountPath: /run
+          - name: fic-logs
+            mountPath: /logs
+          - name: fic-supervisor-pid
+            mountPath: /var/run/supervisor
+        {{- if .Values.f5_csm_qkview.enabled }}
+          - name: tls-fic-grpc-svr-volume
+            mountPath: /tls/{{ template "f5-ipam-controller.name" . }}/grpc/svr
+            readOnly: true
+        {{- end }}
+        {{- if .Values.fluentbitSidecar.enabled }}
+          - name: f5-log-pipes
+            mountPath: /var/run/f5
+        {{- end }}
+        {{- if (.Values.infoblox.infoblox_login_secret) }}
+        - name: infoblox-creds
+          mountPath: "/tmp/creds"
+          readOnly: true
+        {{- end }}
+        {{if .Values.ficimage}}
+        imagePullPolicy: {{ .Values.ficimage.pullpolicy }}
+        {{- end }}
+        {{- with .Values.resources }}
+        resources:
+          {{- toYaml . | nindent 12 }}
+        {{- end }}
+{{- if .Values.fluentbitSidecar.enabled }}
+      - image: "{{ .Values.fluentbitSidecar.imagespec.repository }}/{{ .Values.fluentbitSidecar.imagespec.name }}:{{ .Values.fluentbitSidecar.imagespec.tag }}"
+        imagePullPolicy: {{ .Values.fluentbitSidecar.imagespec.pullpolicy }}
+        name: f5-fluentbit
+        env:
+          - name: NODE
+            valueFrom:
+              fieldRef:
+                fieldPath: spec.nodeName
+          - name: POD_ID
+            valueFrom:
+              fieldRef:
+                fieldPath: metadata.uid
+          - name: POD
+            valueFrom:
+              fieldRef:
+                fieldPath: metadata.name
+          - name: NAMESPACE
+            valueFrom:
+              fieldRef:
+                fieldPath: metadata.namespace
+
+          {{- if .Values.f5_csm_qkview.enabled }}
+          - name: QK_GRPC_PORT
+            value: "{{ .Values.fluentbitSidecar.fluentbit.grpc.port }}"
+          - name: QK_TLS_CA_BUNDLE
+            value: "/etc/ssl/certs/ca-root-cert.pem"
+          - name: QK_TLS_CERT_FILE
+            value: "/etc/ssl/certs/server-cert.pem"
+          - name: QK_TLS_KEY_FILE
+            value: "/etc/ssl/certs/server-key.pem"
+          - name: QK_TLS_CERT_RETRY_WAIT
+            value: "5s"
+          - name: CONTAINER_NAME
+            value: fluentbit
+          - name: USING_CERT_ORCHESTRATOR
+            value: "true"
+          {{- end }}
+        {{- if .Values.f5_csm_qkview.enabled }}
+        {{- with .Values.fluentbitSidecar.resources }}
+        resources:
+            {{- toYaml . | nindent 12 }}
+        {{- end }}
+        ports:
+          - containerPort: {{ .Values.fluentbitSidecar.fluentbit.grpc.port }}
+            name: {{ .Values.fluentbitSidecar.fluentbit.grpc.name }}
+            protocol: TCP
+        {{- end }}
+        securityContext:
+          readOnlyRootFilesystem: true
+        volumeMounts:
+          - name: fic-fluentbit-supervisord-log
+            mountPath: /tmp
+          - name: fic-fluentbit-run-crash-agent
+            mountPath: /run
+          - name: f5-log-pipes
+            mountPath: /var/run/f5
+            readOnly: true
+          - name: fic-fluentbit-config
+            mountPath: /fluent-bit/etc/
+          {{- if .Values.fluentbitSidecar.enabledtls }}
+          - name: tls-ficfluentbit-tcp-clt-volume
+            mountPath: /tls/fluentbit/tcp/clt
+          {{- end }}
+          {{- if .Values.f5_csm_qkview.enabled }}
+          - name: tls-ficfluentbit-grpc-svr-volume
+            mountPath: /tls/fluentbit/grpc/svr
+            readOnly: true
+          {{- end }}
+{{- end }}
+{{- if .Values.nodeSelector }}
+      nodeSelector:
+{{ toYaml .Values.nodeSelector | indent 8 }}
+{{- end }}
+{{- if .Values.tolerations }}
+      tolerations:
+{{ toYaml .Values.tolerations | indent 6}}
+{{- end }}
+      volumes:
+        - name: fic-supervisord-log
+          emptyDir: { }
+        - name: fic-fluentbit-supervisord-log
+          emptyDir: { }
+        - name: fic-run-crash-agent
+          emptyDir: { }
+        - name: fic-fluentbit-run-crash-agent
+          emptyDir: { }
+        - name: fic-logs
+          emptyDir: { }
+        - name: fic-supervisor-pid
+          emptyDir: {}
+        - name: f5-core-store
+          hostPath:
+            path: /home/crash/f5
+        {{- if .Values.fluentbitSidecar.enabled }}
+        - name: f5-log-pipes
+          emptyDir: {}
+        - name: fic-fluentbit-config
+          configMap:
+            name:  {{ template "f5-ipam-controller.fullname" . }}
+        {{- if .Values.fluentbitSidecar.enabledtls }}
+        - name: tls-ficfluentbit-tcp-clt-volume
+          secret:
+            secretName: tls-ficfluentbit-tcp-clt-secret
+        {{- end }}
+        {{- end }}
+        {{- if .Values.f5_csm_qkview.enabled }}
+        - name: tls-fic-grpc-svr-volume
+          secret:
+            secretName: tls-ficqkview-grpc-svr
+        - name: tls-ficfluentbit-grpc-svr-volume
+          secret:
+            secretName: tls-ficfluentbit-grpc-svr-secret
+        {{- end }}
+        {{- if (.Values.infoblox.infoblox_login_secret) }}
+        - name: infoblox-creds
+          secret:
+            secretName: {{ .Values.infoblox.infoblox_login_secret }}
+        {{- end }}

@@ -1,0 +1,282 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: ingressroutefastl4s.k8s.f5net.com
+spec:
+  group: k8s.f5net.com
+  versions:
+    - name: v1
+      served: true
+      # One and only one version must be marked as the storage version.
+      storage: true
+      schema:
+        openAPIV3Schema:
+          type: object
+          properties:
+            service: 
+              type: object
+              properties: 
+                name: 
+                  type: string
+                port: 
+                  type: integer
+            monitors:
+              type: object
+              properties:
+                icmp:
+                  type: array
+                  items:
+                    description: 'ICMP monitor definitions'
+                    type: object
+                    properties:
+                      failures:
+                        description: >
+                          The number of failed attempts before marking a pool
+                          down
+                        type: integer
+                        default: 3
+                      failureInterval:
+                        description: >
+                          The interval, in seconds, in which failures are
+                          counted
+                        type: integer
+                        default: 30
+                      responseTime:
+                        description: >
+                          The interval, in seconds, in which a pool must 
+                          respond with data
+                        type: integer
+                        default: 10
+                      retryTime:
+                        description: >
+                          The wait time, in seconds, before retrying whether
+                          a pool is up
+                        type: integer
+                        default: 300
+                      interval:
+                        description: >
+                          Specifies, in seconds, the monitor check frequency
+                        type: integer
+                        default: 5
+                      timeout:
+                        description: >
+                          Specifies, in seconds, the time in which the target
+                          must respond
+                        type: integer
+                        default: 16
+                      username:
+                        description: >
+                          The username for HTTP authentication
+                        type: string
+                        default: ''
+                      password:
+                        description: >
+                          The password for HTTP authentication
+                        type: string
+                        default: ''
+                      serversslProfileName:
+                        description: >
+                          Specifies the server side SSL profile that this
+                          monitor will use to ping the target.
+                        type: string
+                        default: '_mon_ssl'
+                tcp:
+                  type: array
+                  items:
+                    description: 'TCP monitor definitions'
+                    type: object
+                    properties:
+                      failures:
+                        description: >
+                          The number of failed attempts before marking a pool
+                          down
+                        type: integer
+                        default: 3
+                      failureInterval:
+                        description: >
+                          The interval, in seconds, in which failures are
+                          counted
+                        type: integer
+                        default: 30
+                      responseTime:
+                        description: >
+                          The interval, in seconds, in which a pool must 
+                          respond with data
+                        type: integer
+                        default: 10
+                      retryTime:
+                        description: >
+                          The wait time, in seconds, before retrying whether
+                          a pool is up
+                        type: integer
+                        default: 300
+                      interval:
+                        description: >
+                          Specifies, in seconds, the monitor check frequency
+                        type: integer
+                        default: 5
+                      timeout:
+                        description: >
+                          Specifies, in seconds, the time in which the target
+                          must respond
+                        type: integer
+                        default: 16
+                      username:
+                        description: >
+                          The username for HTTP authentication
+                        type: string
+                        default: ''
+                      password:
+                        description: >
+                          The password for HTTP authentication
+                        type: string
+                        default: ''
+                      serversslProfileName:
+                        description: >
+                          Specifies the server side SSL profile that this
+                          monitor will use to ping the target.
+                        type: string
+                        default: '_mon_ssl'
+            spec:
+              type: object
+              properties:
+                destinationAddress:
+                  type: string
+                  default: ""
+                destinationPort: 
+                  type: integer
+                ipv6destinationAddress:
+                  type: string
+                  default: ""
+                resetOnTimeout:
+                  type: boolean
+                  default: true
+                ipFragReass: 
+                  type: boolean
+                  default: true
+                idleTimeout:
+                  type: integer
+                  default: 300
+                tcpServerTimeWaitTimeout:
+                  type: integer
+                  default: 0
+                tcpHandshakeTimeout:
+                  type: integer
+                  default: 5
+                tcpCloseTimeout:
+                  type: integer
+                  default: 5
+                mssOverride:
+                  type: integer
+                  default: 0
+                syncookieMss:
+                  type: integer
+                  default: 0
+                pvaOtherClientpktsThreshold:
+                  type: integer
+                  default: 2
+                pvaOtherServerpktsThreshold:
+                  type: integer
+                  default: 1
+                pvaFlowAging:
+                  type: boolean
+                  default: true
+                pvaFlowEvict:
+                  type: boolean
+                  default: true
+                pvaOffloadDynamic:
+                  type: boolean
+                  default: true
+                pvaDynamicClientPkts:
+                  type: integer
+                  default: 1
+                pvaDynamicServerPkts:
+                  type: integer
+                  default: 0
+                tcpGenerateIsn:
+                  type: boolean
+                  default: false
+                tcpStripSack:
+                  type: boolean
+                  default: false
+                ipTosToClient:
+                  type: integer
+                  default: 65535
+                ipTosToServer:
+                  type: integer
+                  default: 65535
+                linkQosToClient:
+                  type: integer
+                  default: 65535
+                linkQosToServer:
+                  type: integer
+                  default: 65535
+                ipV4TTL:
+                  type: integer
+                  default: 255
+                ipV6TTL:
+                  type: integer
+                  default: 64
+                priorityToClient:
+                  type: integer
+                  default: 65535
+                priorityToServer:
+                  type: integer
+                  default: 65535
+                rttFromClient:
+                  type: boolean
+                  default: false
+                rttFromServer:
+                  type: boolean
+                  default: false
+                looseInitiation:
+                  type: boolean
+                  default: false
+                looseClose:
+                  type: boolean
+                  default: false
+                hardwareSyncookie:
+                  type: boolean
+                  default: false
+                softwareSyncookie:
+                  type: boolean
+                  default: false
+                syncCookieEnable:
+                  type: boolean
+                  default: true
+                syncookieWhitelist:
+                  type: boolean
+                  default: false
+                serverSack:
+                  type: boolean
+                  default: false
+                serverTimestamp:
+                  type: boolean
+                  default: false
+                rcvwnd:
+                  type: integer
+                  default: 65535
+                tcpKeepAliveInterval:
+                  type: integer
+                  default: 0
+                lateBinding:
+                  type: boolean
+                  default: false
+                explicitFlowMigration:
+                  type: boolean
+                  default: false
+                clientTimeout:
+                  type: integer
+                  default: 30
+                vlans:
+                   type: array
+                   default: []
+                   items:
+                     type: string
+
+                
+  names:
+    kind: IngressRouteFastL4
+    plural: ingressroutefastl4s
+    singular: ingressroutefastl4
+  scope: Namespaced

@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "f5ingress.logsConfigName" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    logging.f5.com/loglevel-name: {{ include "f5ingress.name" . }}
+  annotations:
+    logging.f5.com/containers: {{ include "f5ingress.name" . }},{{ .Values.controller.tmm_pod_manager.name }},{{ .Values.controller.f5_lic_helper.name }},{{ .Values.controller.crdupdater.name }}
+data:
+  .minlevel.yaml: |
+{{- $cm := (lookup "v1" "ConfigMap" .Release.Namespace (include "f5ingress.logsConfigName" .)) }}
+{{- $existing := "" }}
+{{- if $cm }}
+  {{- if hasKey $cm.data ".minlevel.yaml" }}
+    {{- $existing = index $cm.data ".minlevel.yaml" }}
+  {{- end }}
+{{- end }}
+{{ $existing | trim | indent 4 }}

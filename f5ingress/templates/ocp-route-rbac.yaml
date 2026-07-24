@@ -1,0 +1,231 @@
+{{- if and .Values.controller.ocpRoute.enabled (eq (include "f5ingress.watchAllNamespaces" .) "true") }}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: clusterrole-{{ include "f5ingress.roleName" . }}-ocp-routes
+  labels:
+    {{- include "f5ingress.labels" . | nindent 4 }}
+rules:
+  - apiGroups:
+      - route.openshift.io
+    resources:
+      - routes
+    verbs:
+      - get
+      - list
+      - watch
+      - update
+      - patch
+  - apiGroups:
+      - route.openshift.io
+    resources:
+      - routes/status
+    verbs:
+      - get
+      - update
+      - patch
+  - apiGroups:
+      - config.openshift.io
+    resources:
+      - ingresses
+    verbs:
+      - get
+      - list
+  - apiGroups:
+      - gateway.networking.k8s.io
+    resources:
+      - gateways
+    verbs:
+      - get
+      - list
+      - watch
+      - update
+      - patch
+  - apiGroups:
+      - gateway.networking.k8s.io
+    resources:
+      - httproutes
+      - grpcroutes
+      - referencegrants
+    verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+  - apiGroups:
+      - ""
+    resources:
+      - secrets
+    verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+  - apiGroups:
+      - ""
+    resources:
+      - services
+    verbs:
+      - get
+      - list
+      - watch
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: clusterrolebinding-{{ include "f5ingress.roleName" . }}-ocp-routes
+  labels:
+    {{- include "f5ingress.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: clusterrole-{{ include "f5ingress.roleName" . }}-ocp-routes
+subjects:
+- kind: ServiceAccount
+  name: {{ include "f5ingress.serviceAccountName" . }}
+  namespace: {{ .Release.Namespace }}
+{{- end }}
+{{- if and .Values.controller.ocpRoute.enabled (not (eq (include "f5ingress.watchAllNamespaces" .) "true")) }}
+{{- $roleName := include "f5ingress.roleName" . -}}
+{{- $labels := include "f5ingress.labels" . | nindent 4 }}
+{{- $sa := include "f5ingress.serviceAccountName" . -}}
+{{- $rl_ns := .Release.Namespace }}
+
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: clusterrole-{{$roleName}}-ocp-routes-cluster
+  labels:
+    {{$labels}}
+rules:
+  - apiGroups:
+      - config.openshift.io
+    resources:
+      - ingresses
+    verbs:
+      - get
+      - list
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: clusterrolebinding-{{$roleName}}-ocp-routes-cluster
+  labels:
+    {{$labels}}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: clusterrole-{{$roleName}}-ocp-routes-cluster
+subjects:
+- kind: ServiceAccount
+  name: {{$sa}}
+  namespace: {{$rl_ns}}
+---
+
+{{- $namespaces := list -}}
+{{- if eq (include "f5ingress.watchNamespaceType" .) "string" -}}
+{{- $namespaces = split "," .Values.controller.watchNamespace -}}
+{{- else -}}
+{{- $namespaces = .Values.controller.watchNamespace -}}
+{{- end }}
+
+{{- if $namespaces }}
+{{- range $watchNSRaw := $namespaces }}
+{{- $watchNS := trim $watchNSRaw -}}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: role-{{$roleName}}-ocp-routes-{{$watchNS}}
+  namespace: {{ $watchNS }}
+  labels:
+    {{$labels}}
+rules:
+  - apiGroups:
+      - route.openshift.io
+    resources:
+      - routes
+    verbs:
+      - get
+      - list
+      - watch
+      - update
+      - patch
+  - apiGroups:
+      - route.openshift.io
+    resources:
+      - routes/status
+    verbs:
+      - get
+      - update
+      - patch
+  - apiGroups:
+      - gateway.networking.k8s.io
+    resources:
+      - gateways
+    verbs:
+      - get
+      - list
+      - watch
+      - update
+      - patch
+  - apiGroups:
+      - gateway.networking.k8s.io
+    resources:
+      - httproutes
+      - grpcroutes
+      - referencegrants
+    verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+  - apiGroups:
+      - ""
+    resources:
+      - secrets
+    verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+  - apiGroups:
+      - ""
+    resources:
+      - services
+    verbs:
+      - get
+      - list
+      - watch
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: rolebinding-{{$roleName}}-ocp-routes-{{$watchNS}}
+  namespace: {{ $watchNS }}
+  labels:
+    {{$labels}}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: role-{{$roleName}}-ocp-routes-{{$watchNS}}
+subjects:
+- kind: ServiceAccount
+  name: {{$sa}}
+  namespace: {{$rl_ns}}
+---
+{{- end }}
+{{- end }}
+{{- end }}

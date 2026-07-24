@@ -1,0 +1,6 @@
+fluentbit_sidecar:
+  image:
+    repository: "test"
+
+image:
+  repository: "test"

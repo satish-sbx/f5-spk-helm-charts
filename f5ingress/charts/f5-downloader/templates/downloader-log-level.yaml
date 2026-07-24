@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "downloader.logsConfigName" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    logging.f5.com/loglevel-name: {{ include "downloader.name" . }}
+  annotations:
+    logging.f5.com/containers: {{ .Values.downloader.name }}
+data:
+  .minlevel.yaml: |
+{{- $cm := (lookup "v1" "ConfigMap" .Release.Namespace (include "downloader.logsConfigName" .)) }}
+{{- $existing := "" }}
+{{- if $cm }}
+  {{- if hasKey $cm.data ".minlevel.yaml" }}
+    {{- $existing = index $cm.data ".minlevel.yaml" }}
+  {{- end }}
+{{- end }}
+{{ $existing | trim | indent 4 }}

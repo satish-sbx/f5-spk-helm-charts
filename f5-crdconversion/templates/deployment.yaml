@@ -1,0 +1,343 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Values.crdconversion.name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: {{ .Values.crdconversion.name }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: {{ .Values.crdconversion.name }}
+  template:
+    metadata:
+      labels:
+        app: {{ .Values.crdconversion.name }}
+      {{- if .Values.crdconversion.annotations }}
+      annotations:
+        {{- toYaml .Values.crdconversion.annotations | nindent 8 }}
+      {{- end }}
+    spec:
+      {{- if .Values.crdconversion.nodeSelector }}
+      nodeSelector:
+        {{- toYaml .Values.crdconversion.nodeSelector | nindent 8 }}
+      {{- end }}
+      {{- if .Values.crdconversion.tolerations }}
+      tolerations:
+        {{- toYaml .Values.crdconversion.tolerations | nindent 8 }}
+      {{- end }}
+      {{- if .Values.crdconversion.affinity }}
+      affinity:
+        {{- toYaml .Values.crdconversion.affinity | nindent 8 }}
+      {{- end }}
+      hostNetwork: {{ .Values.crdconversion.hostNetwork }}
+      {{- with .Values.global.imagePullSecrets }}
+      imagePullSecrets:
+        {{ toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: {{ include "crdconversion.serviceAccountName" . }}
+      containers:
+      - image: "{{ .Values.crdconversion.image.repository }}{{if ne .Values.crdconversion.image.repository ""}}/{{end}}{{ .Values.crdconversion.image.name }}:{{ .Values.crdconversion.image.tag }}"
+        name: {{ .Values.crdconversion.name }}
+        imagePullPolicy: "{{ .Values.crdconversion.image.pullPolicy }}"
+        {{- if .Values.crdconversion.resources }}
+        resources:
+          {{- if .Values.crdconversion.resources.limits }}
+          limits:
+            memory: {{ .Values.crdconversion.resources.limits.memory | default "2048Mi" }}
+            cpu: {{ .Values.crdconversion.resources.limits.cpu | default "1" }}
+          {{- end }}
+          {{- if .Values.crdconversion.resources.requests }}
+          requests:
+            memory: {{ .Values.crdconversion.resources.requests.memory | default "1024Mi" }}
+            cpu: {{ .Values.crdconversion.resources.requests.cpu | default "0.5" }}
+          {{- end }}
+        {{- end }}
+        ports:
+        - containerPort: {{ .Values.crdconversion.qkview.grpc.port }}
+          name: qk-grpc-port
+          protocol: TCP
+        volumeMounts:
+        - name: run-dir
+          mountPath: /run
+          readOnly: false
+        - name: volume-log-level
+          mountPath: /logs
+        {{- if (eq .Values.global.platformType "mbip-ve") }}
+        - name: pv-data
+          subPath: crdconversion-webhook-clt
+          mountPath: /tls/crdconversion/webhook/clt
+        - name: pv-data
+          subPath: crdconversion-webhook-svr
+          mountPath: /tls/crdconversion/webhook/svr
+        - name: pv-data
+          subPath: crdconversion-amqp-clt
+          mountPath: /tls/crdconversion/amqp/clt
+        - name: pv-data
+          subPath: qkcrdconversion-grpc-svr
+          mountPath: /tls/qkcrdconversion/grpc/svr
+        {{- else }}
+        - name: tls-crdconversion-webhook-clt-volume
+          mountPath: /tls/crdconversion/webhook/clt/
+          readOnly: true
+        - name: tls-crdconversion-webhook-svr-volume
+          mountPath: /tls/crdconversion/webhook/svr/
+          readOnly: true
+        - name: tls-crdconversion-amqp-clt-volume
+          mountPath: /tls/crdconversion/amqp/clt
+        - name: tls-qkcrdconversion-grpc-svr-volume
+          mountPath: /tls/{{ .Values.crdconversion.name }}/grpc/svr
+          readOnly: true
+        - name: tmp
+          mountPath: /tmp
+          readOnly: false
+        {{- end }}
+        {{- if .Values.crdconversion.fluentbit_sidecar.enabled }}
+        - name: f5-log-pipes
+          mountPath: /var/run/f5
+        {{- end }}
+        {{- if not .Values.global.core.streaming }}
+        - name: f5-core-store
+          mountPath: /var/crashagent/cores
+          readOnly: false
+        {{- end }}
+        - name: kernel-cores
+          mountPath: {{ .Values.global.core.mountPath | default "/var/crash" }}
+          subPath: {{ .Values.crdconversion.image.name }}-cores
+          readOnly: false
+        securityContext:
+          readOnlyRootFilesystem: {{ .Values.crdconversion.securityContext.readOnlyRootFilesystem }}
+          allowPrivilegeEscalation: {{ .Values.crdconversion.securityContext.allowPrivilegeEscalation }}
+          {{- if .Values.crdconversion.securityContext.runAsUser }}
+          runAsUser: {{ .Values.crdconversion.securityContext.runAsUser }}
+          {{- end }}
+        lifecycle:
+          preStop:
+            exec:
+              command: ["/usr/bin/crashagent", "-wait"]
+        env:
+        - name: QK_GRPC_PORT
+          value: "{{ .Values.crdconversion.qkview.grpc.port }}"
+        - name: QK_TLS_CA_BUNDLE
+          value: "/tls/{{ .Values.crdconversion.name }}/grpc/svr/ca.crt"
+        - name: QK_TLS_CERT_FILE
+          value: "/tls/{{ .Values.crdconversion.name }}/grpc/svr/tls.crt"
+        - name: QK_TLS_KEY_FILE
+          value: "/tls/{{ .Values.crdconversion.name }}/grpc/svr/tls.key"
+        - name: CRASHAGENT_SRC_DIR
+          value: {{ .Values.global.core.mountPath | default "/var/crash" | quote }}
+        - name: CRASHAGENT_DEST_DIR
+          value: "/var/crashagent/cores"
+        - name: CRASHAGENT_STREAMING
+          value: {{ .Values.global.core.streaming | quote }}
+        - name: CRASHAGENT_COREMON_ADDR
+          value: {{ .Values.global.core.coremonAddr | default "0.0.0.0:8088" | quote }}
+        - name: CONTAINER_NAME
+          value: {{ .Values.crdconversion.name | quote }}
+        - name: CONTAINER_IMAGE_VERSION
+          value: {{ .Values.crdconversion.image.tag | quote }}
+        - name: NAMESPACE
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.namespace
+        - name: NODE
+          valueFrom:
+            fieldRef:
+              fieldPath: spec.nodeName
+        - name: POD_NAME
+          valueFrom:
+            fieldRef:
+              apiVersion: v1
+              fieldPath: metadata.name
+        - name: POD_IP
+          valueFrom:
+            fieldRef:
+              apiVersion: v1
+              fieldPath: status.podIP
+        - name: POD_NAMESPACE
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.namespace
+        - name: RABBITMQ_NAMESPACE
+          value: {{ .Values.crdconversion.rabbitmqNamespace | default "default" }}
+        - name: PATH_CERTS
+          value: "/etc/ssl/certs"
+        - name: PATH_KEYS
+          value: "/etc/ssl/private"
+        - name: SRV_CERT
+          value: converter-svc.crt
+        - name: SRV_KEY
+          value: converter-svc.key
+        - name: SRV_PORT
+          value: "{{ .Values.crdconversion.service.port | default 9750 }}"
+        - name: CFG_DBG_ENABLED
+          value: {{ if .Values.crdconversion.debug }}"true"{{ else }}"false"{{ end }}
+        - name: RABBITMQ_SERVER
+          value: "amqps://rabbitmq-server.{{ .Values.crdconversion.rabbitmqNamespace | default "default" }}"
+        - name: USING_CERT_ORCHESTRATOR
+          value: "true"
+        - name: FLUENTBIT_ENABLED
+          value: {{ if .Values.crdconversion.fluentbit_sidecar.enabled }}"true"{{ else }}"false"{{ end }}
+        - name: PLATFORM_TYPE
+          value: {{ .Values.global.platformType }}
+        {{- if .Values.crdconversion.k8sprobes.enabled }}
+        readinessProbe:
+          # CRD-Conversion does not have a grpc serve so we have to use httpGet with the webhook server.
+          httpGet:
+            path: /ready
+            port: {{ .Values.crdconversion.service.port }}
+            scheme: HTTPS
+          initialDelaySeconds: {{ .Values.crdconversion.k8sprobes.readinessProbe.initialDelaySeconds }}
+          periodSeconds: {{ .Values.crdconversion.k8sprobes.readinessProbe.periodSeconds }}
+        livenessProbe:
+          # CRD-Conversion does not have a grpc serve so we have to use httpGet with the webhook server.
+          httpGet:
+            path: /ready
+            port: {{ .Values.crdconversion.service.port }}
+            scheme: HTTPS
+          initialDelaySeconds: {{ .Values.crdconversion.k8sprobes.livenessProbe.initialDelaySeconds }}
+          periodSeconds: {{ .Values.crdconversion.k8sprobes.livenessProbe.periodSeconds }}
+          failureThreshold: {{ .Values.crdconversion.k8sprobes.livenessProbe.failureThreshold }}
+        {{- end }}
+      {{- if .Values.crdconversion.fluentbit_sidecar.enabled }}
+      - image: "{{ .Values.crdconversion.fluentbit_sidecar.image.repository }}/{{ .Values.crdconversion.fluentbit_sidecar.image.name }}:{{ .Values.crdconversion.fluentbit_sidecar.image.tag }}"
+        name: {{ .Values.crdconversion.fluentbit_sidecar.name }}
+        imagePullPolicy: {{ .Values.crdconversion.fluentbit_sidecar.image.pullPolicy }}
+        securityContext:
+          allowPrivilegeEscalation: false
+          privileged: false
+          runAsNonRoot: true
+          readOnlyRootFilesystem: {{ .Values.crdconversion.securityContext.readOnlyRootFilesystem }}
+          {{- if .Values.crdconversion.securityContext.runAsUser }}
+          runAsUser: {{ .Values.crdconversion.securityContext.runAsUser }}
+          {{- end }}
+          {{- if .Values.crdconversion.securityContext.runAsGroup }}
+          runAsGroup: {{ .Values.crdconversion.securityContext.runAsGroup }}
+          {{- end }}
+        stdin: true
+        tty: true
+        env:
+          - name: NODE
+            valueFrom:
+              fieldRef:
+                fieldPath: spec.nodeName
+          - name: POD_ID
+            valueFrom:
+              fieldRef:
+                fieldPath: metadata.uid
+          - name: POD
+            valueFrom:
+              fieldRef:
+                fieldPath: metadata.name
+          - name: POD_NAME
+            valueFrom:
+              fieldRef:
+                apiVersion: v1
+                fieldPath: metadata.name
+          - name: NAMESPACE
+            valueFrom:
+              fieldRef:
+                fieldPath: metadata.namespace
+          - name: QK_TLS_CA_BUNDLE
+            value: "/tls/qkcrdconversion/grpc/svr/ca.crt"
+          - name: QK_TLS_CERT_FILE
+            value: "/tls/qkcrdconversion/grpc/svr/tls.crt"
+          - name: QK_TLS_KEY_FILE
+            value: "/tls/qkcrdconversion/grpc/svr/tls.key"
+          - name: CONTAINER_NAME
+            value: {{ .Values.crdconversion.fluentbit_sidecar.name | quote }}
+          - name: CONTAINER_IMAGE_VERSION
+            value: {{ .Values.crdconversion.fluentbit_sidecar.image.tag | quote }}
+          - name: CRASHAGENT_COREMON_ADDR
+            value: {{ .Values.global.core.coremonAddr | default "0.0.0.0:8088" | quote }}
+          - name: CRASHAGENT_SRC_DIR
+            value: {{ .Values.global.core.mountPath | default "/var/crash" | quote }}
+          - name: CRASHAGENT_DEST_DIR
+            value: "/var/crashagent/cores"
+          - name: CRASHAGENT_STREAMING
+            value: {{ .Values.global.core.streaming | quote }}
+        volumeMounts:
+          - name: f5-log-pipes
+            mountPath: /var/run/f5
+            readOnly: true
+          - name: f5-crdconversion-fluentbit-config
+            mountPath: /fluent-bit/etc/
+          - name: tmp
+            mountPath: /tmp
+            subPath: fluentbit-tmp
+            readOnly: false
+          - name: run-dir
+            mountPath: /run
+            subPath: fluentbit-run
+            readOnly: false
+          - name: volume-log-level
+            mountPath: /logs
+            subPath: fluentbit-logs
+            readOnly: false
+          - name: tls-qkcrdconversion-grpc-svr-volume
+            mountPath: /tls/qkcrdconversion/grpc/svr
+            readOnly: true
+        {{- if .Values.crdconversion.fluentbit_sidecar.fluentbit.tls.enabled }}
+          - name: tls-crdconversionfluentbit-grpc-clt-volume
+            mountPath: /fluent-bit/ssl/
+        {{- end}}
+        {{- if not .Values.global.core.streaming }}
+          - name: f5-core-store
+            mountPath: /var/crashagent/cores
+            readOnly: false
+        {{- end }}
+          - name: kernel-cores
+            mountPath: {{ .Values.global.core.mountPath | default "/var/crash" }}
+            subPath: {{ .Values.crdconversion.fluentbit_sidecar.image.name }}-cores
+            readOnly: false
+        lifecycle:
+          preStop:
+            exec:
+              command: ["/usr/bin/crashagent", "-wait"]
+      {{- end }}
+      volumes:
+      - name: volume-log-level
+        configMap:
+          name: {{ include "crdconversion.logsConfigName" . }}
+      - name: run-dir
+        emptyDir: {}
+      {{- if (eq .Values.global.platformType "mbip-ve") }}
+      - name: pv-data
+        persistentVolumeClaim:
+          claimName: data-store
+      {{- else }}
+      - name: tls-crdconversion-webhook-clt-volume
+        secret:
+          secretName: tls-crdconversion-webhook-clt-secret
+      - name: tls-crdconversion-webhook-svr-volume
+        secret:
+          secretName: tls-crdconversion-webhook-svr-secret
+      - name: tls-crdconversion-amqp-clt-volume
+        secret:
+          secretName: tls-crdconversion-amqp-clt-secret
+      - name: tls-qkcrdconversion-grpc-svr-volume
+        secret:
+          secretName: tls-qkcrdconversion-grpc-svr-secret
+      {{- end }}
+      - name: tmp
+        emptyDir: {}
+      {{- if not .Values.global.core.streaming }}
+      - name: f5-core-store
+        hostPath:
+          path: /home/crash/f5
+      {{- end }}
+      - name: kernel-cores
+        emptyDir: {}
+      {{- if .Values.crdconversion.fluentbit_sidecar.enabled }}
+      - name: f5-log-pipes
+        emptyDir: {}
+      - name: f5-crdconversion-fluentbit-config
+        configMap:
+          name: f5-crdconversion-fluentbit-config
+      {{- if .Values.crdconversion.fluentbit_sidecar.fluentbit.tls.enabled }}
+      - name: tls-crdconversionfluentbit-grpc-clt-volume
+        secret:
+          secretName: tls-crdconversionfluentbit-webhook-clt-secret
+      {{- end }}
+      {{- end }}

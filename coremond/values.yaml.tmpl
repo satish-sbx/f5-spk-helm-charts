@@ -1,0 +1,212 @@
+# Default values for coremond.
+# This is a YAML-formatted file.
+# Declare variables to be passed into your templates.
+{{- $f5coremondVersion := "notset" -}}
+{{- $nextVersionFile := file.Read ".next-version" -}}
+{{- if $nextVersionFile }}
+ {{- $f5coremondVersion = $nextVersionFile | strings.ReplaceAll "+" "-" -}}
+{{- end }}
+{{- $fluentbitVersion := "notset" -}}
+{{- $baseOsVersion := "notset" -}}
+{{- range (datasource "input-manifest").artifacts -}}
+  {{- if (eq .name "toda/f5-fluentbit") -}}
+    {{- $fluentbitVersion = .version | strings.ReplaceAll "+" "-" -}}
+  {{- else if (eq .name "f5-runtime-base-ubuntu22-04") -}}
+    {{- $baseOsVersion = .version | strings.ReplaceAll "+" "-" -}}
+  {{- end -}}
+{{- end -}}
+
+replicaCount: 1
+enabled: true
+
+# Kind of workload: DaemonSet or Deployment
+kind: DaemonSet
+
+# To have Coremond store core files on the host path instead of a shared PVC, 
+# set useHostpath to true.
+useHostPath: false
+
+initContainers:
+  enabled: false
+  users:
+    - "0"
+    - "2000"
+    - "3000" 
+    - "7053"
+    - "10000"
+  securityContext:
+    readOnlyRootFilesystem: true
+
+env:
+  - name: COREMON_LOG_LEVEL
+    value: "info"
+    
+global:
+  core:
+    streaming: false
+    mountPath: /var/crash
+    coremonAddr: 0.0.0.0:8088
+  imageCredentials:
+    name: f5-coremon-regsecret
+  certmgr:
+    external: false
+    ## If using an external cert-manager installation, the issuerRef must be populated with the required fields.
+    # issuerRef:
+    #   name: cert-issuer
+    #   kind: Issuer
+    #   namespace: cert-manager
+
+image:
+  name: f5-coremond
+  tag: {{$f5coremondVersion}}
+  pullPolicy: IfNotPresent
+  # Overrides the image tag whose default is the chart appVersion.
+
+fullnameOverride: f5-coremond
+
+# namespaces for K8s RBAC, limiting coremond's get pods access to these namespaces. 
+# If namespaces empty, a ClusterRole will be requested.
+namespaces: []
+
+imagePullSecrets: []
+  #nameOverride: ""
+  #fullnameOverride: ""
+
+serviceAccount:
+  # Specifies whether a service account should be created
+  create: true
+  # Automatically mount a ServiceAccount's API credentials?
+  automount: true
+  # Annotations to add to the service account
+  annotations: {}
+  # The name of the service account to use.
+  # If not set and create is true, a name is generated using the fullname template
+  name: ""
+
+service:
+  headless: false
+  ports:
+    - port: 19891
+      name: grpc-port
+      targetPort: 19891
+      protocol: TCP
+    - port: 8088
+      name: coremon-grpc
+      targetPort: 8088
+      protocol: TCP
+
+podAnnotations: {}
+podLabels: {}
+
+podSecurityContext: {} 
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+    # kubernetes.io/ingress.class: nginx
+    # kubernetes.io/tls-acme: "true"
+  hosts:
+    - host: chart-example.local
+      paths:
+        - path: /
+          pathType: ImplementationSpecific
+  tls: []
+  #  - secretName: chart-example-tls
+  #    hosts:
+  #      - chart-example.local
+
+persistence:
+  enabled: true
+  ## Persistent Volume Storage Class
+  ## If defined, storageClassName: <storageClass>
+  ## If set to "-", storageClassName: "", which disables dynamic provisioning
+  ## If undefined (the default) or set to null, no storageClassName spec is set, choosing the default provisioner.
+  ##
+  storageClass: ""
+  ##
+  accessMode: ReadWriteOnce
+  size: 3Gi
+
+resources:
+  limits:
+    cpu: "1"
+    memory: 200
+  requests:
+    cpu: "1"
+    memory: 50
+
+autoscaling:
+  enabled: false
+  minReplicas: 1
+  maxReplicas: 100
+  targetCPUUtilizationPercentage: 80
+  # targetMemoryUtilizationPercentage: 80
+
+# Additional volumes on the output Deployment definition.
+volumes: []
+# - name: foo
+#   secret:
+#     secretName: mysecret
+#     optional: false
+
+# Additional volumeMounts on the output Deployment definition.
+volumeMounts: []
+# - name: foo
+#   mountPath: "/etc/foo"
+#   readOnly: true
+
+nodeSelector: {}
+
+tolerations: []
+
+affinity: {}
+
+platformType: none
+
+## Fluentbit sidecar values
+fluentbit_sidecar:
+  # Enable/Disable sidecar
+  enabled: true
+  name: fluentbit
+  # Redirect logs to stdout
+  debug: true
+  # Image container definition
+  image:
+      name: f5-fluentbit
+      tag: v{{$fluentbitVersion}}
+      pullPolicy: IfNotPresent
+  resources:
+    limits:
+      cpu: "0.5"
+      memory: "512Mi"
+    requests:
+      cpu: "0.25"
+      memory: "256Mi"
+
+  ## securityContext for Fluentbit sidecar
+  securityContext:
+    allowPrivilegeEscalation: false
+    # runAsUser: 10000
+  fluentbit:
+    # Interval to flush output (seconds)
+    flush_interval: 1
+    # Error/warning/info/debug/trace
+    logLevel: debug
+    # Pipe reading parameters
+    input:
+      pipes:
+        bufSize: 8096
+        intervalSec: 1
+        intervalNsec: 0
+    tls:
+      enabled: false
+      # TLS debug verbosity level, values: 0 (No debug), 1 (Error), 2 (State change), 3 (Informational) and 4 (Verbose)
+      debug: 1
+      # Force certificate validation
+      verify: Off
+      # key string known by the remote Fluentd used for authorization.
+      shared_key: f5-toda-shared-key
+  fluentd:
+    host: '127.0.0.1'
+    port: 54321

@@ -1,0 +1,97 @@
+{{- if .Values.kal.enabled }}
+# ops roles
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: f5-ops-admin
+rules:
+- apiGroups: ["ops.f5net.com"]
+  resources: ["*"]
+  verbs: ["*"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: f5-ops-operator
+rules:
+- apiGroups: ["ops.f5net.com"]
+  resources: ["*"]
+  verbs: ["*"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: f5-ops-tenant
+rules:
+- apiGroups: ["ops.f5net.com"]
+  resources: ["*"]
+  verbs: ["*"]
+---
+# read CA from extension-apiserver-authentication configmap
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: toda-api-auth-reader
+  namespace: kube-system
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: extension-apiserver-authentication-reader
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "cwc.serviceAccountName" . }}
+    namespace: {{ .Release.Namespace }}
+---
+# validate request authorization
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: toda-api:system:auth-delegator
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: system:auth-delegator
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "cwc.serviceAccountName" . }}
+    namespace: {{ .Release.Namespace }}
+---
+# list cluster roleBindoings
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: cluster-rolebinding-lister
+rules:
+- apiGroups: ["rbac.authorization.k8s.io"]
+  resources: ["rolebindings", "clusterrolebindings"]
+  verbs: ["list", "get", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: list-cluster-rolebindings-binding
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: cluster-rolebinding-lister
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "cwc.serviceAccountName" . }}
+    namespace: {{ .Release.Namespace }}
+---
+# Audit default configuration
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: f5-toda-kal-audit-config
+data:
+  kal-audit.conf: |
+    # for more details https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/
+    apiVersion: audit.k8s.io/v1
+    kind: Policy
+    rules:
+      - level: RequestResponse
+        resources:
+        - group: "ops.f5net.com"
+          resources: ["*"]
+{{- end }}

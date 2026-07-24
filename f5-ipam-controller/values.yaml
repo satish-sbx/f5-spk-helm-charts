@@ -1,0 +1,129 @@
+rbac:
+  create: true
+serviceAccount:
+  # Specifies whether a service account should be created
+  create: true
+  # The name of the service account to use.
+  # If not set and create is true, a name is generated using the fullname template
+  name:
+# This namespace is where the Controller lives
+namespace: default
+watchNamespaces: [] # examples: [], ["foo"], ["foo", "bar"]
+infoblox: {}
+#  # REQUIRED Params if provider is infoblox
+#  infoblox_grid_host: 10.x.x.x
+#  infoblox_wapi_version: 2.11.2
+#  infoblox_username: username
+#  infoblox_password: passsword
+#  insecure: true
+#  infoblox_wapi_port: "443"
+#  #if you want to set infoblox access credentials through secret uncomment below line.
+#  infoblox-login-secret: infoblox-credentials
+
+## csm-orchestrator (cwc sidecar) values
+f5_csm_qkview:
+  enabled: true
+  grpc:
+    name: fic-grpc-port
+    port: 19892
+
+## cert manager configuration
+global:
+  certmgr:
+    external: false
+    issuerRef: {}
+
+
+
+#
+ImagePullSecrets: {}
+#  name: myregistrykey
+
+ficimage:
+  # Use the tag to target a specific version of the Controller
+  repository: local.registry/f5-ipam-controller-docker
+  name: f5-ipam-controller
+  pullpolicy: Always
+  tag: v1.5.2-0.0.8
+
+# Configuration parameters for Prometheus
+#metricsServer:
+#  enabled: false
+#  port: 8080
+fluentbitSidecar:
+  enabled: false
+  enabledtls: false
+  fluentbit:
+    grpc:
+      name: fb-grpc-port
+      port: 19891
+  debug: true
+  fluentd:
+    host: '127.0.0.1'
+    port: 54321
+  resources:
+    limits:
+      cpu: 500m
+      memory: 512Mi
+    requests:
+      cpu: 250m
+      memory: 256Mi
+#  imagespec:
+#    # Use the tag to target a specific version of the Controller
+#    repository: local.registry/f5-toda-docker
+#    name: f5-fluentbit
+#    pullpolicy: Always
+#    tag: v1.0.0
+
+# affinity:
+#   nodeAffinity:
+#     requiredDuringSchedulingIgnoredDuringExecution:
+#       nodeSelectorTerms:
+#       - matchExpressions:
+#         - key: kubernetes.io/arch
+#           operator: Exists
+# securityContext:
+#   runAsUser: 1000
+#   runAsGroup: 3000
+#   fsGroup: 2000
+# If you want to specify resources, uncomment the following
+resources:
+  limits:
+    cpu: 200m
+    memory: 1Gi
+  requests:
+    cpu: 100m
+    memory: 512Mi
+# limits_cpu: 100m
+# limits_memory: 512Mi
+# requests_cpu: 100m
+# requests_memory: 512Mi
+
+# updateStrategy is used to set the update strategy for f5-ipam-controller deployment.
+# The default update strategy is RollingUpdate, however if you want to set it to Recreate then uncomment the following line.
+# Note: Setting updateStrategy to Recreate may have some downtime during the update.
+#updateStrategy: Recreate
+#
+#pvc:
+#  # set create tag to true to create new persistent volume claim and set storageClassName,accessMode and storage
+#  create: false
+#
+#  #name of the  persistent volume claim to be used
+#  # If not set and create is true, a name is generated using the fullname template
+#  name:
+#
+#  #if create set to false below parameters will be ignored
+#  storageClassName:
+#  accessMode: ReadWriteOnce
+#  storage:
+#
+#volume:
+#  mountPath: /app/ipamdb
+#  mountName: fic-volume-mount
+
+# To enable tolerations, uncomment below block and customize key,effect,operator.
+# Below is just an example and different key,value and operators are also supported
+#tolerations:
+#  - key: "node-role.kubernetes.io/master"
+#    effect: "NoSchedule"
+#    operator: "Exists"

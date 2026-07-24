@@ -1,0 +1,181 @@
+#RBAC for nodes
+# ClusterRole for nodes
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: "csrc-node-cluster-role"
+rules:
+  - apiGroups: [""]
+    resources: ["nodes"]
+    verbs: ["list"]
+
+---
+
+# ClusterRoleBinding for nodes
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: "csrc-node-cluster-rolebinding"
+subjects:
+  - kind: ServiceAccount
+    name: default
+    namespace: {{ .Release.Namespace }}
+roleRef:
+  kind: ClusterRole
+  name: csrc-node-cluster-role
+  apiGroup: rbac.authorization.k8s.io
+
+---
+
+#RBAC for ippools
+{{- if (not (eq .Values.CNI.name "flannel"))}}
+# ClusterRole for ippools
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: "csrc-ippool-cluster-role"
+rules:
+  - apiGroups: ["", "crd.projectcalico.org"]
+    resources: ["ippools"]
+    verbs: ["list"]
+
+---
+
+# ClusterRoleBinding for ippools
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: "csrc-ippool-cluster-rolebinding"
+subjects:
+  - kind: ServiceAccount
+    name: default
+    namespace: {{ .Release.Namespace }}
+roleRef:
+  kind: ClusterRole
+  name: csrc-ippool-cluster-role
+  apiGroup: rbac.authorization.k8s.io
+
+{{- end}}
+---
+
+# RBAC for pod list
+{{- if or (eq .Values.CNI.name "") (eq (len .Values.appNamespaces) 0) }}
+# ClusterRole for pods
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: "csrc-pod-cluster-role"
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["list"]
+
+---
+
+# ClusterRoleBinding for pods
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: "csrc-pod-cluster-rolebinding"
+subjects:
+  - kind: ServiceAccount
+    name: default
+    namespace: {{ .Release.Namespace }}
+roleRef:
+  kind: ClusterRole
+  name: csrc-pod-cluster-role
+  apiGroup: rbac.authorization.k8s.io
+
+{{- else }}
+
+{{- range $ns := .Values.appNamespaces }}
+# Role for pods in app namespace {{ $ns }}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: "csrc-pod-role-app-{{ $ns }}"
+  namespace: {{ $ns }}
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["list"]
+
+---
+
+# RoleBinding for pods in app namespace {{ $ns }}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: "csrc-pod-rolebinding-app-{{ $ns }}"
+  namespace: {{ $ns }}
+subjects:
+  - kind: ServiceAccount
+    name: default
+    namespace: {{ $.Release.Namespace }}
+roleRef:
+  kind: Role
+  name: "csrc-pod-role-app-{{ $ns }}"
+  apiGroup: rbac.authorization.k8s.io
+
+---
+{{- end }}
+{{- end }}
+
+---
+# RBAC for configmap
+
+{{- if and (eq .Values.CNI.name "flannel") (not (eq .Values.CNI.namespace "")) }}
+# Role and RoleBinding for configmap in namespace
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: "csrc-configmap-role"
+  namespace: {{ .Values.CNI.namespace }}
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    verbs: ["list"]
+
+---
+
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: "csrc-configmap-rolebinding"
+  namespace: {{ .Values.CNI.namespace }}
+subjects:
+  - kind: ServiceAccount
+    name: default
+    namespace: {{ .Release.Namespace }}
+roleRef:
+  kind: Role
+  name: csrc-configmap-role
+  apiGroup: rbac.authorization.k8s.io
+
+{{- else }}
+# ClusterRole and ClusterRoleBinding for configmap
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: "csrc-configmap-cluster-role"
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    verbs: ["list"]
+
+---
+
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: "csrc-configmap-cluster-rolebinding"
+subjects:
+  - kind: ServiceAccount
+    name: default
+    namespace: {{ .Release.Namespace }}
+roleRef:
+  kind: ClusterRole
+  name: csrc-configmap-cluster-role
+  apiGroup: rbac.authorization.k8s.io
+
+{{- end }}

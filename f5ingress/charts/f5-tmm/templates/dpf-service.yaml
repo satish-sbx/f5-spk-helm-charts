@@ -1,0 +1,101 @@
+{{- if and .Values.enabled .Values.tmm.grpc.enabled .Values.dpf.enabled }}
+{{ $base_port := (.Values.tmm.grpc.port | int)}}
+{{ $grpc_port_configview := (.Values.tmm.configview.grpc_port | int)}}
+{{ $grpc_port := (.Values.tmm.f5_csm_qkview.grpc_port | int)}}
+{{ $grpc_port_debug := (.Values.debug.f5_csm_qkview.grpc_port | int)}}
+{{ $grpc_port_routing := (.Values.tmm.dynamicRouting.tmmRouting.qkviewPort | int)}}
+{{ $grpc_port_routing_config := (.Values.tmm.dynamicRouting.tmmRouting.grpcPortConfig | int)}}
+{{ $grpc_port_tmrouted := (.Values.tmrouted.f5_csm_qkview.grpc_port | int)}}
+{{ $grpc_port_blobd := (.Values.blobd.f5_csm_qkview.grpc_port | int)}}
+{{ $grpc_port_observer := (.Values.observer.f5_csm_qkview.grpc_port | int)}}
+{{ $blobd_port := (.Values.blobd.grpc.port | int)}}
+{{ $observer_grpc_port := 8084 }}
+{{ $observer_node_port := (.Values.observer.nodePort | default 30052 | int) }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "tmm.grpcSvcName" . }}
+  labels:
+    app: {{ include "tmm.appName" . }}
+    type: grpc
+{{- with .Values.exposedPorts.labels }}
+{{ toYaml . | indent 4 }}
+{{- end }}
+  annotations:
+{{- if .Values.tmm.grpc.annotations }}
+{{ toYaml .Values.tmm.grpc.annotations | indent 4 }}
+{{- end }}
+spec:
+  selector:
+    app: {{ .Values.tmm.name }}
+  ports:
+{{- if (index .Values.exposedPorts "grpc-0") }}
+    - protocol: TCP
+      name: grpc-0
+      port: {{ $base_port }}
+      targetPort: {{ $base_port }}
+{{- end }}
+{{- if .Values.exposedPorts.configview }}
+    - protocol: TCP
+      name: configview
+      port: {{ $grpc_port_configview }}
+      targetPort: {{ $grpc_port_configview }}
+{{- end }}
+{{- if (index .Values.exposedPorts "grpc-port-tmm") }}
+    - protocol: TCP
+      name: grpc-port-tmm
+      port: {{ $grpc_port }}
+      targetPort: {{ $grpc_port }}
+{{- end }}
+{{- if (index .Values.exposedPorts "grpc-port-debug") }}
+    - protocol: TCP
+      name: grpc-port-debug
+      port: {{ $grpc_port_debug }}
+      targetPort: {{ $grpc_port_debug }}
+{{- end }}
+{{- if (index .Values.exposedPorts "grpc-port-dynamic-routing") }}
+    - protocol: TCP
+      name: grpc-port-dynamicrouting
+      port: {{ $grpc_port_routing }}
+      targetPort: {{ $grpc_port_routing }}
+{{- end }}
+{{- if eq .Values.tmm.dynamicRouting.useZebosLegacy false }}
+    - protocol: TCP
+      name: grpc-port-dynamicrouting-config
+      port: {{ $grpc_port_routing_config }}
+      targetPort: {{ $grpc_port_routing_config }}
+{{- end }}  {{/* useZebosLegacy false */}}
+{{- if (index .Values.exposedPorts "grpc-port-tmrouted") }}
+    - protocol: TCP
+      name: grpc-port-tmrouted
+      port: {{ $grpc_port_tmrouted }}
+      targetPort: {{ $grpc_port_tmrouted }}
+{{- end }}
+{{- if (index .Values.exposedPorts "grpc-port-blobd") }}
+    - protocol: TCP
+      name: grpc-port-blobd
+      port: {{ $grpc_port_blobd }}
+      targetPort: {{ $grpc_port_blobd }}
+{{- end }}
+{{- if and (include "enableObserver" . | lower | eq "true") (index .Values.exposedPorts "grpc-port-observer") }}
+    - protocol: TCP
+      name: grpc-port-observer
+      port: {{ $grpc_port_observer }}
+      targetPort: {{ $grpc_port_observer }}
+{{- end }}
+{{- if and .Values.blobd.enabled (index .Values.exposedPorts "grpc-blobd") }}
+    - protocol: TCP
+      name: grpc-blobd
+      port: {{ $blobd_port }}
+      targetPort: {{ $blobd_port }}
+{{- end }}
+{{- if and (include "enableObserver" . | lower | eq "true") (index .Values.exposedPorts "observer-grpc") }}
+    - protocol: TCP
+      name: observer-grpc
+      port: {{ $observer_grpc_port }}
+      targetPort: {{ $observer_grpc_port }}
+      nodePort: {{ $observer_node_port }}
+{{- end }}
+  type: NodePort
+  externalTrafficPolicy: Local
+{{- end }}

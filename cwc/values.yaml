@@ -1,0 +1,130 @@
+platformType: none
+replicaCount: 1
+global:
+  certmgr:
+    external: false
+  core:
+    streaming: true
+    mountPath: /var/crash
+    coremonAddr: f5-coremond.f5-utils:8088
+cwc:
+  enableAuthToken: false
+  authToken: ''
+  image:
+    name: spk-cwc
+    tag: v0.41.3-0.0.8
+    pullPolicy: Always
+  resources:
+    limits:
+      cpu: 500m
+      memory: 512Mi
+    requests:
+      cpu: 256m
+      memory: 256Mi
+orch:
+  image:
+    name: f5-csm-qkview
+    tag: v0.14.0-0.0.3
+    pullPolicy: Always
+  f5_csm_qkview:
+    grpc_port: 19896
+  resources:
+    limits:
+      cpu: 500m
+      memory: 1Gi
+    requests:
+      cpu: 300m
+      memory: 512Mi
+kal:
+  enabled: false
+  port: 2443
+  version: v1alpha1
+  image:
+    name: f5-toda-kal
+    tag: v0.10.7-0.0.3
+    pullPolicy: Always
+  resources:
+    limits:
+      cpu: 500m
+      memory: 512Mi
+    requests:
+      cpu: 250m
+      memory: 256Mi
+  qkview:
+    grpc_port: 19898
+rbac:
+  create: true
+  multiNSDeployment: true
+  nodes: []
+nameOverride: ''
+fullnameOverride: ''
+persistence:
+  enabled: true
+  storageClass: ''
+  accessMode: ReadWriteOnce
+  size: 3Gi
+pod:
+  annotations: {}
+nodeSelector: {}
+tolerations: []
+affinity: {}
+cpclConfig:
+  restApiPort: 30881
+licenseserverrootca:
+  crt: null
+rabbitmqNamespace: default
+service:
+  type: NodePort
+  port: 38081
+  proto: TCP
+qkviewTimeout: 1800
+collectPodInfoOnly:
+  enabled: false
+fluentbit_sidecar:
+  enabled: true
+  name: fluentbit
+  image:
+    name: f5-fluentbit
+    tag: v1.5.2-0.0.6
+    pullPolicy: IfNotPresent
+  volumeMounts:
+    - name: f5-log-pipes
+      mountPath: /var/run/f5
+      readOnly: true
+    - name: f5-cwc-fluentbit-config
+      mountPath: /fluent-bit/etc/
+  fluentbit:
+    flush_interval: 1
+    debug: true
+    logLevel: info
+    input:
+      pipes:
+        bufSize: 8096
+        intervalSec: 1
+        intervalNsec: 0
+    tls:
+      enabled: false
+      debug: 1
+      verify: false
+      shared_key: f5-toda-shared-key
+  fluentd:
+    host: 127.0.0.1
+    port: 54321
+  resources:
+    limits:
+      cpu: 500m
+      memory: 1Gi
+    requests:
+      cpu: 300m
+      memory: 512Mi
+qkviewCollect:
+  spkGrpcPort: 19891
+  spkFluentbitGrpcPort: 19894
+serviceAccount:
+  create: true
+  name: null
+clusterEnv:
+  Robin: false
+product:
+  name: BIGIP Next BNK
+  version: 2.3.1-3.2598.3-0.0.304

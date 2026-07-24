@@ -1,0 +1,36 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: f5-toda-logrotate
+data:
+  # Configuration files: logrotate cron job
+  # ======================================================
+  logrotate.conf: | 
+    # see "man logrotate" for details
+
+    # rotate by size
+    size 1k
+
+    # keep 2 files for log rotation
+    rotate 10
+
+    # create new (empty) log files after rotating old ones
+    create
+
+    # uncomment this if you want your log files compressed
+    compress
+
+    # packages drop log rotation information into this directory
+    include /etc/logrotate.d
+
+
+  log_fluentd.conf: |
+    /var/log/f5/*/*/*.log {
+        hourly
+        notifempty
+        size {{ .Values.logrotate.size }}
+        rotate {{ .Values.logrotate.rotate }}
+        create
+        compress
+        delaycompress
+    }

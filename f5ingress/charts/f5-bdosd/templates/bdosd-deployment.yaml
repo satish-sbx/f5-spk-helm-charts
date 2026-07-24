@@ -1,0 +1,453 @@
+{{- if not .Values.global.controller.Only }}
+{{- if .Values.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "bdosd.appName" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "bdosd.labels" . | nindent 4 }}
+    app: {{ include "bdosd.appName" . }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: {{ include "bdosd.appName" . }}
+  template:
+    metadata:
+      labels:
+        {{- include "bdosd.labelsWithComponent" (dict "component" "bdosd" "context" .) | nindent 8 }}
+        app: {{ include "bdosd.appName" . }}
+      annotations:
+        bdosd.f5.com/containers: "{{ include "bdosd.appName" . }},{{ include "bdosd.statscollectorName" . }}{{- if .Values.bdosd.fluentbit_sidecar.enabled }},{{ include "bdosd.fluentbitName" . }}{{- end }}"
+      {{- if .Values.bdosd.annotations }}
+        {{ toYaml .Values.bdosd.annotations | indent 8 }}
+      {{- end }}
+    spec:
+      {{- if .Values.bdosd.nodeSelector }}
+      nodeSelector:
+        {{ toYaml .Values.bdosd.nodeSelector | indent 8 }}
+      {{- end }}
+      {{- if .Values.bdosd.tolerations }}
+      tolerations:
+        {{ toYaml .Values.bdosd.tolerations | indent 8 }}
+      {{- end }}
+      {{- if .Values.bdosd.affinity }}
+      affinity:
+        {{ toYaml .Values.bdosd.affinity | indent 8 }}
+      {{- end }}
+      hostNetwork: {{ .Values.bdosd.hostNetwork }}
+      imagePullSecrets:
+        - name: {{ .Values.global.imageCredentials.name }}
+      containers:
+      # Container 1: Main BDOSD Process
+      - image: "{{ .Values.bdosd.image.repository }}{{if ne .Values.bdosd.image.repository ""}}/{{end}}{{ .Values.bdosd.image.name }}:{{ .Values.bdosd.image.tag }}"
+        name: {{ include "bdosd.appName" . }}
+        ports:
+        - containerPort: {{ .Values.bdosd.f5_csm_qkview.grpc.port }}
+          name: bdosd-qkview
+          protocol: TCP
+        imagePullPolicy: "{{ .Values.bdosd.image.pullPolicy }}"
+        securityContext:
+          readOnlyRootFilesystem: true
+          allowPrivilegeEscalation: false
+        {{- if .Values.bdosd.resources }}
+        resources:
+          {{- if .Values.bdosd.resources.limits }}
+          limits:
+            memory: {{ .Values.bdosd.resources.limits.memory | default "1Gi" }}
+            cpu: {{ .Values.bdosd.resources.limits.cpu | default "1" }}
+          {{- end }}
+          {{- if .Values.bdosd.resources.requests }}
+          requests:
+            memory: {{ .Values.bdosd.resources.requests.memory | default "500Mi" }}
+            cpu: {{ .Values.bdosd.resources.requests.cpu | default "0.5" }}
+          {{- end }}
+        {{- end }}
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+          readOnly: false
+        - name: run-dir
+          mountPath: /run
+          readOnly: false
+        - name: logs-dir
+          mountPath: /logs
+          readOnly: false
+        - name: var-log-dir
+          mountPath: /var/log
+          readOnly: false
+        - name: f5tmstat
+          mountPath: /var/tmstat
+          readOnly: false
+        - name: tls-bdosd-qkview-svr-volume
+          mountPath: /tls/bdosdqkview/grpc/svr
+          readOnly: true
+        - name: tls-bdosd-grpc-clt-volume
+          mountPath: /tls/{{ include "bdosd.appName" . }}/grpc/clt/
+          readOnly: true
+        - name: tls-bdosd-grpc-svr-volume
+          mountPath: /tls/{{ include "bdosd.appName" . }}/grpc/svr/
+          readOnly: true
+        {{- if and .Values.bdosd.fluentbit_sidecar.enabled .Values.bdosd.exportLogs }}
+        # Log aggregation volume - bdosd writes to isolated subPath
+        - name: f5-log-pipes
+          mountPath: /var/log/f5
+          subPath: f5-bdosd
+        {{- end }}
+        {{- if not .Values.global.core.streaming }}
+        - name: f5-core-store
+          mountPath: /var/crashagent/cores
+          readOnly: false
+        {{- end }}
+        - name: kernel-cores
+          mountPath: {{ .Values.global.core.mountPath | default "/var/crash" }}
+          subPath: {{ include "bdosd.appName" . }}-cores
+        env:
+        - name: BDOSD_COMMAND_MODE
+          value: "bdosd"
+        - name: COLLECTION_INTERVAL
+          value: "{{ .Values.bdosd.statscollector_sidecar.config.collection_interval | default "3" }}"
+        - name: FLUENTBIT_ENABLED
+          value: {{ if and .Values.bdosd.fluentbit_sidecar.enabled .Values.bdosd.exportLogs }}"true"{{ else }}"false"{{ end }}
+        - name: CONTAINER_NAME
+          value: "{{ include "bdosd.appName" . }}"
+        - name: CONTAINER_IMAGE_VERSION
+          value: {{ .Values.bdosd.image.tag | quote }}
+        - name: POD_NAME
+          valueFrom:
+            fieldRef:
+              apiVersion: v1
+              fieldPath: metadata.name
+        - name: POD_IP
+          valueFrom:
+            fieldRef:
+              apiVersion: v1
+              fieldPath: status.podIP
+        - name: POD_NAMESPACE
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.namespace              
+        - name: NAMESPACE
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.namespace
+        - name: NODE
+          valueFrom:
+            fieldRef:
+              fieldPath: spec.nodeName
+        - name: CRASHAGENT_SRC_DIR
+          value: {{ .Values.global.core.mountPath | default "/var/crash" | quote }}
+        - name: CRASHAGENT_DEST_DIR
+          value: "/var/crashagent/cores"
+        - name: CRASHAGENT_STREAMING
+          value: {{ .Values.global.core.streaming | quote }}
+        - name: CRASHAGENT_COREMON_ADDR
+          value: {{ .Values.global.core.coremonAddr | default "0.0.0.0:8088" | quote }}
+        - name: GRPC_SRV_PORT
+          value: "{{ .Values.global.bdosd.grpc.port | default "8750" }}"
+        - name: GRPC_SRV_ENABLED
+          value: "true"
+        - name: GRPC_SRV_TLS
+          value: "true"
+        - name: GRPC_SRV_CA
+          value: {{ .Values.global.bdosd.grpc.ca | default "ca_root.crt" }}
+        - name: GRPC_SRV_CERT
+          value: {{ .Values.global.bdosd.grpc.cert | default "grpc-svc.crt" }}
+        - name: GRPC_SRV_KEY
+          value: {{ .Values.global.bdosd.grpc.key | default "grpc-svc.key" }}
+        - name: GRPC_CLIENT_CA
+          value: {{ .Values.global.bdosd.grpc.client_ca | default "ca_root.crt" }}
+        - name: GRPC_CLIENT_CERT
+          value: {{ .Values.global.bdosd.grpc.client_cert | default "grpc-bdosd-client.crt" }}
+        - name: GRPC_CLIENT_KEY
+          value: {{ .Values.global.bdosd.grpc.client_key | default "grpc-bdosd-client.key" }}
+        - name: GRPC_REMOTE_DNS
+          value: {{ .Values.global.tmm.grpc.name }}
+        - name: PATH_CERTS
+          value: "/etc/ssl/certs"
+        - name: PATH_KEYS
+          value: "/etc/ssl/private"
+        - name: CFG_DBG_ENABLED
+          value: {{ if .Values.bdosd.debug }}"true"{{ else }}"false"{{ end }}
+        - name: QK_GRPC_PORT
+          value: "{{ .Values.bdosd.f5_csm_qkview.grpc.port }}"
+        - name: QK_TLS_CA_BUNDLE
+          value: "/tls/bdosdqkview/grpc/svr/ca.crt"
+        - name: QK_TLS_CERT_FILE
+          value: "/tls/bdosdqkview/grpc/svr/tls.crt"
+        - name: QK_TLS_KEY_FILE
+          value: "/tls/bdosdqkview/grpc/svr/tls.key"
+        - name: QK_TLS_CERT_RETRY_WAIT
+          value: "5s"
+        - name: BDOSD_LOG_LEVEL
+          value: {{ .Values.global.logLevel }}
+        - name: ASYMMETRIC_DDOS_MODE
+          value: {{ if .Values.global.asymmetricDosMode }}"{{ .Values.global.asymmetricDosMode }}"{{ else }}""{{ end }}
+        - name: AUTOMATION_MODE
+          value: {{ if .Values.bdosd.automation_mode }}"true"{{ else }}"false"{{ end }}
+        lifecycle:
+          preStop:
+            exec:
+              command: ["/usr/bin/crashagent", "-wait"]
+      # Container 2: Stats Collector Sidecar (uses same image as bdosd main)
+      - image: "{{ .Values.bdosd.image.repository }}{{if ne .Values.bdosd.image.repository ""}}/{{end}}{{ .Values.bdosd.image.name }}:{{ .Values.bdosd.image.tag }}"
+        name: {{ include "bdosd.statscollectorName" . }}
+        imagePullPolicy: {{ .Values.bdosd.image.pullPolicy }}
+        ports:
+        - containerPort: {{ .Values.bdosd.statscollector_sidecar.f5_csm_qkview.grpc.port }}
+          name: statsctr-qkview
+          protocol: TCP
+        securityContext:
+          readOnlyRootFilesystem: true
+          allowPrivilegeEscalation: false
+        {{- if .Values.bdosd.statscollector_sidecar.resources }}
+        resources:
+          {{- if .Values.bdosd.statscollector_sidecar.resources.limits }}
+          limits:
+            memory: {{ .Values.bdosd.statscollector_sidecar.resources.limits.memory | default "500Mi" }}
+            cpu: {{ .Values.bdosd.statscollector_sidecar.resources.limits.cpu | default "0.5" }}
+          {{- end }}
+          {{- if .Values.bdosd.statscollector_sidecar.resources.requests }}
+          requests:
+            memory: {{ .Values.bdosd.statscollector_sidecar.resources.requests.memory | default "300Mi" }}
+            cpu: {{ .Values.bdosd.statscollector_sidecar.resources.requests.cpu | default "0.3" }}
+          {{- end }}
+        {{- end }}
+        volumeMounts:
+          - name: tmp-statscollector
+            mountPath: /tmp
+            readOnly: false
+          - name: run-dir-statscollector
+            mountPath: /run
+            readOnly: false
+          - name: var-log-dir-statscollector
+            mountPath: /var/log
+            readOnly: false
+          - name: logs-dir
+            mountPath: /logs
+            readOnly: false
+          - name: f5tmstat
+            mountPath: /var/tmstat
+            readOnly: false
+          - name: tls-bdosd-statscollector-svr-volume
+            mountPath: /tls/{{ include "bdosd.statscollectorName" . }}/grpc/svr/
+            readOnly: true
+          - name: tls-bdosd-qkview-statscollector-svc-volume
+            mountPath: /tls/bdosd-qkview-statscollector/grpc/svr/
+            readOnly: true
+          {{- if and .Values.bdosd.fluentbit_sidecar.enabled .Values.bdosd.statscollector_sidecar.exportLogs }}
+          # Log aggregation volume - statscollector writes to isolated subPath
+          - name: f5-log-pipes
+            mountPath: /var/log/f5
+            subPath: f5-statscollector
+          {{- end }}
+          {{- if not .Values.global.core.streaming }}
+          - name: f5-core-store
+            mountPath: /var/crashagent/cores
+            readOnly: false
+          {{- end }}
+          - name: kernel-cores
+            mountPath: {{ .Values.global.core.mountPath | default "/var/crash" }}
+            subPath: {{ include "bdosd.statscollectorName" . }}-cores
+        env:
+          - name: BDOSD_COMMAND_MODE
+            value: "statscollector"
+          - name: COLLECTION_INTERVAL
+            value: "{{ .Values.bdosd.statscollector_sidecar.config.collection_interval | default "3" }}"
+          - name: FLUENTBIT_ENABLED
+            value: {{ if and .Values.bdosd.fluentbit_sidecar.enabled .Values.bdosd.statscollector_sidecar.exportLogs }}"true"{{ else }}"false"{{ end }}
+          - name: CONTAINER_NAME
+            value: "{{ include "bdosd.statscollectorName" . }}"
+          - name: CONTAINER_IMAGE_VERSION
+            value : {{ .Values.bdosd.image.tag }}
+          - name: POD_NAME
+            valueFrom:
+              fieldRef:
+                apiVersion: v1
+                fieldPath: metadata.name
+          - name: POD_IP
+            valueFrom:
+              fieldRef:
+                apiVersion: v1
+                fieldPath: status.podIP
+          - name: POD_NAMESPACE
+            valueFrom:
+              fieldRef:
+                fieldPath: metadata.namespace                
+          - name: NAMESPACE
+            valueFrom:
+              fieldRef:
+                fieldPath: metadata.namespace
+          - name: NODE
+            valueFrom:
+              fieldRef:
+                fieldPath: spec.nodeName
+          - name: CRASHAGENT_SRC_DIR
+            value: {{ .Values.global.core.mountPath | default "/var/crash" | quote }}
+          - name: CRASHAGENT_DEST_DIR
+            value: "/var/crashagent/cores"
+          - name: CRASHAGENT_STREAMING
+            value: {{ .Values.global.core.streaming | quote }}
+          - name: CRASHAGENT_COREMON_ADDR
+            value: {{ .Values.global.core.coremonAddr | default "0.0.0.0:8088" | quote }}
+          - name: ASYMMETRIC_DDOS_MODE
+            value: {{ if .Values.global.asymmetricDosMode }}"{{ .Values.global.asymmetricDosMode }}"{{ else }}""{{ end }}
+          - name: AUTOMATION_MODE
+            value: {{ if .Values.bdosd.automation_mode }}"true"{{ else }}"false"{{ end }}
+          {{- if .Values.bdosd.statscollector_sidecar.env }}
+          {{- toYaml .Values.bdosd.statscollector_sidecar.env | nindent 10 }}
+          {{- end }}
+          - name: GRPC_SRV_PORT
+            value: "{{ .Values.bdosd.statscollector_sidecar.grpc.port | default "9090" }}"
+          - name: GRPC_SRV_ENABLED
+            value: "true"
+          - name: GRPC_SRV_TLS
+            value: "true"
+          - name: QK_GRPC_PORT
+            value: "{{ .Values.bdosd.statscollector_sidecar.f5_csm_qkview.grpc.port }}"
+          - name: QK_TLS_CA_BUNDLE
+            value: "/tls/bdosd-qkview-statscollector/grpc/svr/ca.crt"
+          - name: QK_TLS_CERT_FILE
+            value: "/tls/bdosd-qkview-statscollector/grpc/svr/tls.crt"
+          - name: QK_TLS_KEY_FILE
+            value: "/tls/bdosd-qkview-statscollector/grpc/svr/tls.key"
+          - name: QK_TLS_CERT_RETRY_WAIT
+            value: "5s"
+        lifecycle:
+          preStop:
+            exec:
+              command: ["/usr/bin/crashagent", "-wait"]
+
+      {{- if .Values.bdosd.fluentbit_sidecar.enabled }}
+      # Container 3: Fluentbit Sidecar
+      - image: "{{ .Values.bdosd.fluentbit_sidecar.image.repository }}/{{ .Values.bdosd.fluentbit_sidecar.image.name }}:{{ .Values.bdosd.fluentbit_sidecar.image.tag }}"
+        name: {{ include "bdosd.fluentbitName" . }}
+        imagePullPolicy: {{ .Values.bdosd.fluentbit_sidecar.image.pullPolicy }}
+        securityContext:
+          readOnlyRootFilesystem: true
+          allowPrivilegeEscalation: false
+        stdin: true
+        tty: true
+        env:
+        {{- toYaml .Values.bdosd.fluentbit_sidecar.env | nindent 8 }}
+        - name: NAMESPACE
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.namespace
+        - name: NODE
+          valueFrom:
+            fieldRef:
+              fieldPath: spec.nodeName
+        - name: POD_NAME
+          valueFrom:
+            fieldRef:
+              apiVersion: v1
+              fieldPath: metadata.name
+        - name: CONTAINER_NAME
+          value: {{ .Values.bdosd.fluentbit_sidecar.name | quote }}
+        - name: CONTAINER_IMAGE_VERSION
+          value: {{ .Values.bdosd.fluentbit_sidecar.image.tag | quote }}
+        - name: CRASHAGENT_SRC_DIR
+          value: {{ .Values.global.core.mountPath | default "/var/crash" | quote }}
+        - name: CRASHAGENT_DEST_DIR
+          value: "/var/crashagent/cores"
+        - name: CRASHAGENT_STREAMING
+          value: {{ .Values.global.core.streaming | quote }}
+        - name: CRASHAGENT_COREMON_ADDR
+          value: {{ .Values.global.core.coremonAddr | default "0.0.0.0:8088" | quote }}
+        - name: QK_TLS_CA_BUNDLE
+          value: "/tls/bdosdfluentbit/grpc/clt/ca.crt"
+        - name: QK_TLS_CERT_FILE
+          value: "/tls/bdosdfluentbit/grpc/clt/tls.crt"
+        - name: QK_TLS_KEY_FILE
+          value: "/tls/bdosdfluentbit/grpc/clt/tls.key"
+        volumeMounts:
+        {{- toYaml .Values.bdosd.fluentbit_sidecar.volumeMounts | nindent 8 }}
+        {{- if .Values.bdosd.fluentbit_sidecar.enabled }}
+        - name: tls-bdosdfluentbit-grpc-clt-volume
+          mountPath: /tls/bdosdfluentbit/grpc/clt/
+        {{- end }}
+        {{- if not .Values.global.core.streaming }}
+        - name: f5-core-store
+          mountPath: /var/crashagent/cores
+          readOnly: false
+        {{- end }}
+        - name: kernel-cores
+          mountPath: {{ .Values.global.core.mountPath | default "/var/crash" }}
+          subPath: {{ .Values.bdosd.fluentbit_sidecar.image.name }}-cores
+        lifecycle:
+          preStop:
+            exec:
+              command: ["/usr/bin/crashagent", "-wait"]
+      {{- end }}
+      volumes:
+      # === BDOSD Main Container Volumes ===
+      # Non-persistent directories for bdosd main process
+      - name: run-dir
+        emptyDir: {}
+      - name: tmp
+        emptyDir: {}
+      - name: var-log-dir
+        emptyDir: {}
+      {{- if not .Values.global.core.streaming }}
+      - name: f5-core-store
+        hostPath:
+          path: /home/crash/f5
+          type: DirectoryOrCreate
+      {{- end }}
+      - name: kernel-cores
+        emptyDir: {}
+      - name: tls-bdosd-grpc-clt-volume
+        secret:
+          secretName: tls-bdosd-grpc-clt-secret
+      - name: tls-bdosd-grpc-svr-volume
+        secret:
+          secretName: tls-bdosd-grpc-svr-secret
+      - name: tls-bdosd-qkview-svr-volume
+        secret:
+          secretName: tls-bdosd-qkview-svr-secret
+      {{- if .Values.bdosd.fluentbit_sidecar.enabled }}
+      # === Fluentbit Sidecar Volumes ===
+      # Non-persistent directories for fluentbit process (isolated from main bdosd)
+      - name: run-dir-fluentbit
+        emptyDir: {}
+      - name: tmp-fluentbit
+        emptyDir: {}
+      # Shared log aggregation volume - each container writes to isolated subPath, fluentbit reads all
+      - name: f5-log-pipes
+        emptyDir: {}
+      # Fluentbit configuration
+      - name: f5-bdosd-fluentbit-config
+        configMap:
+          name: f5-bdosd-fluentbit-config
+      # TLS certificates for fluentbit GRPC client
+      - name: tls-bdosdfluentbit-grpc-clt-volume
+        secret:
+          secretName: tls-bdosdfluentbit-grpc-clt-secret
+      {{- end }}
+      # === Statscollector Sidecar Volumes ===
+      # Non-persistent directories for statscollector process (isolated from main bdosd)
+      - name: run-dir-statscollector
+        emptyDir: {}
+      - name: tmp-statscollector
+        emptyDir: {}
+      - name: var-log-dir-statscollector
+        emptyDir: {}
+      # TLS certificate for statscollector GRPC server
+      - name: tls-bdosd-statscollector-svr-volume
+        secret:
+          secretName: tls-bdosd-statscollector-svr-secret
+      # TLS certificate for statscollector qkview server
+      - name: tls-bdosd-qkview-statscollector-svc-volume
+        secret:
+          secretName: tls-bdosd-qkview-statscollector-svc-secret
+      # Shared directory for tmstat data exchange between bdosd main pod and statscollector sidecar
+      # This emptyDir volume allows statscollector/bdosd to read/write tmstat outputs
+      - name: f5tmstat
+        emptyDir: {}
+      - name: logs-dir
+        configMap:
+          name: {{ include "bdosd.logsConfigName" . }}
+{{- end }}
+{{- end }}

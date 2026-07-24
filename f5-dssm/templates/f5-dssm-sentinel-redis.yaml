@@ -1,0 +1,520 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "dssm.fullname" . }}-db
+  labels:
+    {{- include "dssm.labels" . | nindent 4 }}
+  {{- if .Values.db.annotations }}
+  annotations:
+    {{- toYaml .Values.db.annotations | nindent 8 }}
+  {{- end }}
+spec:
+  serviceName: {{ include "dssm.fullname" . }}-db
+  {{- if .Values.interClusterDssm.enabled }}
+  replicas: {{ .Values.interClusterDssm.replicaCount | default 1 }}
+  {{- else if .Values.clustering.enabled }}
+  replicas: {{ mul (.Values.clustering.shardCount | default 3) (add1 (.Values.clustering.clusterReplicaCount | default 2) | int) }}
+  {{- else }}
+  replicas: {{ .Values.replicaCount }}
+  {{- end }}
+  updateStrategy:
+    type: OnDelete
+    rollingUpdate: null
+  selector:
+    matchLabels:
+      app: {{ include "dssm.fullname" . }}-db
+  template:
+    metadata:
+      labels:
+        app: {{ include "dssm.fullname" . }}-db
+    spec:
+    {{- with .Values.imageCredentials }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      terminationGracePeriodSeconds: 60
+    {{- end }}
+      serviceAccountName: {{ include "dssm.serviceAccountName" . }}
+      securityContext:
+        fsGroup: 7053
+        supplementalGroups: [7053]
+      containers:
+        - name: {{ .Chart.Name }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          image: "{{ .Values.image.repository | required ".Values.image.repository is required." }}/{{ .Values.image.name }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+          - name: db
+            containerPort: {{ .Values.service.db_port }}
+            protocol: TCP
+          - name: grpc-port
+            containerPort: {{ .Values.service.grpc_port }}
+            protocol: TCP
+          {{- if not .Values.interClusterDssm.enabled }}
+          startupProbe:
+            exec:
+              command:
+              - bash
+              - /conf/startup_probe.sh
+            initialDelaySeconds: {{ .Values.db.startup_delay }}
+            periodSeconds: {{ .Values.db.startup_probe_freq }}
+            failureThreshold: {{ .Values.db.startup_threshold }}
+            timeoutSeconds: 5
+          {{- end }}
+          {{- if and (not .Values.interClusterDssm.enabled) (not .Values.clustering.enabled) }}
+          livenessProbe:
+            exec:
+              command:
+              - stat
+              - /tmp/redis-health
+          {{- else }}
+          livenessProbe:
+            exec:
+              command:
+              - bash
+              - /conf/liveness_probe.sh
+          {{- end }}
+            initialDelaySeconds: {{ .Values.db.liveness_delay }}
+            periodSeconds: {{ .Values.db.liveness_probe_freq }}
+            failureThreshold: {{ .Values.db.liveness_threshod }}
+            timeoutSeconds: {{ .Values.db.liveness_probe_timeout }}
+          {{- if not .Values.interClusterDssm.enabled }}
+          readinessProbe:
+            exec:
+              command:
+              - bash
+              - /conf/readiness_probe.sh
+            initialDelaySeconds: {{ .Values.db.readiness_delay }}
+            periodSeconds: {{ .Values.db.readiness_probe_freq }}
+            failureThreshold: {{ .Values.db.readiness_threshold }}
+            timeoutSeconds: {{ .Values.db.liveness_probe_timeout }}
+          {{- end }}
+          command:
+            - "/bin/bash"
+            - "-c"
+            - "sysctl -w net.ipv4.tcp_rmem=\"16777216 16777216 16777216\" && /usr/local/bin/f5s6-init"
+          lifecycle:
+            preStop:
+              exec:
+                command: ["/usr/bin/crashagent", "-wait"]
+          env:
+          - name: POD_IP
+            valueFrom:
+              fieldRef:
+                fieldPath: status.podIP
+          - name: IS_DB_POD
+            value: "true"
+          {{- if not .Values.configmap.tls_enabled }}
+          - name: TLS_DISABLED
+            value: "true"
+          {{- end }}
+          {{- if .Values.clustering.enabled }}
+          - name: CLUSTERING_ENABLED
+            value: "true"
+          - name: FULLNAME
+            value: {{ include "dssm.fullname" . }}
+          - name: NAMESPACE
+            value: "{{ .Release.Namespace }}"
+          - name: SHARD_COUNT
+            value: "{{ .Values.clustering.shardCount | default 3 }}"
+          - name: CLUSTER_REPLICA_COUNT
+            value: "{{ .Values.clustering.clusterReplicaCount | default 2 }}"
+          {{- end }}
+          {{- if .Values.interClusterDssm.enabled }}
+          - name: INTER_CLUSTER_DSSM_ENABLED
+            value: "true"
+          - name: FULLNAME
+            value: {{ include "dssm.fullname" . }}
+          - name: DB_PORT
+            value: "{{ .Values.service.db_port }}"
+          - name: DB_FLUENTBIT_ENABLED
+            value: "{{ .Values.db.fluentbit_sidecar.enabled }}"
+          - name: INTER_CLUSTER_DSSM_PORT_DB
+            value: {{ .Values.interClusterDssm.port_db | default "43532" | quote }}
+          - name: INTER_CLUSTER_DSSM_PORT_SENTINEL
+            value: {{ .Values.interClusterDssm.port_sentinel | default "43533" | quote }}
+          {{- end }}
+          - name: AOF_ENABLE
+            value: "{{ .Values.db.aof_enabled }}"
+          - name: POLLING_FREQUENCY
+            value: "5"
+          - name: CRASHAGENT_SRC_DIR
+            value: {{ .Values.global.core.mountPath | default "/var/crash" | quote }}
+          - name: CRASHAGENT_DEST_DIR
+            value: "/var/crashagent/cores"
+          - name: CRASHAGENT_STREAMING
+            value: {{ .Values.global.core.streaming | quote }}
+          - name: CRASHAGENT_COREMON_ADDR
+            value: {{ .Values.global.core.coremonAddr | default "0.0.0.0:8088" | quote }}
+          - name: CONTAINER_NAME
+            value: {{ .Chart.Name | quote }}
+          - name: CONTAINER_IMAGE_VERSION
+            value: {{ .Values.image.tag | quote }}
+          - name: NAMESPACE
+            valueFrom:
+              fieldRef:
+                fieldPath: metadata.namespace
+          - name: K8S_DEPLOYMENT_NAMESPACE
+            valueFrom:
+              fieldRef:
+                fieldPath: metadata.namespace
+          - name: NODE
+            valueFrom:
+              fieldRef:
+                fieldPath: spec.nodeName
+          - name: POD_NAME
+            valueFrom:
+              fieldRef:
+                apiVersion: v1
+                fieldPath: metadata.name
+          - name: QK_GRPC_PORT
+            value: "{{ .Values.service.grpc_port }}"
+          - name: QK_TLS_CA_BUNDLE
+            value: "/tls/dssmdb-qkview/grpc/svr/ca.crt"
+          - name: QK_TLS_CERT_FILE
+            value: "/tls/dssmdb-qkview/grpc/svr/tls.crt"
+          - name: QK_TLS_KEY_FILE
+            value: "/tls/dssmdb-qkview/grpc/svr/tls.key"
+          - name: QK_TLS_CERT_RETRY_WAIT
+            value: "5s"
+          - name: REDIS_PORT
+            value: "{{ .Values.service.db_port }}"
+          - name: DB_LIVENESS_PROBE_FREQUENCY
+            value: "{{ .Values.db.liveness_liveness_probe_freq }}"
+          - name: DB_LIVENESS_PROBE_TIMEOUT
+            value: "{{ .Values.db.liveness_probe_timeout }}"
+          volumeMounts:
+          {{- if not .Values.global.core.streaming }}
+          - mountPath: /var/crashagent/cores
+            name: f5-core-store
+            readOnly: false
+          {{- end }}
+          - name: kernel-cores
+            mountPath: {{ .Values.global.core.mountPath | default "/var/crash" }}
+            subPath: {{ .Values.image.name }}-cores
+          - name: conf
+            mountPath: /conf
+            readOnly: false
+          - name: tmp
+            mountPath: /tmp
+            subPath: db
+          - name: var-run-s6
+            mountPath: /var/run/s6
+            subPath: db
+          - name: run
+            mountPath: /run
+            subPath: db
+          - name: volume-log-level
+            mountPath: /logs
+          {{- if .Values.configmap.tls_enabled }}
+          - name: tls-dssm-mds-svr-volume
+            mountPath: /tls/dssm/mds/svr/
+          {{- end }}
+          {{- if contains "disable" .Values.db.persistent_storage }}
+          - name: data-nonpersistent
+            mountPath: /data
+            readOnly: false
+          {{- else }}
+          - name: data
+            mountPath: /data
+            readOnly: false
+          {{- end }}
+          {{- if .Values.db.fluentbit_sidecar.enabled }}
+          - name: f5-log-pipes
+            mountPath: /var/run/f5
+          {{- end }}
+          - name: tls-dssmdb-qkview-grpc-svr-volume
+            mountPath: /tls/dssmdb-qkview/grpc/svr
+            readOnly: true
+          resources:
+            # For handling legacy cases give preference to .Values.resources
+            {{- if .Values.resources }}
+            {{- toYaml .Values.resources | nindent 12 }}
+            {{- else }}
+            {{- toYaml .Values.db.resources | nindent 12 }}
+            {{- end }}
+        - image: "{{ .Values.cert_client_sidecar.image.repository | required ".Values.cert_client_sidecar.image.repository is required." }}/{{ .Values.cert_client_sidecar.image.name }}:{{ .Values.cert_client_sidecar.image.tag }}"
+          name: {{ .Values.cert_client_sidecar.name }}
+          imagePullPolicy: {{ .Values.cert_client_sidecar.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          resources: {{- toYaml .Values.cert_client_sidecar.resources | nindent 12 }}
+          lifecycle:
+            preStop:
+              exec:
+                command: ["/usr/bin/crashagent", "-wait"]
+          ports:
+          - containerPort: {{ .Values.cert_client_sidecar.f5_csm_qkview.grpc_port }}
+            name: qkview-collect
+            protocol: TCP
+          env:
+          - name: MAIN_CONTAINER_NAME
+            value: "f5-dssm-db"
+          - name: CRASHAGENT_SRC_DIR
+            value: {{ .Values.global.core.mountPath | default "/var/crash" | quote }}
+          - name: CRASHAGENT_DEST_DIR
+            value: "/var/crashagent/cores"
+          - name: CRASHAGENT_STREAMING
+            value: {{ .Values.global.core.streaming | quote }}
+          - name: CRASHAGENT_COREMON_ADDR
+            value: {{ .Values.global.core.coremonAddr | default "0.0.0.0:8088" | quote }}
+          - name: CONTAINER_NAME
+            value: {{ .Values.cert_client_sidecar.name | quote }}
+          - name: CONTAINER_IMAGE_VERSION
+            value: {{ .Values.cert_client_sidecar.image.tag | quote }}
+          - name: NAMESPACE
+            valueFrom:
+              fieldRef:
+                fieldPath: metadata.namespace
+          - name: NODE
+            valueFrom:
+              fieldRef:
+                fieldPath: spec.nodeName
+          - name: POD_NAME
+            valueFrom:
+              fieldRef:
+                apiVersion: v1
+                fieldPath: metadata.name
+          {{- if .Values.db.fluentbit_sidecar.enabled }}
+          - name: FLUENTBIT_ENABLED
+            value: "true"
+          {{- end }}
+          - name: QK_GRPC_PORT
+            value: "{{ .Values.cert_client_sidecar.f5_csm_qkview.grpc_port }}"
+          - name: QK_TLS_CA_BUNDLE
+            value: "/tls/qkviewdbcertclient/grpc/svr/ca.crt"
+          - name: QK_TLS_CERT_FILE
+            value: "/tls/qkviewdbcertclient/grpc/svr/tls.crt"
+          - name: QK_TLS_KEY_FILE
+            value: "/tls/qkviewdbcertclient/grpc/svr/tls.key"
+          - name: QK_TLS_CERT_RETRY_WAIT
+            value: "5s"
+          volumeMounts:
+          - name: tmp
+            mountPath: /tmp
+            subPath: cert-client-db
+          - name: var-run-s6
+            mountPath: /var/run/s6
+            subPath: cert-client-db
+          - name: run
+            mountPath: /run
+            subPath: cert-client-db
+          - name: kernel-cores
+            mountPath: {{ .Values.global.core.mountPath | default "/var/crash" }}
+            subPath: {{ .Values.cert_client_sidecar.image.name }}-cores
+          {{- if not .Values.global.core.streaming }}
+          - mountPath: /var/crashagent/cores
+            name: f5-core-store
+            readOnly: false
+          {{- end }}
+          {{- if .Values.configmap.tls_enabled }}
+          - name: tls-dssm-mds-svr-volume
+            mountPath: /tls/dssm/mds/svr/
+            readOnly: true
+          {{- end }}
+          - name: tls-qkviewdbcertclient-grpc-svr-volume
+            mountPath: /tls/qkviewdbcertclient/grpc/svr
+            readOnly: true
+          {{- if .Values.db.fluentbit_sidecar.enabled }}
+          - name: f5-log-pipes
+            mountPath: /var/run/f5
+          {{- end }}
+{{- if .Values.db.fluentbit_sidecar.enabled }}
+        - image: "{{ .Values.db.fluentbit_sidecar.image.repository | required ".Values.db.fluentbit_sidecar.image.repository is required." }}/{{ .Values.db.fluentbit_sidecar.image.name }}:{{ .Values.db.fluentbit_sidecar.image.tag }}"
+          name: {{ .Values.db.fluentbit_sidecar.name }}
+          imagePullPolicy: {{ .Values.db.fluentbit_sidecar.image.pullPolicy }}
+          resources: {{- toYaml .Values.db.fluentbit_sidecar.resources | nindent 12 }}
+          securityContext:
+            {{- toYaml .Values.db.fluentbit_sidecar.securityContext | nindent 12 }}
+          lifecycle:
+            preStop:
+              exec:
+                command: ["/usr/bin/crashagent", "-wait"]
+          stdin: true
+          tty: true
+          ports:
+          - containerPort: {{ .Values.db.fluentbit_sidecar.f5_csm_qkview.grpc_port }}
+            name: qkview-collect
+            protocol: TCP
+          env:
+          - name: CRASHAGENT_SRC_DIR
+            value: {{ .Values.global.core.mountPath | default "/var/crash" | quote }}
+          - name: CRASHAGENT_DEST_DIR
+            value: "/var/crashagent/cores"
+          - name: CRASHAGENT_STREAMING
+            value: {{ .Values.global.core.streaming | quote }}
+          - name: CRASHAGENT_COREMON_ADDR
+            value: {{ .Values.global.core.coremonAddr | default "0.0.0.0:8088" | quote }}
+          - name: CONTAINER_NAME
+            value: {{ .Values.db.fluentbit_sidecar.name | quote }}
+          - name: CONTAINER_IMAGE_VERSION
+            value: {{ .Values.db.fluentbit_sidecar.image.tag | quote }}
+          - name: QK_GRPC_PORT
+            value: "{{ .Values.db.fluentbit_sidecar.f5_csm_qkview.grpc_port }}"
+          - name: QK_TLS_CA_BUNDLE
+            value: "/tls/qkviewdbfluentbit/grpc/svr/ca.crt"
+          - name: QK_TLS_CERT_FILE
+            value: "/tls/qkviewdbfluentbit/grpc/svr/tls.crt"
+          - name: QK_TLS_KEY_FILE
+            value: "/tls/qkviewdbfluentbit/grpc/svr/tls.key"
+          - name: QK_TLS_CERT_RETRY_WAIT
+            value: "5s"
+          - name: NODE
+            valueFrom:
+              fieldRef:
+                fieldPath: spec.nodeName
+          - name: POD_ID
+            valueFrom:
+              fieldRef:
+                fieldPath: metadata.uid
+          - name: POD
+            valueFrom:
+              fieldRef:
+                fieldPath: metadata.name
+          - name: NAMESPACE
+            valueFrom:
+              fieldRef:
+                fieldPath: metadata.namespace
+          volumeMounts:
+          - name: f5-log-pipes
+            mountPath: /var/run/f5
+            readOnly: true
+          - name: tmp
+            mountPath: /tmp
+            subPath: fluentbit-db
+          - name: run
+            mountPath: /run
+            subPath: fluentbit-db
+          - name: kernel-cores
+            mountPath: {{ .Values.global.core.mountPath | default "/var/crash" }}
+            subPath: {{ .Values.db.fluentbit_sidecar.image.name }}-cores
+          {{- if not .Values.global.core.streaming }}
+          - mountPath: /var/crashagent/cores
+            name: f5-core-store
+            readOnly: false
+          {{- end }}
+          - name: {{ include "dssm.fullname" . }}-db-fluentbit-config
+            mountPath: /fluent-bit/etc/
+          {{- if .Values.configmap.tls_enabled }}
+          - name: tls-dssm-mds-svr-volume
+            mountPath: /tls/dssm/mds/svr/
+          {{- end }}
+          {{- if .Values.db.fluentbit_sidecar.fluentbit.tls.enabled }}
+          - name: tls-dssm-fluentbit-clt-volume
+            mountPath: /tls/dssm/fluentbit/clt
+          {{- end }}
+          - name: tls-qkviewdbfluentbit-grpc-svr-volume
+            mountPath: /tls/qkviewdbfluentbit/grpc/svr
+            readOnly: true
+{{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- if eq .Values.db.affinity_type "custom"}}
+      affinity:
+        {{- toYaml .Values.db.affinity | nindent 8 }}      
+      {{- else if eq .Values.db.affinity_type "preferred"}}
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            podAffinityTerm:
+              labelSelector:
+                matchExpressions:
+                - key: app
+                  operator: In
+                  values: 
+                    - {{ include "dssm.fullname" . }}-db
+              topologyKey: "kubernetes.io/hostname"
+      {{- else }}
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+          - labelSelector:
+              matchExpressions:
+              - key: app
+                operator: In
+                values:
+                  - {{ include "dssm.fullname" . }}-db
+            topologyKey: "kubernetes.io/hostname"
+      {{- end }}
+    {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+    {{- end }}
+      volumes:
+        {{- if not .Values.global.core.streaming }}
+        - name: f5-core-store
+          hostPath:
+            path: /home/crash/f5
+        {{- end }}
+        - name: kernel-cores
+          emptyDir: {}
+        - name: conf
+          configMap:
+            name: {{ include "dssm.fullname" . }}
+            defaultMode: 0755
+        - name: tmp
+          emptyDir: {}
+        - name: run
+          emptyDir: {}
+        - name: var-run-s6
+          emptyDir: {}
+        - name: volume-log-level
+          configMap:
+            name: {{ include "dssm.logsConfigName" . }}
+        - name: tls-dssmdb-qkview-grpc-svr-volume
+          secret:
+            secretName: tls-dssmdb-qkview-grpc-svr-secret
+        - name: tls-qkviewdbcertclient-grpc-svr-volume
+          secret:
+            secretName: tls-qkviewdbcertclient-grpc-svr-secret
+        {{- if .Values.configmap.tls_enabled }}
+        - name: tls-dssm-mds-svr-volume
+          secret:
+              secretName: tls-dssm-mds-svr-secret
+        {{- end }}
+        {{- if .Values.db.fluentbit_sidecar.enabled }}
+        - name: f5-log-pipes
+          emptyDir: {}
+        - name: {{ include "dssm.fullname" . }}-db-fluentbit-config
+          configMap:
+            name: {{ include "dssm.fullname" . }}-db-fluentbit-config
+        - name: tls-qkviewdbfluentbit-grpc-svr-volume
+          secret:
+            secretName: tls-qkviewdbfluentbit-grpc-svr-secret
+          {{- if .Values.db.fluentbit_sidecar.fluentbit.tls.enabled }}
+        - name: tls-dssm-fluentbit-clt-volume
+          secret:
+            secretName: tls-dssm-fluentbit-clt-secret
+          {{- end }}
+        {{- end }}
+        {{- if contains "disable" .Values.db.persistent_storage }}
+        - name: data-nonpersistent
+          emptyDir: {}
+        {{- end }}
+{{- if contains "enable" .Values.db.persistent_storage }}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: 
+        - {{ .Values.db.accessMode | quote }}
+        {{- if .Values.db.storage_class_name }}
+        storageClassName: {{ .Values.db.storage_class_name | quote }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ .Values.db.persistent_storage_gb }}Gi
+{{- end }}
+# ---
+# apiVersion: policy/v1
+# kind: PodDisruptionBudget
+# metadata:
+#   name: {{ include "dssm.fullname" . }}-db-pdb
+# spec:
+#   selector:
+#     matchLabels:
+#       app: {{ include "dssm.fullname" . }}-db
+#   minAvailable: {{ .Values.db.pod_disruption_budget.min_available }}

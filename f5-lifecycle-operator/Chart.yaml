@@ -1,0 +1,11 @@
+apiVersion: v2
+appVersion: v2.21.13-0.0.53
+dependencies:
+- condition: crds.enabled
+  name: crds
+  repository: ""
+  version: 0.0.0
+description: An operator for CNEController and related components
+name: f5-lifecycle-operator
+type: application
+version: v2.21.13-0.0.53

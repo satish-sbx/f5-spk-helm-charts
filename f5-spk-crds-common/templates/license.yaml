@@ -1,0 +1,170 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: licenses.k8s.f5net.com
+spec:
+  group: k8s.f5net.com
+  versions:
+    - name: v1
+      served: true
+      # One and only one version must be marked as the storage version.
+      storage: true
+      subresources:
+        status: {}
+      schema:
+        openAPIV3Schema:
+          type: object
+          properties:
+            status:
+              type: object
+              properties:
+                state:
+                  type: string
+                  description: >
+                    Current state of the license as reported by the CPCL state machine.
+                stateDescription:
+                  type: string
+                  description: >
+                    Description of the current license state.
+                detectedEnvironment:
+                  type: string
+                  description: >
+                    The detected environment for this license instance.
+                entitlementType:
+                  type: string
+                  description: >
+                    The type of license entitlement in use (e.g., "paid", "eval").
+                digitalAssetID:
+                  type: string
+                  description: >
+                    The unique identifier of the cluster used for licensing and telemetry purposes.
+                licenseExpiryDate:
+                  type: string
+                  description: >
+                    The expiration date of the license.
+                suggestedAction:
+                  type: string
+                  description: >
+                    Suggested action to resolve the current license error, if any.
+                conditions:
+                  type: array
+                  x-kubernetes-list-type: map
+                  x-kubernetes-list-map-keys:
+                    - type
+                  items:
+                    type: object
+                    required:
+                      - lastTransitionTime
+                      - message
+                      - reason
+                      - status
+                      - type
+                    properties:
+                      lastTransitionTime:
+                        description: latest time when this condition was updated
+                        type: string
+                      message:
+                        description: Message describing status of this custom resource
+                        type: string
+                      observedGeneration:
+                        format: int64
+                        type: integer
+                      reason:
+                        description: reason for the condition status
+                        type: string
+                      status:
+                        description: Status of the current condition
+                        type: string
+                      type:
+                        description: Current status type of this custom resource
+                        type: string
+            spec:
+              type: object
+              required:
+                - jwt
+              description: >
+                Specifies the CNE License configuration fields.
+              x-kubernetes-validations:
+                - rule: "self.operationMode != 'f5licenseproxy' || (has(self.teemCertUrl) && self.teemCertUrl != '' && has(self.teemEntitlementUrl) && self.teemEntitlementUrl != '' && has(self.teemInitialConfigUrl) && self.teemInitialConfigUrl != '' && has(self.licenseProxyServerRootCaPath) && self.licenseProxyServerRootCaPath != '')"
+                  message: teemCertUrl, teemEntitlementUrl, teemInitialConfigUrl, and licenseProxyServerRootCaPath are required when operationMode is 'f5licenseproxy'
+              properties:
+                operationMode:
+                  type: string
+                  enum: ["connected", "disconnected", "f5licenseproxy"]
+                  default: "connected"
+                  description: >
+                    Specifies the license operation mode. In 'connected' mode the CWC reaches out
+                    to F5 licensing servers directly. In 'disconnected' mode the CWC operates without
+                    external connectivity. In 'f5licenseproxy' mode the CWC uses the F5 License Proxy Server.
+                jwt:
+                  type: string
+                  minLength: 1
+                  description: >
+                    Specifies the JWT token used for license activation.
+                jwksConfigMapRef:
+                  type: object
+                  description: >
+                    Optional reference to a ConfigMap containing JWKS (JSON Web Key Set) data used for
+                    JWT signature verification. When omitted, the CWC controller automatically populates
+                    the JWKS based on the JWT type. When provided, the referenced ConfigMap takes
+                    precedence over the auto-generated JWKS.
+                  required:
+                    - name
+                    - key
+                  properties:
+                    name:
+                      type: string
+                      minLength: 1
+                      description: >
+                        Name of the ConfigMap containing the JWKS data.
+                    key:
+                      type: string
+                      minLength: 1
+                      description: >
+                        Key within the ConfigMap that holds the JWKS JSON content.
+                teemCertUrl:
+                  type: string
+                  description: >
+                    Specifies the TEEM or F5 License Proxy Server URL endpoint.
+                teemEntitlementUrl:
+                  type: string
+                  description: >
+                    Specifies the TEEM or F5 License Proxy Server entitlement URL used for license entitlement verification.
+                teemInitialConfigUrl:
+                  type: string
+                  description: >
+                    Specifies the TEEM or F5 License Proxy Server initial configuration URL used for first-time telemetry setup.
+                licenseProxyServerRootCaPath:
+                  type: string
+                  description: >
+                    Specifies the file path to the root CA certificate for the F5 License Proxy Server.
+      additionalPrinterColumns:
+        - name: State
+          type: string
+          jsonPath: .status.state
+        - name: Mode
+          type: string
+          jsonPath: .spec.operationMode
+        - name: Entitlement
+          type: string
+          jsonPath: .status.entitlementType
+        - name: Environment
+          type: string
+          jsonPath: .status.detectedEnvironment
+        - name: Expiry
+          type: string
+          jsonPath: .status.licenseExpiryDate
+        - name: DigitalAssetID
+          type: string
+          jsonPath: .status.digitalAssetID
+        - name: Age
+          type: date
+          jsonPath: .metadata.creationTimestamp
+
+  names:
+    kind: License
+    plural: licenses
+    singular: license
+    shortNames:
+      - lic
+  scope: Namespaced

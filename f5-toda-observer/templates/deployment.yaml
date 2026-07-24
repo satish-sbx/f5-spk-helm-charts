@@ -1,0 +1,355 @@
+{{- $wholeValues := include "wholeValues" . | fromYaml }}
+
+{{- range $wholeValues.topology }}
+---
+apiVersion: apps/v1
+kind: {{ .kind | default "StatefulSet" }}
+metadata:
+  name: {{ .name }}
+  namespace: {{ $wholeValues.release.Namespace }}
+  labels:
+    {{- include "observer.labels" (list . $wholeValues) | nindent 4 }}
+  {{- if $wholeValues.values.extra.annotations }}
+  annotations:
+    {{- range $key, $value := $wholeValues.values.extra.annotations }}
+    {{ $key }}: {{ tpl $value $ | quote }}
+    {{- end }}
+  {{- end }}
+spec:
+  {{- if eq (.kind | default "StatefulSet") "StatefulSet" }}
+  podManagementPolicy: Parallel
+  {{- end }}
+  {{- if .headless }}
+  serviceName: {{ .name }}
+  {{- end }}
+  replicas: {{ .replicas }}
+  revisionHistoryLimit: {{ $wholeValues.values.revisionHistoryLimit }}
+  selector:
+    matchLabels:
+    {{- include "selectorLabels" (list . $wholeValues) | nindent 6 }}
+  template:
+    metadata:
+      annotations:
+        io.observer.targets: '[{"name":"{{ .name }}","group":"observer","servername":"{{ .name }}.{{ $wholeValues.release.Namespace }}","addr":":8088"}]'
+        {{- if $wholeValues.values.extra.podAnnotations }}
+        {{- range $key, $value := $wholeValues.values.extra.podAnnotations }}
+        {{ $key }}: {{ tpl $value $ | quote }}
+        {{- end }}
+        {{- end }}
+      labels:
+        io.observer.scrape: "true"
+      {{- if .mountStats }}
+        io.observer.persistence: "true"
+      {{- end }}
+      {{- include "observer.labels" (list . $wholeValues) | nindent 8 }}
+      {{- include "extraPodLabels" (list . $wholeValues) | nindent 8 }}
+    spec:
+      securityContext:
+        fsGroup: 7053
+      restartPolicy: Always
+      terminationGracePeriodSeconds: 30
+      {{- with $wholeValues.values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- if .serviceAccountName }}
+      serviceAccountName:
+        {{ .serviceAccountName }}
+      {{- end }}
+      {{- if .tolerations }}
+      tolerations:
+        {{- toYaml .tolerations | nindent 8 }}
+      {{- end }}
+      {{- if .affinity }}
+      affinity:
+        {{- toYaml .affinity | nindent 8 }}
+      {{- end }}
+      {{- if .nodeSelector }}
+      nodeSelector:
+        {{- toYaml .nodeSelector | nindent 8 }}
+      {{- end }}
+      containers:
+      - env:
+        - name: TLS_OBSERVER_CERT_FILE
+          value: /etc/observer/certs/tls.crt
+        - name: TLS_OBSERVER_KEY_FILE
+          value: /etc/observer/certs/tls.key
+        - name: TLS_OBSERVER_CA_FILE
+          value: /etc/observer/certs/ca.crt
+        - name: QK_TLS_CA_BUNDLE
+          value: /etc/observer/certs/ca.crt
+        - name: QK_TLS_CERT_FILE
+          value: /etc/observer/certs/tls.crt
+        - name: QK_TLS_KEY_FILE
+          value: /etc/observer/certs/tls.key
+        - name: QK_GRPC_PORT
+          value: "19891"
+        - name: OBSEVER_DNS
+          value: {{ .name }}
+        - name: OBSERVER_LOG_LEVEL
+          value: info
+        - name: OBSERVER_INSIGHTS_LEVEL
+          value : "detailed"
+        - name: CRASHAGENT_SRC_DIR
+          value: {{ $wholeValues.values.global.core.mountPath | default "/var/crash" | quote }}    
+        - name: CRASHAGENT_DEST_DIR
+          value: /var/crashagent/cores
+        - name: CRASHAGENT_STREAMING
+          value: {{ $wholeValues.values.global.core.streaming | quote }}
+        - name: CRASHAGENT_COREMON_ADDR
+          value: {{ $wholeValues.values.global.core.coremonAddr | default "0.0.0.0:8088" | quote }}          
+        - name: CONTAINER_NAME
+          value : {{ .name }}
+        - name: CONTAINER_IMAGE_VERSION
+          value : {{ $wholeValues.values.image.tag }}
+        - name: NAMESPACE
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.namespace          
+        - name: NODE
+          valueFrom:
+            fieldRef:
+              fieldPath: spec.nodeName          
+        - name: POD_NAME
+          valueFrom:
+            fieldRef:
+              apiVersion: v1
+              fieldPath: metadata.name
+        {{- if $wholeValues.values.fluentbit_sidecar.enabled }}
+        - name: FLUENTBIT_ENABLED
+          value: "true"
+        {{- end }}
+        {{- with $wholeValues.values.extra.envs }}
+        {{- . | toYaml | nindent 8 }}
+        {{- end }}
+        {{- with $wholeValues.values.extra.envsFrom }}
+        envFrom:
+        {{- . | toYaml | nindent 8 }}
+        {{- end }}
+        image: "{{ $wholeValues.values.image.repository | required ".Values.image.repository is required." }}/{{ $wholeValues.values.image.name }}:{{ $wholeValues.values.image.tag }}"
+        imagePullPolicy: {{ $wholeValues.values.image.pullPolicy }}
+        lifecycle:
+          preStop:
+            exec:
+              command: ["/usr/bin/crashagent", "-wait"]        
+        name: {{ .name }}
+        ports:
+        - containerPort: 8088
+          name: observer-grpc
+        - containerPort: 19891
+          name: observer-qkview
+        {{- range .ports }}
+        - containerPort: {{ .port }}
+          name: {{ .name }}
+        {{- end }}
+        readinessProbe:
+          exec:
+            command:
+              - "/bin/grpc_health_probe"
+              - "-addr=:8088"
+              - "-tls"
+              - "-tls-ca-cert=$(TLS_OBSERVER_CA_FILE)"
+              - "-tls-client-cert=$(TLS_OBSERVER_CERT_FILE)"
+              - "-tls-client-key=$(TLS_OBSERVER_KEY_FILE)"
+              - "-tls-server-name=$(OBSEVER_DNS)"
+              - "-connect-timeout=4s"
+          initialDelaySeconds: 5
+          failureThreshold: 3
+          periodSeconds: 10
+          timeoutSeconds: 5
+        livenessProbe:
+          exec:
+            command:
+              - "/bin/grpc_health_probe"
+              - "-addr=:8088"
+              - "-tls"
+              - "-tls-ca-cert=$(TLS_OBSERVER_CA_FILE)"
+              - "-tls-client-cert=$(TLS_OBSERVER_CERT_FILE)"
+              - "-tls-client-key=$(TLS_OBSERVER_KEY_FILE)"
+              - "-tls-server-name=$(OBSEVER_DNS)"
+              - "-connect-timeout=4s"
+          initialDelaySeconds: 30
+          failureThreshold: 3
+          periodSeconds: 10
+          timeoutSeconds: 5
+        securityContext:
+          allowPrivilegeEscalation: false
+          privileged: false
+          runAsUser: 7053
+          runAsGroup: 7053
+          readOnlyRootFilesystem: true
+        terminationMessagePath: /dev/termination-log
+        terminationMessagePolicy: File
+        {{- if .resources }}
+        resources:
+          {{- toYaml .resources | nindent 10 }}
+        {{- end }}
+        volumeMounts:
+          - mountPath: /etc/observer/config.yaml
+            name: {{ .name }}-config
+            subPath: config.yaml
+          - mountPath: /etc/observer/certs
+            name: {{.name}}-cert-secret
+          - mountPath: /etc/metrics/config.yaml
+            name: observer-descriptor
+            subPath: config.yaml
+          - name: volume-log-level
+            mountPath: /logs            
+          {{- if .mountStats }}
+          - mountPath: /var/metrics
+            name: stats-pvc
+            subPath: {{ $wholeValues.release.Namespace }}
+          {{- end }}
+          {{- if $wholeValues.values.fluentbit_sidecar.enabled }}
+          - name: f5-log-pipes
+            mountPath: /var/run/f5
+          {{- end }}
+          {{- if not $wholeValues.values.global.core.streaming }}
+          - name: f5-core-store
+            mountPath: /var/crashagent/cores
+            readOnly: false
+          {{- end }}
+          {{- if $wholeValues.values.extra.volumeMounts }}
+          {{- tpl (toYaml $wholeValues.values.extra.volumeMounts) $wholeValues.values | nindent 10 }}
+          {{- end }}
+          - name: shared-dir
+            mountPath: /tmp
+            subPath: observer-tmp
+          - name: shared-dir
+            mountPath: /run
+            subPath: observer-run
+          - name: kernel-cores
+            mountPath: {{ $wholeValues.values.global.core.mountPath | default "/var/crash" }}
+            subPath: {{ .name }}-cores        
+{{- if $wholeValues.values.fluentbit_sidecar.enabled }}
+      - image: "{{ $wholeValues.values.fluentbit_sidecar.image.repository | required ".Values.fluentbit_sidecar.image.repository is required." }}/{{ $wholeValues.values.fluentbit_sidecar.image.name }}:{{ $wholeValues.values.fluentbit_sidecar.image.tag }}"
+        name: {{ $wholeValues.values.fluentbit_sidecar.name }}
+        imagePullPolicy: {{ $wholeValues.values.fluentbit_sidecar.image.pullPolicy }}
+        lifecycle:
+          preStop:
+            exec:
+              command: ["/usr/bin/crashagent", "-wait"]        
+        resources: {{- toYaml $wholeValues.values.fluentbit_sidecar.resources | nindent 10 }}
+        securityContext:
+          allowPrivilegeEscalation: false
+          privileged: false
+          runAsNonRoot: true
+          runAsUser: 7053
+          readOnlyRootFilesystem: true
+        stdin: true
+        tty: true
+        env:
+          - name: NODE
+            valueFrom:
+              fieldRef:
+                fieldPath: spec.nodeName
+          - name: POD_ID
+            valueFrom:
+              fieldRef:
+                fieldPath: metadata.uid
+          - name: POD
+            valueFrom:
+              fieldRef:
+                fieldPath: metadata.name
+          - name: POD_NAME
+            valueFrom:
+              fieldRef:
+                apiVersion: v1
+                fieldPath: metadata.name                
+          - name: NAMESPACE
+            valueFrom:
+              fieldRef:
+                fieldPath: metadata.namespace
+          - name: CONTAINER_NAME
+            value : {{ $wholeValues.values.fluentbit_sidecar.name }}
+          - name: CONTAINER_IMAGE_VERSION
+            value : {{ $wholeValues.values.fluentbit_sidecar.image.tag }}
+          - name: CRASHAGENT_SRC_DIR
+            value: {{ $wholeValues.values.global.core.mountPath | default "/var/crash" | quote }}            
+          - name: CRASHAGENT_DEST_DIR
+            value: /var/crashagent/cores
+          - name: CRASHAGENT_STREAMING
+            value: {{ $wholeValues.values.global.core.streaming | quote }}
+          - name: CRASHAGENT_COREMON_ADDR
+            value: {{ $wholeValues.values.global.core.coremonAddr | default "0.0.0.0:8088" | quote }}
+          - name: QK_TLS_CA_BUNDLE
+            value: /tls/observer/fluentbit/grpc/clt/ca.crt
+          - name: QK_TLS_CERT_FILE
+            value: /tls/observer/fluentbit/grpc/clt/tls.crt
+          - name: QK_TLS_KEY_FILE
+            value: /tls/observer/fluentbit/grpc/clt/tls.key
+        volumeMounts:
+          {{- if not $wholeValues.values.global.core.streaming }}
+          - name: f5-core-store
+            mountPath: /var/crashagent/cores
+            readOnly: false
+          {{- end }}
+          - name: f5-log-pipes
+            mountPath: /var/run/f5
+            readOnly: true
+          - name: {{ $wholeValues.values.image.name }}-fluentbit-config
+            mountPath: /fluent-bit/etc/
+        {{- if $wholeValues.values.fluentbit_sidecar.fluentbit.tls.enabled }}
+          - name: {{.name}}-cert-secret
+            mountPath: /tls/observer/fluentbit/grpc/clt/
+        {{- end }}
+          - name: shared-dir
+            mountPath: /tmp
+            subPath: fluentbit-tmp
+          - name: shared-dir
+            mountPath: /run
+            subPath: fluentbit-run
+          - name: kernel-cores
+            mountPath: {{ $wholeValues.values.global.core.mountPath | default "/var/crash" }}
+            subPath: fluentbit-cores          
+{{- end }}
+      volumes:
+        - configMap:
+            defaultMode: 420
+            name: {{ .name }}-config
+          name: {{ .name }}-config
+        - name: {{.name}}-cert-secret
+          secret:
+            secretName: {{.name}}-cert-secret
+        - name: observer-descriptor
+          configMap:
+            name: observer-descriptor
+        - name: volume-log-level
+          configMap:
+            name: {{ include "observer.logsConfigName" . }}            
+        {{- if and .mountStats (not $wholeValues.values.persistence.enabled) }}
+        - name: stats-pvc
+          emptyDir: {}
+        {{- end }}
+        {{- if $wholeValues.values.extra.volumes }}
+        {{- tpl (toYaml $wholeValues.values.extra.volumes) $wholeValues.values | nindent 8 }}
+        {{- end }}
+        {{- if $wholeValues.values.fluentbit_sidecar.enabled }}
+        - name: f5-log-pipes
+          emptyDir: {}
+        - name: {{ $wholeValues.values.image.name }}-fluentbit-config
+          configMap:
+            name: {{ $wholeValues.values.image.name }}-fluentbit-config
+        {{- end }}
+        {{- if not $wholeValues.values.global.core.streaming }}
+        - name: f5-core-store
+          hostPath:
+            path: /home/crash/f5
+            type: DirectoryOrCreate
+        {{- end }}
+        - name: shared-dir
+          emptyDir: {}
+        - name: kernel-cores
+          emptyDir: {}          
+{{- if and .mountStats $wholeValues.values.persistence.enabled }}
+  volumeClaimTemplates:
+    - metadata:
+        name: stats-pvc
+      spec:
+        accessModes: [ {{ $wholeValues.values.persistence.accessMode | quote }} ]
+        resources:
+          requests:
+            storage: {{ $wholeValues.values.persistence.size | required ".Values.persistence.size is required." | quote }}
+        storageClassName: {{ $wholeValues.values.persistence.storageClassName | default "" | quote }}
+  {{- end }}
+{{- end }}

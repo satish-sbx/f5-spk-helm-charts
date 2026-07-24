@@ -1,0 +1,44 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: f5-toda-scheduler
+data:
+  # Configuration files: scheduler jobs confuguration
+  # ======================================================
+  jobs.yaml: |
+    ## Help
+    # description: Job description
+    # cmd:Command to be scheduled in the job
+    # args: List of arguments to the command [Optional]
+    # schedule: Frequency/Interval for the job to be scheduled
+    # stdout_devnull: Boolean for senting stdout to /dev/null [default: True]
+    # stderr_devnull: Boolean for sending stderr to /dev/null [default: True]
+    #
+    ## Template for writing jobs with or without args
+    ## 1. Command without args, args are optional
+    # - description: "Simple echo command for every 10 secs"
+    #  cmd: echo "Hello"
+    #  schedule: every 10 seconds
+    #  stdout_devnull: False
+    #  stderr_devnull: False
+    ## 2. Command with args
+    #- description: "command with args"
+    #  cmd: ls
+    #  args:
+    #    - -lrt
+    #    - ..
+    #  schedule: every 1 minutes
+    #  stdout_devnull: False
+    #  stderr_devnull: False
+    - description: "Log rotate files every 1 minute"
+      cmd: logrotate
+      args:
+        - -s
+        - /tmp/logstatus
+        - /etc/logrotate.conf
+      schedule: every 1 minutes
+    - description: "Check f5 log folder usage every 1 minute"
+      cmd: python3 /etc/persistence_folder_cleaner.py
+      schedule: every 5 minutes
+      stdout_devnull: False
+      stderr_devnull: False

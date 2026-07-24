@@ -1,0 +1,181 @@
+{{- $fluentdVersion := "notset" -}}
+{{- $nextVersionFile := file.Read ".next-version" -}}
+{{- if $nextVersionFile }}
+  {{- $fluentdVersion = $nextVersionFile | strings.ReplaceAll "+" "-" -}}
+{{- end }}
+
+global:
+  certmgr:
+    external: false
+    ## If using an external cert-manager installation, the issuerRef must be populated with the required fields. Please refer to cert-manager CRD schema.
+    # issuerRef:
+    #   name: cert-issuer
+    #   kind: Issuer
+    #   group: cert-manager.io
+  core:
+    streaming: true
+    mountPath: /var/crash
+    coremonAddr: f5-coremond.f5-utils:8088
+
+# listening port
+port: 54321
+
+# control to send logs to stdout
+stdout: false
+
+# control to send tmm stats to stdout
+stdout_stats: false
+
+replicas: 1
+
+#FlunetD control to write logs to volume. FluentD PersistentVolumeClaim automatically created.
+persistence:
+  enabled: false
+  ## Persistent Volume Storage Class
+  ## If defined, storageClassName: <storageClass>
+  ## If set to "-", storageClassName: "", which disables dynamic provisioning
+  ## If undefined (the default) or set to null, no storageClassName spec is set, choosing the default provisioner.
+  ##
+  storageClass: ""
+  ##
+  accessMode: ReadWriteOnce
+  size: 3Gi
+
+imageCredentials:
+  # dummy secret name
+  name: f5ingress-regsecret
+
+serviceAccount:
+  # Specifies whether a service account should be created
+  create: true
+  # The name of the service account to use.
+  # If not set and create is true, a name is generated using the fullname template
+  name:
+
+image:
+  name: f5-fluentd
+  tag: {{$fluentdVersion}}
+  pullPolicy: Always
+
+nodeSelector: {}
+
+affinity: {}
+ 
+# health check
+livenessProbe:
+  enable: true
+  initialDelaySeconds: 60
+  periodSeconds: 5
+  timeoutSeconds: 16
+  failureThreshold: 3 
+
+resources:
+  # We usually recommend not to specify default resources and to leave this as a conscious
+  # choice for the user. If you do want to specify resources, uncomment the following
+  # lines, adjust them as necessary, and remove the curly braces.
+  limits:
+    cpu: 500m
+    memory: 1Gi
+  requests:
+    cpu: 300m
+    memory: 512Mi
+
+initContainerResources:
+  limits:
+    cpu: 100m
+    memory: 128Mi
+  requests:
+    cpu: 50m
+    memory: 64Mi
+
+serviceIpFamily: ipv4
+
+nameOverride: ""
+fullnameOverride: ""
+
+# Folder Cleaner configuration
+folderCleaner:
+  folderPath: "/var/log/f5/"
+  diskCleanupThreshold: "95.0"
+  diskAlertThreshold: "85.0"
+  logRetentionDays: "30"
+  enableDiskCleanup: "false"
+
+pod:
+  annotations: {}
+
+# logrotate values
+logrotate:
+  size: 10M
+  rotate: 10
+
+# config for https://github.com/rubrikinc/fluent-plugin-throttle
+logThrottle:
+  enabled: false
+  period: 60
+  limit: 60000
+  rate: 1000
+
+system:
+  # Specifies the number of workers.
+  workers: 1
+  # trace, debug, info, warn, error, or fatal
+  logLevel: info
+  # The size limit of the received chunk. If the chunk size is larger than this value, the received chunk is dropped.
+  chunkSizeLimit: 100MB
+  # The warning size limit of the received chunk. If the chunk size is larger than this value, a warning message will be sent.
+  chunkSizeWarnLimit: 1MB
+
+# Configuration of the output kafka plugin to deliver tmmstats to the kafka deployment
+kafkaPlugin:
+  enabled: false
+  # DNS name of the service for the kafka deployment
+  serviceName: kafka
+  # TCP port of the service for the kafka deployment
+  servicePort: 5656
+  # Kafka Topic for tmmstats
+  topic: tmmstats
+
+# Configuration of the input syslog plugin to receive hsl logs from tmm deployment
+syslogInputPlugin:
+  enabled: false
+  flattenExtraData: false
+
+# Configuration of the output out_elasticsearch to deliver logs to elastic search deployment
+elasticSearchPlugin:
+  enabled: false
+  # DNS name of the service for the elastic search deployment
+  serviceName: elasticsearch
+  # TCP Port of the service for the elastic search deployment
+  servicePort: 9200
+  # SSL enabled
+  ssl_enabled: false
+  # User name
+  user: ""
+  # Password
+  password: ""
+  # Scheme
+  scheme: "https"
+  # SSL version
+  ssl_version: TLSv1_2
+  # CA file
+  ca_file: ""
+  with_transporter_log: true
+  logstash_format: true
+  logstash_prefix: "f5-spk"
+
+tls:
+  enabled: false
+  shared_key: f5-toda-shared-key
+  version: TLSv1_2
+  cert_auth: false
+
+robinNetworks: false
+
+cert_manager:
+  enabled: true
+
+env:
+  grpc_port: 19891
+
+platformType: none

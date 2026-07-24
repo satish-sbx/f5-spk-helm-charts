@@ -1,0 +1,165 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: f5-big-gslb-datacenters.k8s.f5net.com
+spec:
+  group: k8s.f5net.com
+  versions:
+    - name: v1
+      served: true
+      storage: true
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - name: Ready
+          jsonPath: .status.conditions[?(@.type=="Programmed")].status
+          type: string
+          description: Current status of this custom resource
+        - name: Message
+          jsonPath: .status.conditions[?(@.type=="Programmed")].message
+          type: string
+          description: Message describing status of this custom resource
+        - name: Age
+          jsonPath: .metadata.creationTimestamp
+          type: date
+          description: Age of this custom resource
+      schema:
+        openAPIV3Schema:
+          type: object
+          required:
+            - spec
+          properties:
+            status:
+              type: object
+              properties:
+                conditions:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      type:
+                        description: Current status of this custom resource
+                        type: string
+                      status:
+                        description: Status of the current condition
+                        type: string
+                      observedGeneration:
+                        type: integer
+                        format: int32
+                        default: 0
+                      reason:
+                        description: reason for the condition status
+                        type: string
+                      message:
+                        description: Message describing status of this custom resource
+                        type: string
+                      lastTransitionTime:
+                        description: latest time when this condition was updated
+                        type: string
+                currentStatus:
+                  description: DEPRECATED Current status of this custom resource
+                  type: string
+                  enum: [DEPLOYING, WAITING, SUCCESS, FAILED]
+                message:
+                  description: DEPRECATED Message describing status of this custom resource
+                  type: string
+                generationId:
+                  description: DEPRECATED
+                  type: integer
+                  format: int32
+                  default: 0
+            spec:
+              type: object
+              default: {}
+              description: >
+                Defines the CRD configuration. If set to `spec: {}`, default behavior is applied.
+                Child resources can override these defaults. For example, a Virtual Server will use the GSLB Server's
+                monitor unless a custom one is specified, and a GSLB Pool's member will inherit the Virtual Server's monitor
+                unless explicitly overridden.
+              properties:
+                location:
+                  type: string
+                  default: ""
+                  pattern: ".*"
+                  minLength: 0
+                  maxLength: 255
+                  description: >
+                    Specifies the location of the GSLB Datacenter. This can be any abstract, logical, or
+                    physical location for user reference.
+                contact:
+                  type: string
+                  pattern: ".*"
+                  default: ""
+                  minLength: 0
+                  maxLength: 255
+                  description: >
+                    Specifies the name of the administrator or department that
+                    manages the GSLB Datacenter.
+                enabled:
+                  type: boolean
+                  default: true
+                  enum: [true, false]
+                  description: >
+                    Specifies whether the GSLB Datacenter and its resources are available for load balancing.
+                prober:
+                  type: object
+                  default: {}
+                  description: >
+                    Specifies the preferred and fallback Prober selection methods for this GSLB Datacenter.
+                  properties:
+                    preference:
+                      type: object
+                      default: {}
+                      description: >
+                        Specifies the preferred Prober selection mode to use in this GSLB Datacenter.
+                      properties:
+                        mode:
+                          type: string
+                          enum: [inside-datacenter, outside-datacenter, specific-prober-pool]
+                          default: inside-datacenter
+                          minLength: 0
+                          maxLength: 255
+                          description: >
+                            Specifies the type of Prober to use for monitoring GSLB Servers in the GSLB Datacenter.
+                            The specified mode must be mutually exclusive between 'fallback' and 'preference'.
+                        pool:
+                          type: string
+                          default: ""
+                          pattern: ".*"
+                          minLength: 0
+                          maxLength: 255
+                          description: >
+                            Specifies the name of the GSLB Prober Pool used when 'specific-prober-pool' is selected for the preferred Prober.
+                    fallback:
+                      type: object
+                      default: {}
+                      description: >
+                        Specifies the Prober mode and GSLB Prober Pool for this GSLB Datacenter to use when the preferred mode fails
+                        to select a Prober.
+                      properties:
+                        mode:
+                          type: string
+                          enum: [any-available, inside-datacenter, outside-datacenter, none, specific-prober-pool]
+                          default: any-available
+                          minLength: 0
+                          maxLength: 255
+                          description: >
+                            Specifies the type of Prober to use for monitoring GSLB Servers in the GSLB Datacenter when
+                            the preferred type is not available.
+                            The specified mode must be mutually exclusive between 'fallback' and 'preference'.
+                        pool:
+                          type: string
+                          default: ""
+                          pattern: ".*"
+                          minLength: 0
+                          maxLength: 255
+                          description: >
+                            Specifies the name of the GSLB Prober Pool used when 'specific-prober-pool' is selected for the fallback Prober.
+
+  names:
+    kind: F5BigGslbDatacenter
+    plural: f5-big-gslb-datacenters
+    singular: f5-big-gslb-datacenter
+    shortNames:
+      - gslbdc
+  scope: Namespaced

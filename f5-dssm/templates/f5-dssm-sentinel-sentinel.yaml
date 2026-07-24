@@ -1,0 +1,468 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "dssm.fullname" . }}-sentinel
+  labels:
+    {{- include "dssm.labels" . | nindent 4 }}
+  {{- if .Values.sentinel.annotations }}
+  annotations:
+    {{- toYaml .Values.sentinel.annotations | nindent 8 }}
+  {{- end }}
+spec:
+  serviceName: {{ include "dssm.fullname" . }}-sentinel
+  {{- if .Values.interClusterDssm.enabled }}
+  replicas: {{ .Values.interClusterDssm.replicaCount | default 1  }}
+  {{- else if .Values.clustering.enabled }}
+  replicas: 0
+  {{- else }}
+  replicas: {{ .Values.replicaCount }}
+  {{- end }}
+  selector:
+    matchLabels:
+      app: {{ include "dssm.fullname" . }}-sentinel
+  template:
+    metadata:
+      labels:
+        app: {{ include "dssm.fullname" . }}-sentinel
+    spec:
+    {{- with .Values.imageCredentials }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+    {{- end }}
+      serviceAccountName: {{ include "dssm.serviceAccountName" . }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: {{ .Chart.Name }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          image: "{{ .Values.image.repository | required ".Values.image.repository is required." }}/{{ .Values.image.name }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+          - name: sentinel
+            containerPort: {{ .Values.service.sentinel_port }}
+            protocol: TCP
+          - name: grpc-port
+            containerPort: {{ .Values.service.grpc_port }}
+            protocol: TCP
+          {{- if not .Values.interClusterDssm.enabled }}
+          startupProbe:
+            exec:
+              command:
+              - bash
+              - /conf/sentinel_startup_probe.sh
+            initialDelaySeconds: {{ .Values.sentinel.startup_delay }}
+            periodSeconds: {{ .Values.sentinel.startup_probe_freq }}
+            failureThreshold: {{ .Values.sentinel.startup_threshold }}
+            timeoutSeconds: {{ .Values.sentinel.startup_probe_timeout }}
+          {{- end }}
+          livenessProbe:
+            exec:
+              command:
+              - bash
+              - /conf/sentinel_liveness_probe.sh
+            initialDelaySeconds: {{ .Values.sentinel.liveness_delay }}
+            periodSeconds: {{ .Values.sentinel.liveness_probe_freq }}
+            failureThreshold: {{ .Values.sentinel.liveness_threshod }}
+            timeoutSeconds: {{ .Values.sentinel.liveness_probe_timeout }}
+          {{- if not .Values.interClusterDssm.enabled }}
+          readinessProbe:
+            exec:
+              command:
+              - bash
+              - /conf/sentinel_readiness_probe.sh
+            initialDelaySeconds: {{ .Values.sentinel.readiness_delay }}
+            periodSeconds: {{ .Values.sentinel.readiness_probe_freq }}
+            failureThreshold: {{ .Values.sentinel.readiness_threshold }}
+            timeoutSeconds: {{ .Values.sentinel.readiness_probe_timeout }}
+          {{- end }}
+          command:
+            - "/bin/bash"
+            - "-c"
+            - "/usr/local/bin/f5s6-init"
+          lifecycle:
+            preStop:
+              exec:
+                command: ["/usr/bin/crashagent", "-wait"]
+          env:
+          - name: POD_IP
+            valueFrom:
+              fieldRef:
+                fieldPath: status.podIP
+          - name: IS_SENTINEL_POD
+            value: "true"
+          {{- if not .Values.configmap.tls_enabled }}
+          - name: TLS_DISABLED
+            value: "true"
+          {{- end }}
+          {{- if .Values.interClusterDssm.enabled }}
+          - name: INTER_CLUSTER_DSSM_ENABLED
+            value: "true"
+          - name: FULLNAME
+            value: {{ include "dssm.fullname" . }}
+          - name: SENTINEL_PORT
+            value: "{{ .Values.service.sentinel_port }}"
+          - name: SENTINEL_GROUP
+            value: "{{ .Values.configmap.sentinel_group }}"
+          - name: DOWN_AFTER_MS
+            value: "{{ .Values.configmap.down_after_milli_second }}"
+          - name: FAILOVER_MS
+            value: "{{ .Values.configmap.failover_milli_second }}"
+          - name: SENTINEL_FLUENTBIT_ENABLED
+            value: "{{ .Values.sentinel.fluentbit_sidecar.enabled }}"
+          - name: INTER_CLUSTER_DSSM_PORT_DB
+            value: {{ .Values.interClusterDssm.port_db | default "43532" | quote }}
+          - name: INTER_CLUSTER_DSSM_PORT_SENTINEL
+            value: {{ .Values.interClusterDssm.port_sentinel | default "43533" | quote }}
+          {{- end }}
+          - name: CRASHAGENT_SRC_DIR
+            value: {{ .Values.global.core.mountPath | default "/var/crash" | quote }}
+          - name: CRASHAGENT_DEST_DIR
+            value: "/var/crashagent/cores"
+          - name: CRASHAGENT_STREAMING
+            value: {{ .Values.global.core.streaming | quote }}
+          - name: CRASHAGENT_COREMON_ADDR
+            value: {{ .Values.global.core.coremonAddr | default "0.0.0.0:8088" | quote }}
+          - name: CONTAINER_NAME
+            value: {{ .Chart.Name | quote }}
+          - name: CONTAINER_IMAGE_VERSION
+            value: {{ .Values.image.tag | quote }}
+          - name: NAMESPACE
+            valueFrom:
+              fieldRef:
+                fieldPath: metadata.namespace
+          - name: K8S_DEPLOYMENT_NAMESPACE
+            valueFrom:
+              fieldRef:
+                fieldPath: metadata.namespace
+          - name: NODE
+            valueFrom:
+              fieldRef:
+                fieldPath: spec.nodeName
+          - name: POD_NAME
+            valueFrom:
+              fieldRef:
+                apiVersion: v1
+                fieldPath: metadata.name
+          - name: QK_GRPC_PORT
+            value: "{{ .Values.service.grpc_port }}"
+          - name: QK_TLS_CA_BUNDLE
+            value: "/tls/dssmsentinel-qkview/grpc/svr/ca.crt"
+          - name: QK_TLS_CERT_FILE
+            value: "/tls/dssmsentinel-qkview/grpc/svr/tls.crt"
+          - name: QK_TLS_KEY_FILE
+            value: "/tls/dssmsentinel-qkview/grpc/svr/tls.key"
+          - name: QK_TLS_CERT_RETRY_WAIT
+            value: "5s"
+          - name: REDIS_PORT
+            value: "{{ .Values.service.sentinel_port }}"
+          volumeMounts:
+          {{- if not .Values.global.core.streaming }}
+          - mountPath: /var/crashagent/cores
+            name: f5-core-store
+            readOnly: false
+          {{- end }}
+          - name: kernel-cores
+            mountPath: {{ .Values.global.core.mountPath | default "/var/crash" }}
+            subPath: {{ .Values.image.name }}-cores
+          - name: conf
+            mountPath: /conf
+            readOnly: false
+          - name: tmp
+            mountPath: /tmp
+            subPath: sentinel
+          - name: run
+            mountPath: /run
+            subPath: sentinel
+          - name: var-run-s6
+            mountPath: /var/run/s6
+            subPath: sentinel
+          - name: data
+            mountPath: /data
+            subPath: sentinel
+          - name: volume-log-level
+            mountPath: /logs
+          {{- if .Values.configmap.tls_enabled }}
+          - name: tls-sentinel-mds-svr-volume
+            mountPath: /tls/sentinel/mds/svr/
+            readOnly: true
+          {{- end }}
+          {{- if .Values.sentinel.fluentbit_sidecar.enabled }}
+          - name: f5-log-pipes
+            mountPath: /var/run/f5
+          {{- end }}
+          - name: tls-dssmsentinel-qkview-grpc-svr-volume
+            mountPath: /tls/dssmsentinel-qkview/grpc/svr
+            readOnly: true
+          resources:
+            # For handling legacy cases give preference to .Values.resources
+            {{- if .Values.resources }}
+            {{- toYaml .Values.resources | nindent 12 }}
+            {{- else }}
+            {{- toYaml .Values.sentinel.resources | nindent 12 }}
+            {{- end }}
+        - image: "{{ .Values.cert_client_sidecar.image.repository | required ".Values.cert_client_sidecar.image.repository is required." }}/{{ .Values.cert_client_sidecar.image.name }}:{{ .Values.cert_client_sidecar.image.tag }}"
+          name: {{ .Values.cert_client_sidecar.name }}
+          imagePullPolicy: {{ .Values.cert_client_sidecar.image.pullPolicy }}
+          resources: {{- toYaml .Values.cert_client_sidecar.resources | nindent 12 }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          lifecycle:
+            preStop:
+              exec:
+                command: ["/usr/bin/crashagent", "-wait"]
+          ports:
+          - containerPort: {{ .Values.cert_client_sidecar.f5_csm_qkview.grpc_port }}
+            name: qkview-collect
+            protocol: TCP
+          env:
+          - name: MAIN_CONTAINER_NAME
+            value: "f5-dssm-sentinel"
+          - name: CRASHAGENT_SRC_DIR
+            value: {{ .Values.global.core.mountPath | default "/var/crash" | quote }}
+          - name: CRASHAGENT_DEST_DIR
+            value: "/var/crashagent/cores"
+          - name: CRASHAGENT_STREAMING
+            value: {{ .Values.global.core.streaming | quote }}
+          - name: CRASHAGENT_COREMON_ADDR
+            value: {{ .Values.global.core.coremonAddr | default "0.0.0.0:8088" | quote }}
+          - name: CONTAINER_NAME
+            value: {{ .Values.cert_client_sidecar.name | quote }}
+          - name: CONTAINER_IMAGE_VERSION
+            value: {{ .Values.cert_client_sidecar.image.tag | quote }}
+          - name: NAMESPACE
+            valueFrom:
+              fieldRef:
+                fieldPath: metadata.namespace
+          - name: NODE
+            valueFrom:
+              fieldRef:
+                fieldPath: spec.nodeName
+          - name: POD_NAME
+            valueFrom:
+              fieldRef:
+                apiVersion: v1
+                fieldPath: metadata.name
+          {{- if .Values.sentinel.fluentbit_sidecar.enabled }}
+          - name: FLUENTBIT_ENABLED
+            value: "true"
+          {{- end }}
+          - name: QK_GRPC_PORT
+            value: "{{ .Values.cert_client_sidecar.f5_csm_qkview.grpc_port }}"
+          - name: QK_TLS_CA_BUNDLE
+            value: "/tls/qkviewsentinelcertclient/grpc/svr/ca.crt"
+          - name: QK_TLS_CERT_FILE
+            value: "/tls/qkviewsentinelcertclient/grpc/svr/tls.crt"
+          - name: QK_TLS_KEY_FILE
+            value: "/tls/qkviewsentinelcertclient/grpc/svr/tls.key"
+          - name: QK_TLS_CERT_RETRY_WAIT
+            value: "5s"
+          volumeMounts:
+          - name: tmp
+            mountPath: /tmp
+            subPath: cert-client-sentinel
+          - name: var-run-s6
+            mountPath: /var/run/s6
+            subPath: cert-client-sentinel
+          - name: run
+            mountPath: /run
+            subPath: cert-client-sentinel
+          - name: kernel-cores
+            mountPath: {{ .Values.global.core.mountPath | default "/var/crash" }}
+            subPath: {{ .Values.cert_client_sidecar.image.name }}-cores
+          {{- if not .Values.global.core.streaming }}
+          - mountPath: /var/crashagent/cores
+            name: f5-core-store
+            readOnly: false
+          {{- end }}
+          {{- if .Values.configmap.tls_enabled }}
+          - name: tls-sentinel-mds-svr-volume
+            mountPath: /tls/sentinel/mds/svr/
+            readOnly: true
+          {{- end }}
+          - name: tls-qkviewsentinelcertclient-grpc-svr-volume
+            mountPath: /tls/qkviewsentinelcertclient/grpc/svr
+            readOnly: true
+          {{- if .Values.sentinel.fluentbit_sidecar.enabled }}
+          - name: f5-log-pipes
+            mountPath: /var/run/f5
+          {{- end }}
+{{- if .Values.sentinel.fluentbit_sidecar.enabled }}
+        - image: "{{ .Values.sentinel.fluentbit_sidecar.image.repository | required ".Values.sentinel.fluentbit_sidecar.image.repository is required." }}/{{ .Values.sentinel.fluentbit_sidecar.image.name }}:{{ .Values.sentinel.fluentbit_sidecar.image.tag }}"
+          name: {{ .Values.sentinel.fluentbit_sidecar.name }}
+          imagePullPolicy: {{ .Values.sentinel.fluentbit_sidecar.image.pullPolicy }}
+          resources: {{- toYaml .Values.sentinel.fluentbit_sidecar.resources | nindent 12 }}
+          securityContext:
+            {{- toYaml .Values.sentinel.fluentbit_sidecar.securityContext | nindent 12 }}
+          lifecycle:
+            preStop:
+              exec:
+                command: ["/usr/bin/crashagent", "-wait"]
+          stdin: true
+          tty: true
+          ports:
+          - containerPort: {{ .Values.sentinel.fluentbit_sidecar.f5_csm_qkview.grpc_port }}
+            name: qkview-collect
+            protocol: TCP
+          env:
+          - name: CRASHAGENT_SRC_DIR
+            value: {{ .Values.global.core.mountPath | default "/var/crash" | quote }}
+          - name: CRASHAGENT_DEST_DIR
+            value: "/var/crashagent/cores"
+          - name: CRASHAGENT_STREAMING
+            value: {{ .Values.global.core.streaming | quote }}
+          - name: CRASHAGENT_COREMON_ADDR
+            value: {{ .Values.global.core.coremonAddr | default "0.0.0.0:8088" | quote }}
+          - name: CONTAINER_NAME
+            value: {{ .Values.sentinel.fluentbit_sidecar.name | quote }}
+          - name: CONTAINER_IMAGE_VERSION
+            value: {{ .Values.sentinel.fluentbit_sidecar.image.tag | quote }}
+          - name: QK_GRPC_PORT
+            value: "{{ .Values.sentinel.fluentbit_sidecar.f5_csm_qkview.grpc_port }}"
+          - name: QK_TLS_CA_BUNDLE
+            value: "/tls/qkviewsentinelfluentbit/grpc/svr/ca.crt"
+          - name: QK_TLS_CERT_FILE
+            value: "/tls/qkviewsentinelfluentbit/grpc/svr/tls.crt"
+          - name: QK_TLS_KEY_FILE
+            value: "/tls/qkviewsentinelfluentbit/grpc/svr/tls.key"
+          - name: QK_TLS_CERT_RETRY_WAIT
+            value: "5s"
+          - name: NODE
+            valueFrom:
+              fieldRef:
+                fieldPath: spec.nodeName
+          - name: POD_ID
+            valueFrom:
+              fieldRef:
+                fieldPath: metadata.uid
+          - name: POD
+            valueFrom:
+              fieldRef:
+                fieldPath: metadata.name
+          - name: NAMESPACE
+            valueFrom:
+              fieldRef:
+                fieldPath: metadata.namespace
+          volumeMounts:
+          - name: tmp
+            mountPath: /tmp
+            subPath: fluentbit-sentinel
+          - name: run
+            mountPath: /run
+            subPath: fluentbit-sentinel
+          - name: kernel-cores
+            mountPath: {{ .Values.global.core.mountPath | default "/var/crash" }}
+            subPath: {{ .Values.sentinel.fluentbit_sidecar.image.name }}-cores
+          {{- if not .Values.global.core.streaming }}
+          - mountPath: /var/crashagent/cores
+            name: f5-core-store
+            readOnly: false
+          {{- end }}
+          - name: f5-log-pipes
+            mountPath: /var/run/f5
+            readOnly: true
+          - name: {{ include "dssm.fullname" . }}-sentinel-fluentbit-config
+            mountPath: /fluent-bit/etc/
+          - name: tls-qkviewsentinelfluentbit-grpc-svr-volume
+            mountPath: /tls/qkviewsentinelfluentbit/grpc/svr
+            readOnly: true
+          {{- if .Values.db.fluentbit_sidecar.fluentbit.tls.enabled }}
+          - name: tls-dssm-fluentbit-clt-volume
+            mountPath: /tls/dssm/fluentbit/clt
+          {{- end }}
+{{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- if eq .Values.sentinel.affinity_type "custom" }}
+      affinity:
+        {{- toYaml .Values.sentinel.affinity | nindent 8 }}      
+      {{- else if eq .Values.sentinel.affinity_type "preferred" }}
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            podAffinityTerm:
+              labelSelector:
+                matchExpressions:
+                - key: app
+                  operator: In
+                  values: 
+                    - {{ include "dssm.fullname" . }}-sentinel
+              topologyKey: "kubernetes.io/hostname"
+      {{- else }}
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+          - labelSelector:
+              matchExpressions:
+              - key: app
+                operator: In
+                values:
+                  - {{ include "dssm.fullname" . }}-sentinel
+            topologyKey: "kubernetes.io/hostname"
+      {{- end }}
+    {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+    {{- end }}
+      volumes:
+        {{- if not .Values.global.core.streaming }}
+        - name: f5-core-store
+          hostPath:
+            path: /home/crash/f5
+        {{- end }}
+        - name: kernel-cores
+          emptyDir: {}
+        - name: conf
+          configMap:
+            name: {{ include "dssm.fullname" . }}
+            defaultMode: 0755
+        - name: tmp
+          emptyDir: {}
+        - name: run
+          emptyDir: {}
+        - name: var-run-s6
+          emptyDir: {}
+        - name: data
+          emptyDir: {}
+        - name: volume-log-level
+          configMap:
+            name: {{ include "dssm.logsConfigName" . }}
+        - name: tls-dssmsentinel-qkview-grpc-svr-volume
+          secret:
+            secretName: tls-dssmsentinel-qkview-grpc-svr-secret
+        {{- if .Values.configmap.tls_enabled }}
+        - name: tls-sentinel-mds-svr-volume
+          secret:
+              secretName: tls-sentinel-mds-svr-secret
+        {{- end }}
+        - name: tls-qkviewsentinelcertclient-grpc-svr-volume
+          secret:
+            secretName: tls-qkviewsentinelcertclient-grpc-svr-secret
+        {{- if .Values.sentinel.fluentbit_sidecar.enabled }}
+        - name: f5-log-pipes
+          emptyDir: {}
+        - name: {{ include "dssm.fullname" . }}-sentinel-fluentbit-config
+          configMap:
+            name: {{ include "dssm.fullname" . }}-sentinel-fluentbit-config
+        - name: tls-qkviewsentinelfluentbit-grpc-svr-volume
+          secret:
+            secretName: tls-qkviewsentinelfluentbit-grpc-svr-secret
+          {{- if .Values.db.fluentbit_sidecar.fluentbit.tls.enabled }}
+        - name: tls-dssm-fluentbit-clt-volume
+          secret:
+            secretName: tls-dssm-fluentbit-clt-secret
+          {{- end }}
+        {{- end }}
+# ---
+# apiVersion: policy/v1
+# kind: PodDisruptionBudget
+# metadata:
+#   name: {{ include "dssm.fullname" . }}-sentinel-pdb
+# spec:
+#   selector:
+#     matchLabels:
+#       app: {{ include "dssm.fullname" . }}-sentinel
+#   minAvailable: {{ .Values.sentinel.pod_disruption_budget.min_available }}

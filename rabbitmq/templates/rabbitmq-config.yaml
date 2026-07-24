@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: rabbitmq-config
+data:
+  enabled_plugins: |
+    [rabbitmq-auth-mechanism-ssl].
+  rabbitmq.conf: |-
+    auth_mechanisms.1 = EXTERNAL
+    listeners.tcp = none
+    ssl_cert_login_from = common_name
+    listeners.ssl.default = 5671
+    ssl_options.cacertfile = /tls/rabbit/amqp/svr/ca.crt
+    ssl_options.certfile = /tls/rabbit/amqp/svr/tls.crt
+    ssl_options.keyfile = /tls/rabbit/amqp/svr/tls.key
+    ssl_options.verify = verify_peer
+    ssl_options.fail_if_no_peer_cert = true
+    

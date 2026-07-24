@@ -1,0 +1,126 @@
+suite: Test fluentbit
+
+templates:
+  - templates/deployment.yaml
+
+documentSelector:
+  path: metadata.name
+  value: f5-coremond
+
+tests:
+  - it: "shouldn't render fluentbit when disabled"
+    set:
+      image:
+        name: fluentbit-disabled
+      fluentbit_sidecar:
+        enabled: false
+    asserts:
+      - notExists:
+          path: spec.template.spec.containers[?(@.name=='fluentbit')]
+      - notExists:
+          path: spec.template.spec.containers[?(@.name=='fluentbit-disabled')].volumeMounts[?(@.name=='f5-log-pipes')]
+      - notExists:
+          path: spec.template.spec.volumes[?(@.name=='f5-log-pipes')]
+      - notExists:
+          path: spec.template.spec.volumes[?(@.name=='f5-coremond-fluentbit-configs')]
+
+  - it: "should render fluentbit when enabled"
+    set:
+      global:
+        core:
+          mountPath: /var/test/cores
+      platformType: robin
+      image:
+        name: fb-enabled
+      fluentbit_sidecar:
+        name: fb
+        securityContext:
+          allowPrivilegeEscalation: true
+        fluentbit:
+          tls:
+            enabled: true
+        resources:
+          limits:
+            cpu: "0.1"
+            memory: "500Mi"
+          requests:
+            cpu: "0.2"
+            memory: "200Mi"
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[?(@.name=='fb-enabled')].volumeMounts[?(@.name=='f5-log-pipes')].mountPath
+          value: "/var/log/f5"
+      - equal:
+          path: spec.template.spec.containers[?(@.name=='fb-enabled')].env[?(@.name=='FLUENTBIT_ENABLED')].value
+          value: "true"
+      - equal:
+          path: spec.template.spec.containers[?(@.name=='fb')].resources
+          value:
+            limits:
+              cpu: "0.1"
+              memory: "500Mi"
+            requests:
+              cpu: "0.2"
+              memory: "200Mi"
+      - equal:
+          path: spec.template.spec.containers[?(@.name=='fb')].securityContext.privileged
+          value: false
+      - equal:
+          path: spec.template.spec.containers[?(@.name=='fb')].securityContext.allowPrivilegeEscalation
+          value: false
+      - equal:
+          path: spec.template.spec.containers[?(@.name=='fb')].securityContext.runAsNonRoot
+          value: true
+      - equal:
+          path: spec.template.spec.containers[?(@.name=='fb')].securityContext.readOnlyRootFilesystem
+          value: true
+      - equal:
+          path: spec.template.spec.containers[?(@.name=='fb')].volumeMounts[?(@.name=='kernel-cores')].mountPath
+          value: "/var/test/cores"
+      - equal:
+          path: spec.template.spec.containers[?(@.name=='fb')].volumeMounts[?(@.name=='kernel-cores')].mountPath
+          value: "/var/test/cores"          
+      - equal:
+          path: spec.template.spec.containers[?(@.name=='fb')].volumeMounts[?(@.name=='kernel-cores')].subPath
+          value: "fluentbit"
+      - equal:
+          path: spec.template.spec.containers[?(@.name=='fb')].volumeMounts[?(@.name=='tls-fb-enabled-grpc-svr-volume')].mountPath
+          value: "/tls/coremond/fluentbit/clt/"
+      - equal:
+          path: spec.template.spec.volumes[?(@.name=='f5-log-pipes')].emptyDir
+          value: {}
+      - equal:
+          path: spec.template.spec.volumes[?(@.name=='f5-coremond-fluentbit-config')].configMap
+          value:
+            name: f5-coremond-fluentbit-config
+
+
+  - it: "should have the required mounts"
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[?(@.name=='fluentbit')].volumeMounts
+          any: true
+          content:
+            mountPath: /tmp
+      - contains:
+          path: spec.template.spec.containers[?(@.name=='fluentbit')].volumeMounts
+          any: true
+          content:
+            mountPath: /run
+
+  - it: "should use fullnameOverride for fluentbit config map related names"
+    set:
+      fullnameOverride: customcoremon
+      fluentbit_sidecar:
+        enabled: true
+    asserts:
+      - equal:
+          path: spec.template.spec.volumes[?(@.name=='customcoremon-fluentbit-config')].configMap.name
+          value: customcoremon-fluentbit-config
+      - equal:
+          path: spec.template.spec.volumes[?(@.name=='customcoremon-fluentbit-config')].configMap
+          value:
+            name: customcoremon-fluentbit-config
+      - equal:
+          path: spec.template.spec.containers[?(@.name=='fluentbit')].volumeMounts[?(@.name=='customcoremon-fluentbit-config')].mountPath
+          value: /fluent-bit/etc/

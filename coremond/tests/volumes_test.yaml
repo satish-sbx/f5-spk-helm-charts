@@ -1,0 +1,95 @@
+suite: Test custom volumes and volumeMounts
+
+templates:
+  - templates/deployment.yaml
+
+documentSelector:
+  path: metadata.name
+  value: f5-coremond
+
+set:
+  volumes:
+  - name: foo
+    secret:
+      secretName: mysecret
+      optional: false
+  - name: bar
+    configMap:
+      name: myconfigmap
+      optional: true
+  - name: tmp-data
+    emptyDir: {}
+  - name: logs
+    hostPath:
+      path: /var/log/my-application
+      type: DirectoryOrCreate
+
+  volumeMounts:
+  - name: foo
+    mountPath: "/etc/foo"
+    readOnly: true
+  - name: bar
+    mountPath: "/etc/config"
+    readOnly: true
+  - name: tmp-data
+    mountPath: "/tmp"
+  - name: logs
+    mountPath: "/var/log/my-application"
+
+tests:
+  - it: "should render a secret volume named foo"
+    asserts:
+      - equal:
+          path: "spec.template.spec.volumes[?(@.name=='foo')].secret.secretName"
+          value: "mysecret"
+      - equal:
+          path: "spec.template.spec.volumes[?(@.name=='foo')].secret.optional"
+          value: false
+
+  - it: "should render a configMap volume named bar"
+    asserts:
+      - equal:
+          path: "spec.template.spec.volumes[?(@.name=='bar')].configMap.name"
+          value: "myconfigmap"
+      - equal:
+          path: "spec.template.spec.volumes[?(@.name=='bar')].configMap.optional"
+          value: true
+
+  - it: "should render a hostPath volume named logs"
+    asserts:
+      - equal:
+          path: "spec.template.spec.volumes[?(@.name=='logs')].hostPath.path"
+          value: "/var/log/my-application"
+      - equal:
+          path: "spec.template.spec.volumes[?(@.name=='logs')].hostPath.type"
+          value: "DirectoryOrCreate"
+
+  - it: "should render volumeMount for secret foo"
+    asserts:
+      - equal:
+          path: "spec.template.spec.containers[0].volumeMounts[?(@.name=='foo')].mountPath"
+          value: "/etc/foo"
+      - equal:
+          path: "spec.template.spec.containers[0].volumeMounts[?(@.name=='foo')].readOnly"
+          value: true
+
+  - it: "should render volumeMount for configMap bar"
+    asserts:
+      - equal:
+          path: "spec.template.spec.containers[0].volumeMounts[?(@.name=='bar')].mountPath"
+          value: "/etc/config"
+      - equal:
+          path: "spec.template.spec.containers[0].volumeMounts[?(@.name=='bar')].readOnly"
+          value: true
+
+  - it: "should render volumeMount for emptyDir tmp-data"
+    asserts:
+      - equal:
+          path: "spec.template.spec.containers[0].volumeMounts[?(@.name=='tmp-data')].mountPath"
+          value: "/tmp"
+
+  - it: "should render volumeMount for hostPath logs"
+    asserts:
+      - equal:
+          path: "spec.template.spec.containers[0].volumeMounts[?(@.name=='logs')].mountPath"
+          value: "/var/log/my-application"

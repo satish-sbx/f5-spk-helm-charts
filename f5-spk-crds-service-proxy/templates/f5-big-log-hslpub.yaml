@@ -1,0 +1,521 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: "CustomResourceDefinition"
+metadata:
+  name: f5-big-log-hslpubs.k8s.f5net.com
+  annotations:
+    {{- if .Values.global.certmgr.external }}
+    cert-manager.io/inject-ca-from: "{{ .Values.conversion.namespace }}/tls-crdconversion-webhook-svr"
+    {{- else }}
+    cm.f5co.k8s.f5net.com/inject-ca-from: "{{ .Values.conversion.namespace }}/tls-crdconversion-webhook-svr"
+    {{- end }}
+spec:
+  group: k8s.f5net.com
+  versions:
+    - name: v1
+      served: true
+      storage: false
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - name: Ready
+          jsonPath: .status.conditions[?(@.type=="Programmed")].status
+          type: string
+          description: Current status of this custom resource
+        - name: Message
+          jsonPath: .status.conditions[?(@.type=="Programmed")].message
+          type: string
+          description: Message describing status of this custom resource
+        - name: Age
+          jsonPath: .metadata.creationTimestamp
+          type: date
+          description: Age of this custom resource
+      schema:
+        openAPIV3Schema:
+          type: object
+          properties:
+            status:
+              type: object
+              properties:
+                conditions:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      type:
+                        description: Current status of this custom resource
+                        type: string
+                      status:
+                        description: Status of the current condition
+                        type: string
+                      observedGeneration:
+                        type: integer
+                        format: int32
+                        default: 0
+                      reason:
+                        description: reason for the condition status
+                        type: string
+                      message:
+                        description: Message describing status of this custom resource
+                        type: string
+                      lastTransitionTime:
+                        description: latest time when this condition was updated
+                        type: string
+                currentStatus:
+                  description: DEPRECATED Current status of this custom resource
+                  type: string
+                  enum: [DEPLOYING, WAITING, SUCCESS, FAILED]
+                message:
+                  description: DEPRECATED Message describing status of this custom resource
+                  type: string
+                generationId:
+                  description: DEPRECATED
+                  type: integer
+                  format: int32
+                  default: 0
+            spec:
+              type: object
+              properties:
+                loadBalancingMethod:
+                  type: string
+                  description: Defines the load balancing mode used to distribute traffic across multiple pool members.
+                  default: "ROUND_ROBIN"
+                  enum: [ROUND_ROBIN, RATIO_LEAST_CONN_MEMBER, RATIO_MEMBER, RATIO_SESSION]
+                pool:
+                  type: array
+                  description: Specifies the pool of logging endpoints to receive logging messages.
+                  default: []
+                  items:
+                    type: object
+                    description: Configuration object defining logging pool with its name and associated endpoints for message distribution.
+                    required:
+                      - name
+                    properties:
+                      name:
+                        type: string
+                        description: Specifies the user defined name for the HSL logging pool.
+                        pattern: "^[0-9a-zA-Z._-]+$"
+                        minLength: 1
+                        maxLength: 255
+                      endpoint:
+                        type: array
+                        description: Specifies the IPv4 or IPv6 address and the service port of the logging endpoint.
+                        example: 'Ipv4 Endpoint: 1.1.1.1:514, Ipv6 Endpoint: [2222::22:22:22:2]:514'
+                        minItems: 1
+                        items:
+                          type: string
+                          description: A valid IPv4 or IPv6 address with port number formatted as IP:PORT for logging endpoint connectivity and message delivery.
+                          allOf:
+                            - oneOf:
+                              - pattern: '^((([0-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-5])\.){3}([0-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-5]):([1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]))?$'
+                              - pattern: '(^\[(((([0-9a-fA-F]{1,4}:){7,7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:)|fe80:(:[0-9a-fA-F]{0,4}){0,4}%[0-9a-zA-Z]{1+::(ffff(:0{1,4}){0,1}:){0,1}((25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9])\\.){3,3}(25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9])|([0-9a-fA-F]{1,4}:){1,4}:((25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9])\\.){3,3}(25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9])))(?:\/\\d{1,2}|\/1[0-2][0-8])?\]:([1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]))?$)'
+                              not:
+                                anyOf:      
+                                  - pattern: '^((0(\.0){2}.0|255(\.255){2}.255\.255):([1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]))?$'  
+                                  - pattern: '^\[(::|(2002::)|2002:([0|f]{1,4}:){2,2}[0-9a-fA-F]{1,4})?\]:([1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])?$'
+                          minLength: 1
+                          maxLength: 51
+                            
+                syslog:
+                  type: array
+                  description: Specifies the syslog configurations for different logging destinations and their properties.
+                  default: []
+                  items:
+                    type: object
+                    description: Individual syslog configuration object containing name, format, protocol, distribution method and target pool for log message routing.
+                    required: 
+                      - name
+                      - pool
+                    properties:
+                      name:
+                        type: string
+                        description: Specifies the user defined name for the configuration of syslog.
+                        pattern: "^[0-9a-zA-Z._-]+$"
+                        minLength: 1
+                        maxLength: 255
+                      format:
+                        type: string
+                        description: Specifies the syslog message format for the output log data.
+                        default: "rfc5424"
+                        enum: [rfc5424, rfc3164, legacy-bigip]
+                      protocol:
+                        type: string
+                        description: Specifies the protocol to use when connecting to the logging endpoint.
+                        default: "udp"
+                        enum: [udp, tcp]
+                      distribution:
+                        type: string
+                        description: >
+                          Specifies the distribution method used to send messages to pool members: adaptive (default) -
+                          connections to pool members are added as required to provide enough logging bandwidth. This can have an
+                          undesirable effect of logs accumulating on only one pool member when it provides sufficient logging
+                          bandwidth on its own. balanced - sends each successive log to a new pool member, balancing the logs
+                          among them according to the pool's load balancing method. replicate - replicates each log to all pool
+                          members, for redundancy.
+                        default: "adaptive"
+                        enum: [replicate, balanced, adaptive]
+                      pool:
+                        type: string
+                        description: Specifies the pool of logging endpoints to receive logging messages.
+                        pattern: "^[0-9a-zA-Z._-]+$"
+                        minLength: 1
+                        maxLength: 255
+    - name: v2
+      served: true
+      storage: true
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - name: Ready
+          jsonPath: .status.conditions[?(@.type=="Programmed")].status
+          type: string
+          description: Current status of this custom resource
+        - name: Message
+          jsonPath: .status.conditions[?(@.type=="Programmed")].message
+          type: string
+          description: Message describing status of this custom resource
+        - name: Age
+          jsonPath: .metadata.creationTimestamp
+          type: date
+          description: Age of this custom resource
+      schema:
+        openAPIV3Schema:
+          type: object
+          properties:
+            status:
+              type: object
+              properties:
+                conditions:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      type:
+                        description: Current status of this custom resource
+                        type: string
+                      status:
+                        description: Status of the current condition
+                        type: string
+                      observedGeneration:
+                        type: integer
+                        format: int32
+                        default: 0
+                      reason:
+                        description: reason for the condition status
+                        type: string
+                      message:
+                        description: Message describing status of this custom resource
+                        type: string
+                      lastTransitionTime:
+                        description: latest time when this condition was updated
+                        type: string
+                currentStatus:
+                  description: DEPRECATED Current status of this custom resource
+                  type: string
+                  enum: [DEPLOYING, WAITING, SUCCESS, FAILED]
+                message:
+                  description: DEPRECATED Message describing status of this custom resource
+                  type: string
+                generationId:
+                  description: DEPRECATED
+                  type: integer
+                  format: int32
+                  default: 0
+            spec:
+              type: object
+              properties:
+                loadBalancingMethod:
+                  type: string
+                  description: Defines the load balancing mode used to distribute traffic across multiple pool members.
+                  default: "ROUND_ROBIN"
+                  enum: [ROUND_ROBIN, RATIO_LEAST_CONN_MEMBER, RATIO_MEMBER, RATIO_SESSION]
+                pool:
+                  type: array
+                  description: Specifies the pool of logging endpoints to receive logging messages.
+                  default: []
+                  maxItems: 64
+                  items:
+                    type: object
+                    description: Configuration object defining logging pool with its name and associated endpoints for message distribution.
+                    required:
+                      - name
+                    properties:
+                      name:
+                        type: string
+                        description: Specifies the user defined name for the HSL logging pool.
+                        pattern: "^[0-9a-zA-Z._-]+$"
+                        minLength: 1
+                        maxLength: 255
+                      minActiveMembers:
+                        type: integer
+                        description: Specifies the minimum number of members that must be available in one priority group, if minimum members are not active selects the next priority group.
+                        default: 0
+                        minimum: 0
+                        maximum: 65535
+                      endpoint:
+                        type: array
+                        description: Specifies the IPv4 or IPv6 address and the service port of the logging endpoint.
+                        example: 'Ipv4 Endpoint: 1.1.1.1:514, Ipv6 Endpoint: [2222::22:22:22:2]:514'
+                        minItems: 1
+                        items:
+                          type: string
+                          description: A valid IPv4 or IPv6 address with port number formatted as IP:PORT for logging endpoint connectivity and message delivery.
+                          allOf:
+                            - oneOf:
+                              - pattern: '^((([0-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-5])\.){3}([0-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-5]):([1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]))?$'
+                              - pattern: '(^\[(((([0-9a-fA-F]{1,4}:){7,7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:)|fe80:(:[0-9a-fA-F]{0,4}){0,4}%[0-9a-zA-Z]{1+::(ffff(:0{1,4}){0,1}:){0,1}((25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9])\\.){3,3}(25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9])|([0-9a-fA-F]{1,4}:){1,4}:((25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9])\\.){3,3}(25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9])))(?:\/\\d{1,2}|\/1[0-2][0-8])?\]:([1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]))?$)'
+                              not:
+                                anyOf:
+                                  - pattern: '^((0(\.0){2}.0|255(\.255){2}.255\.255):([1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]))?$'
+                                  - pattern: '^\[(::|(2002::)|2002:([0|f]{1,4}:){2,2}[0-9a-fA-F]{1,4})?\]:([1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])?$'
+                          minLength: 1
+                          maxLength: 51
+                      members:
+                        type: array
+                        description: Specifies the list of IPv4 address and the service port of the logging endpoints.
+                        minItems: 1
+                        items:
+                          type: object
+                          description: Specifies the Configuration object required for the logging of endpoints.
+                          default: {}
+                          properties:
+                            address:
+                              type: string
+                              description: >
+                                Specifies the address of the service to which the logging messages are sent.
+                              oneOf:
+                                # ipv4 with no prefix
+                                - pattern: '^(([0-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-5])\.){3}([0-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-5])$'
+                                # ipv6 with no prefix
+                                - pattern: '^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$'
+                              default: "::"
+                              minLength: 2
+                              maxLength: 39
+                            port:
+                              type: integer
+                              default: 0
+                              minimum: 0
+                              maximum: 65535
+                              description: >
+                                Specifies the port of the service to which the logging messages are sent.
+                            priorityGroup:
+                              type: integer
+                              default: 0
+                              minimum: 0
+                              maximum: 8
+                              description:
+                                Specifies the priority group to determine the order in which pool members are selected.
+                      monitors:
+                        type: object
+                        description: Specified monitors used to monitor pool members. TCP and ICMP are the supported protocols.
+                        default: {}
+                        properties:
+                          icmp:
+                            type: array
+                            description: Specifies the ICMP monitor for the configuration of pool members.
+                            default: []
+                            items:
+                              type: object
+                              description: Specifies the definitions required for the configuration of ICMP monitor.
+                              default: {}
+                              properties:
+                                interval:
+                                  type: integer
+                                  description: >
+                                    The frequency, in seconds, at which the system issues
+                                    the monitor check when either the resource is down or
+                                    the status of the resource is unknown.
+                                  format: int32
+                                  default: 5
+                                  minimum: 0
+                                  maximum: 4294967295
+                                timeout:
+                                  type: integer
+                                  description: >
+                                    The number of seconds the target has to respond to the
+                                    monitor request. Timeout must be equal to or less than
+                                    the interval.
+                                  default: 16
+                                  minimum: 0
+                                  maximum: 4294967295
+                          tcp:
+                            type: array
+                            description: Specifies the TCP monitor for the configuration of pool members.
+                            default: []
+                            items:
+                              type: object
+                              description: Specifies the definitions required for the configuration of TCP monitor.
+                              default: {}
+                              properties:
+                                interval:
+                                  type: integer
+                                  description: >
+                                    The frequency, in seconds, at which the system issues
+                                    the monitor check when either the resource is down or
+                                    the status of the resource is unknown.
+                                  format: int32
+                                  default: 5
+                                  minimum: 0
+                                  maximum: 4294967295
+                                timeout:
+                                  type: integer
+                                  description: >
+                                    The number of seconds the target has to respond to the
+                                    monitor request. Timeout must be equal to or less than
+                                    the interval.
+                                  default: 16
+                                  minimum: 0
+                                  maximum: 4294967295
+                    oneOf:
+                      - required: ["endpoint"]
+                      - required: ["members"]
+                      - not:
+                          anyOf:
+                            - required: ["endpoint"]
+                            - required: ["members"]
+                syslog:
+                  type: array
+                  description: Specifies the syslog configurations for different logging destinations and their properties.
+                  default: []
+                  maxItems: 64
+                  items:
+                    type: object
+                    description: Individual syslog configuration object containing name, format, protocol, distribution method and target pool for log message routing.
+                    required:
+                      - name
+                      - pool
+                    properties:
+                      name:
+                        type: string
+                        description: Specifies the user defined name for the configuration of syslog.
+                        pattern: "^[0-9a-zA-Z._-]+$"
+                        minLength: 1
+                        maxLength: 255
+                      format:
+                        type: string
+                        description: Specifies the syslog message format for the output log data.
+                        default: "rfc5424"
+                        enum: [rfc5424, rfc3164, legacy-bigip]
+                      protocol:
+                        type: string
+                        description: Specifies the protocol to use when connecting to the logging endpoint.
+                        default: "udp"
+                        enum: [udp, tcp]
+                      distribution:
+                        type: string
+                        description: >
+                          Specifies the distribution method used to send messages to pool members: adaptive (default) -
+                          connections to pool members are added as required to provide enough logging bandwidth. This can have an
+                          undesirable effect of logs accumulating on only one pool member when it provides sufficient logging
+                          bandwidth on its own. balanced - sends each successive log to a new pool member, balancing the logs
+                          among them according to the pool's load balancing method. replicate - replicates each log to all pool
+                          members, for redundancy.
+                        default: "adaptive"
+                        enum: [replicate, balanced, adaptive]
+                      pool:
+                        type: string
+                        description: Specifies the pool of logging endpoints to receive logging messages.
+                        pattern: "^[0-9a-zA-Z._-]+$"
+                        minLength: 1
+                        maxLength: 255
+                ipfix:
+                  type: array
+                  description: Specifies the list of IPFIX configurations for different logging destinations.
+                  default: []
+                  maxItems: 64
+                  items:
+                    type: object
+                    description: Individual IPFIX configuration object containing name, template retransmit interval, protocol version, pool and profile name for log message routing.
+                    required:
+                      - name
+                      - pool
+                    properties:
+                      name:
+                        type: string
+                        description: Specifies the user defined name for ipfix configuration used for logging.
+                        pattern: "^[0-9a-zA-Z._-]+$"
+                        minLength: 1
+                        maxLength: 255
+                      templateRetransmitInterval:
+                        description: >
+                          The logging destination periodically retransmits all of its IPFIX templates at
+                          the interval you set in this field. Helpful for UDP protocol
+                        type: integer
+                        default: 30
+                        minimum: 0
+                        maximum: 4294967295
+                      protocolVersion:
+                        description: >
+                          Specifies the IPFIX or Netflow-9, depending on the type of collectors in the pool.
+                        type: string
+                        default: "netflow-9"
+                        enum: [ipfix, netflow-9]
+                      pool:
+                        type: string
+                        description: Specifies the pool of logging endpoints to receive logging messages.
+                        pattern: "^[0-9a-zA-Z._-]+$"
+                        minLength: 1
+                        maxLength: 255
+                      profileName:
+                        type: object
+                        description: Specifies the TCP or UDP profile for the IPFIX logging.
+                        maxProperties: 1
+                        oneOf:
+                          - required: [tcpProfileName]
+                          - required: [udpProfileName]
+                        not:
+                          allOf:
+                            - required: [tcpProfileName, udpProfileName]
+                        default: {udpProfileName: "sys-default-udp"}
+                        properties:
+                          tcpProfileName:
+                            type: string
+                            description: Specifies the TCP profile name F5BigTcpSetting for logging the IPFIX messages.
+                            pattern: "^[0-9a-zA-Z._-]*$"
+                            minLength: 0
+                            maxLength: 255
+                          udpProfileName:
+                            type: string
+                            description: Specifies the UDP profile name F5BigUdpSetting for logging the IPFIX messages.
+                            pattern: "^[0-9a-zA-Z._-]*$"
+                            minLength: 0
+                            maxLength: 255
+              x-kubernetes-validations:
+                # Enforce at the API-server level (CREATE/UPDATE only; automatically skipped on DELETE)
+                # that every syslog destination's pool name is declared in spec.pool[].
+                # This prevents a broken HSL CR from entering the gRPC replay cache and causing
+                # ERR_NOT_FOUND / DECL_AC_TO_FIX to halt the entire config batch on new TMM pods
+                # (BZ2199489). Rejected at admission, so no controller-side guard is needed.
+                - rule: >-
+                    self.syslog.all(s,
+                      self.pool.exists(p, p.name == s.pool)
+                    )
+                  message: >-
+                    Each syslog destination's pool must reference a pool name defined in spec.pool[].
+                    Check that all syslog[].pool values match an entry in spec.pool[].name.
+                # Enforce the same cross-reference constraint for ipfix destinations.
+                - rule: >-
+                    self.ipfix.all(i,
+                      self.pool.exists(p, p.name == i.pool)
+                    )
+                  message: >-
+                    Each ipfix destination's pool must reference a pool name defined in spec.pool[].
+                    Check that all ipfix[].pool values match an entry in spec.pool[].name.              
+  conversion:
+    strategy: Webhook
+    webhook:
+      clientConfig:
+        caBundle: ""
+        service:
+          name: crdconversion-webhook-svc
+          namespace: "{{ .Values.conversion.namespace }}"
+          path: /f5-crd-converter
+          port: 9750
+      conversionReviewVersions: [v1, v2]
+  names:
+    kind: F5BigLogHslpub
+    plural: f5-big-log-hslpubs
+    singular: f5-big-log-hslpub
+    # shortNames:
+    # - hslpub
+    # - logpub
+  scope: Namespaced

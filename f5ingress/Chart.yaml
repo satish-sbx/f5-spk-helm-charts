@@ -1,0 +1,30 @@
+apiVersion: v2
+appVersion: v14.59.1-0.0.108
+dependencies:
+- name: f5-downloader
+  repository: ""
+  version: 0.32.11-0.0.6
+- name: f5-afm
+  repository: ""
+  version: 1.130.9-0.1.5
+- name: f5-ipsd
+  repository: ""
+  version: 3.7.2-0.1.0
+- name: f5-dwbld
+  repository: ""
+  version: 1.181.5-0.0.5
+- name: f5-bdosd
+  repository: ""
+  version: 0.216.1-0.6.2
+- name: f5-tmm
+  repository: ""
+  version: 15.430.5-0.3.102
+- name: spk-common
+  repository: ""
+  version: 1.6.5
+- name: f5-analyzer
+  repository: ""
+  version: 0.12.4-0.0.2
+description: F5 Ingress Controller
+name: f5ingress
+version: v15.430.5-0.3.102

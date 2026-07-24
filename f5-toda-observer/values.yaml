@@ -1,0 +1,254 @@
+extra:
+  envs: []
+  envsFrom: []
+  # This supports template content, which will eventually be converted to yaml.
+  volumes: []
+  # This supports template content, which will eventually be converted to yaml.
+  volumeMounts: []
+  # Common labels to add to all resources. Evaluated as a template.
+  labels: {}
+  # Common annotations to add to all resources.
+  annotations: {}
+  # Pod labels to add to pods. Evaluated as a template.
+  podLabels: {}
+  # pod annotations to add to pods.
+  podAnnotations: {}
+
+imagePullSecrets: []
+
+tolerations: 
+  observer: []
+  operator: []
+  receiver: []
+
+# affinity is a set of rules used by the Kubernetes scheduler to
+# determine which nodes are eligible to host a pod.
+# 
+# To run observers on a local path PV or a ReadWriteOnce PVC,
+# set the podAffinity as follows.
+#
+# ---
+#
+# affinity:
+#   observer: {}
+#   operator:
+#     podAffinity:
+#       requiredDuringSchedulingIgnoredDuringExecution:
+#         - labelSelector:
+#             matchExpressions:
+#               - key: "io.observer.persistence"
+#                 operator: "In"
+#                 values:
+#                   - "true"
+#           topologyKey: "kubernetes.io/hostname"
+#   receiver:
+#     podAffinity:
+#       requiredDuringSchedulingIgnoredDuringExecution:
+#         - labelSelector:
+#             matchExpressions:
+#               - key: "io.observer.persistence"
+#                 operator: "In"
+#                 values:
+#                   - "true"
+#           topologyKey: "kubernetes.io/hostname"
+#
+# 
+# An example of setting nodeAffinity,
+#
+# ---
+#
+# affinity:
+#   observer:
+#     nodeAffinity:
+#       requiredDuringSchedulingIgnoredDuringExecution:
+#         nodeSelectorTerms:
+#         - matchExpressions:
+#           - key: topology.kubernetes.io/zone
+#             operator: In
+#             values:
+#             - antarctica-east1
+#             - antarctica-west1
+affinity:
+  observer: {}
+  operator: {}
+  receiver: {}
+
+nodeSelector:
+  observer: {}
+  operator: {}
+  receiver: {}
+
+# Namespace scoping and RBAC configuration
+# 
+# Controls how the observer creates RBAC to restrict access using two keys:
+#
+# - `targets_namespaces`: List of namespaces where the operator **actively monitors target pods**.
+#   The operator scrapes metrics from these target pods and only consumes `Scrape` custom resources from those namespaces.
+#
+# - `watchNamespaces`: List of Kubernetes namespaces where f5 cr's installed and it used by Observer to  **only to label or correlate metrics**. 
+#   The operator uses this list to determine which namespace each metric belongs to and adds that namespace as a label. 
+#
+# Key Difference:
+#   - `targets_namespaces` → Where to look and scrape metrics.
+#   - `watchNamespaces` → What namespaces to label/associate the metrics with.
+#
+# RBAC Behavior:
+# - If `targets_namespaces` is defined, the Helm chart creates RBAC to watch only the given target namespaces.
+#   Otherwise, cluster-wide RBAC is created.
+# - If `namespaces` is defined, no RBAC is created for them.  
+#   Otherwise, the Helm chart creates RBAC to get and list namespaces from the Kubernetes API server.
+#
+# Example:
+# targets_namespaces:
+#  - f5-alpha
+#  - f5-beta
+# watchNamespaces:
+#  - spk-tcp-app
+#  - spk-udp-app
+
+targets_namespaces: []
+watchNamespaces: []
+
+customResource:
+  # If true, disables cluster-wide permissions for ScrapeClass resources.
+  # And the observer will use a built-in ScrapeClass instead of a custom resource. 
+  # This is useful for environments where cluster-wide permissions are not allowed.
+  disableScrapeClass: false
+  # Controls creation of default ScrapeClass and ScrapeTemplate CRs
+  createDefaults: true
+  # Namespace for ScrapeClass controller
+  controllerNamespace: ""
+  # List of allowed namespaces for ScrapeClass
+  # example usage:
+  # allowedNamespaces:
+  #   - f5-alpha
+  #   - f5-beta
+  allowedNamespaces: []
+
+image:
+  name: f5-toda-observer
+  tag: v5.30.13-0.0.9
+
+  repository: ""
+  pullPolicy: IfNotPresent
+
+revisionHistoryLimit: 10
+
+replicas: 3
+
+# The domain name in Kubernetes DNS This value is typically "cluster.local"
+# but must be adjusted if the cluster is configured with a different domain.
+clusterDomain: "cluster.local"
+otelAddress: otel-collector-svc:4317
+
+# Resource limits & requests.
+# It is HIGHLY recommended to set resource limits.
+#
+# Example: 
+#
+# resources:
+#   observer: 
+#     limits:
+#       cpu: 1m
+#       memory: 1Mi
+#     requests:
+#       cpu: 1m
+#       memory: 1Mi
+#   operator: 
+#     limits:
+#       cpu: 2m
+#       memory: 2Mi
+#     requests:
+#       cpu: 2m
+#       memory: 2Mi
+#   receiver:
+#     limits:
+#       cpu: 3m
+#       memory: 3Mi
+#     requests:
+#       cpu: 3m
+#       memory: 3Mi
+resources:
+  observer: {}
+  operator: {}
+  receiver: {}
+
+persistence:
+  enabled: true
+  # Persistent Volume Storage Class
+  # If undefined (the default) or set to null, no storageClassName spec is set, choosing the default provisioner.
+  storageClassName: ""
+  accessMode: ReadWriteOnce
+  # size: 3Gi
+
+platformType: none
+
+global:
+  certmgr:
+    # If using an external cert-manager installation, the issuerRef must be populated with the required fields.
+    # issuerRef:
+    #  group: cert-manager.io
+    #  kind: ClusterIssuer
+    #  name: minibip-cluster-issuer
+  imageCredentials:
+    name: f5-toda-observer-regsecret
+  core:
+    streaming: true
+    mountPath: /var/crash
+    coremonAddr: f5-coremond.f5-utils:8088
+
+serviceAccounts:
+  operator:
+    # Specify service account name to be used by operator. If name is empty, the default one will be used
+    name: ""
+  receiver:
+    # Specify service account name to be used by receiver. If name is empty, the default one will be used
+    name: ""
+  observer:
+    # Specify service account name to be used by observer. If name is empty, the default one will be used
+    name: ""
+
+
+## Fluentbit sidecar values
+fluentbit_sidecar:
+  # Enable/Disable sidecar
+  enabled: true
+  name: fluentbit
+  # Redirect logs to stdout
+  debug: true
+  # Image container definition
+  image:
+      repository: ""
+      name: f5-fluentbit
+      tag: v1.5.2-0.0.6
+      pullPolicy: IfNotPresent
+  resources:
+    limits:
+      cpu: "0.5"
+      memory: "512Mi"
+    requests:
+      cpu: "0.25"
+      memory: "256Mi"
+
+  fluentbit:
+    # Interval to flush output (seconds)
+    flush_interval: 1
+    # Error/warning/info/debug/trace
+    logLevel: info
+    # Pipe reading parameters
+    input:
+      pipes:
+        bufSize: 8096
+        intervalSec: 1
+        intervalNsec: 0
+    tls:
+      enabled: false
+      # TLS debug verbosity level, values: 0 (No debug), 1 (Error), 2 (State change), 3 (Informational) and 4 (Verbose)
+      debug: 1
+      # Force certificate validation
+      verify: Off
+      # key string known by the remote Fluentd used for authorization.
+      shared_key: f5-toda-shared-key
+  fluentd:
+    host: '127.0.0.1'
+    port: 54321

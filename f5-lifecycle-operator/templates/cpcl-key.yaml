@@ -1,0 +1,32 @@
+{{/*
+  Upgrade compatibility bridge (2.2 → 2.3+).
+
+  In 2.2, cpcl-key-cm was chart-managed and populated from values.yaml.
+  In 2.3+, the cpcl-key volume on the CWC deployment is an EmptyDir; the
+  key material is written dynamically by the license CR flow.
+
+  During a 2.2→2.3 upgrade the old CWC pod may restart before the new
+  CNEInstance CR is applied. To prevent it from failing because the ConfigMap
+  it still expects has been deleted by Helm, we look up the live object and
+  re-render it verbatim with a keep annotation.
+
+  - Upgrade path  : ConfigMap exists → preserved with its live data.
+  - Fresh install : ConfigMap absent → nothing rendered; 2.3 CWC uses an
+                    EmptyDir for this mount and does not need this object.
+  Remove this template once the minimum supported upgrade source is 2.3.
+*/}}
+{{- $ns := include "f5-lifecycle-operator.sharedComponentNamespace" . -}}
+{{- $existing := lookup "v1" "ConfigMap" $ns "cpcl-key-cm" -}}
+{{- if $existing }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cpcl-key-cm
+  namespace: {{ $ns }}
+  annotations:
+    "helm.sh/resource-policy": keep
+data:
+  {{- if $existing.data }}
+  {{- toYaml $existing.data | nindent 2 }}
+  {{- end }}
+{{- end }}

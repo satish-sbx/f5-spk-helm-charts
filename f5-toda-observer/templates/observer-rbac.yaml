@@ -1,0 +1,17 @@
+{{- $wholeValues := include "wholeValues" . | fromYaml }}
+
+{{- if empty $wholeValues.values.serviceAccounts.observer.name }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: "f5-observer"
+  namespace: {{ $wholeValues.release.Namespace }}
+  labels:
+    {{- include "observer.labels" (list . $wholeValues) | nindent 4 }}
+  {{- if $wholeValues.values.extra.annotations }}
+  annotations:
+    {{- range $key, $value := $wholeValues.values.extra.annotations }}
+    {{ $key }}: {{ tpl $value $ | quote }}
+    {{- end }}
+  {{- end }}
+{{- end }}

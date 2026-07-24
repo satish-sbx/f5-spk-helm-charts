@@ -1,0 +1,39 @@
+suite: Test hostPath behavior
+
+templates:
+  - templates/deployment.yaml
+
+documentSelector:
+  path: metadata.name
+  value: f5-coremond
+
+tests:
+  - it: "should use pre-defined hostPath if useHostPath is true"
+    set:
+      useHostPath: true
+      coreDstHostPath: "/tmp/testPath"
+    asserts:
+      - equal:
+          path: "spec.template.spec.volumes[?(@.name=='core-dst')].hostPath.path"
+          value: "/tmp/testPath"
+      - notExists:
+          path: "spec.template.spec.volumes[?(@.name=='core-dst')].persistentVolumeClaim"
+  - it: "should use the default hostPath if useHostPath is true"
+    set:
+      useHostPath: true
+    asserts:
+      - equal:
+          path: "spec.template.spec.volumes[?(@.name=='core-dst')].hostPath.path"
+          value: "/home/crash/f5-processed"
+      - notExists:
+          path: "spec.template.spec.volumes[?(@.name=='core-dst')].persistentVolumeClaim"
+  - it: "should use PVC if useHostPath is false"
+    set:
+      useHostPath: false
+      coreDstHostPath: "/tmp/testPath"
+    asserts:
+      - equal:
+          path: "spec.template.spec.volumes[?(@.name=='core-dst')].persistentVolumeClaim.claimName"
+          value: "coremond-pvc"
+      - notExists:
+          path: "spec.template.spec.volumes[?(@.name=='core-dst')].hostPath"

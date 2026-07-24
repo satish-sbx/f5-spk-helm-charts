@@ -1,0 +1,2 @@
+1. Check the status of all pods/service by running
+  kubectl --namespace {{ .Release.Namespace }} get all

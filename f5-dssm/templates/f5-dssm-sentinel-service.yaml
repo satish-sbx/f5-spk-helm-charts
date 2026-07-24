@@ -1,0 +1,79 @@
+{{- if not .Values.clustering.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "dssm.fullname" . }}-sentinel
+  labels:
+    {{- include "dssm.labels" . | nindent 4 }}
+spec:
+  type: {{ .Values.service.type }}
+  ports:
+    - port: {{ .Values.service.sentinel_port }}
+      targetPort: {{ .Values.service.sentinel_port }}
+      protocol: TCP
+      name: sentinel
+    {{- if .Values.interClusterDssm.enabled }}
+    - port: {{ .Values.interClusterDssm.messaging_port_sentinel | default 40101 }}
+      targetPort: {{ .Values.interClusterDssm.messaging_port_sentinel | default 40101 }}
+      protocol: TCP
+      name: md-messaging-port
+    {{- end }}
+    - port: {{ .Values.service.grpc_port }}
+      targetPort: {{ .Values.service.grpc_port }}
+      protocol: TCP
+      name: dssm-sentinel-qkview
+    - port: {{ .Values.cert_client_sidecar.f5_csm_qkview.grpc_port }}
+      targetPort: {{ .Values.cert_client_sidecar.f5_csm_qkview.grpc_port }}
+      protocol: TCP
+      name: cert-client-qkview
+  selector:
+    app: {{ include "dssm.fullname" . }}-sentinel
+{{- end }}
+---
+{{- if .Values.interClusterDssm.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "dssm.fullname" . }}-transit
+  labels:
+    {{- include "dssm.labels" . | nindent 4 }}
+spec:
+  type: {{ .Values.service.type }}
+  ports:
+    - port: 40100
+      targetPort: 40100
+      protocol: TCP
+      name: dssmtransit
+  selector:
+    app: {{ include "dssm.fullname" . }}-db
+{{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "dssm.fullname" . }}-db
+  labels:
+    {{- include "dssm.labels" . | nindent 4 }}
+spec:
+  type: {{ .Values.service.type }}
+  ports:
+    - port: {{ .Values.service.db_port }}
+      targetPort: {{ .Values.service.db_port }}
+      protocol: TCP
+      name: db
+    {{- if .Values.interClusterDssm.enabled }}
+    - port: {{ .Values.interClusterDssm.messaging_port_db | default 40101 }}
+      targetPort: {{ .Values.interClusterDssm.messaging_port_db | default 40101 }}
+      protocol: TCP
+      name: md-messaging-port
+    {{- end }}
+    - port: {{ .Values.service.grpc_port }}
+      targetPort: {{ .Values.service.grpc_port }}
+      protocol: TCP
+      name: dssm-db-qkview
+    - port: {{ .Values.cert_client_sidecar.f5_csm_qkview.grpc_port }}
+      targetPort: {{ .Values.cert_client_sidecar.f5_csm_qkview.grpc_port }}
+      protocol: TCP
+      name: cert-client-qkview
+  selector:
+    app: {{ include "dssm.fullname" . }}-db

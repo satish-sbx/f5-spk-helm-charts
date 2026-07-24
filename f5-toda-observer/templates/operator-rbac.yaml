@@ -1,0 +1,180 @@
+{{- $wholeValues := include "wholeValues" . | fromYaml }}
+{{- $targetsNamespaces := $wholeValues.values.targets_namespaces }}
+{{- $namespaces := $wholeValues.values.watchNamespaces }}
+{{- $disableScrapeClass := $wholeValues.values.customResource.disableScrapeClass }}
+
+{{/*
+Merges observer rules automatically
+*/}}
+{{- define "operator.rules" -}}
+{{- $ns := .namespace }}
+{{- $observerNS := .observerNamespace }}
+
+- apiGroups: [""]
+  resources: ["pods"]
+  verbs: ["get", "list", "watch"]
+
+# Full RBAC permissions for metrics.f5.net custom resources
+- apiGroups: ["metrics.f5.net"]
+  resources: ["*"]
+  verbs: ["watch", "get", "list", "create", "update", "delete", "patch"]
+
+# Merge observer rules if this is the observer namespace
+{{- if eq $ns $observerNS }}
+- apiGroups: [""]
+  resources: ["services"]
+  verbs: ["get", "list", "watch"]
+- apiGroups: ["discovery.k8s.io"]
+  resources: ["endpointslices"]
+  verbs: ["get", "list", "watch"]
+{{- end }}
+{{- end }}
+
+{{- if empty $wholeValues.values.serviceAccounts.operator.name }}
+
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: f5-observer-operator
+  namespace: {{ $wholeValues.release.Namespace }}
+  labels:
+    {{- include "observer.labels" (list . $wholeValues) | nindent 4 }}
+  {{- if $wholeValues.values.extra.annotations }}
+  annotations:
+    {{- range $key, $value := $wholeValues.values.extra.annotations }}
+    {{ $key }}: {{ tpl $value $ | quote }}
+    {{- end }}
+  {{- end }}
+
+---
+kind: Role
+apiVersion: rbac.authorization.k8s.io/v1
+metadata:
+  name: f5-observer-operator
+  namespace: {{ $wholeValues.release.Namespace }}
+rules:
+{{- include "operator.rules" (dict "namespace" $wholeValues.release.Namespace "observerNamespace" $wholeValues.release.Namespace "namespaces" $namespaces) | nindent 2 }}
+---
+kind: RoleBinding
+apiVersion: rbac.authorization.k8s.io/v1
+metadata:
+  name: f5-observer-operator
+  namespace: {{ $wholeValues.release.Namespace }}
+roleRef:
+  kind: Role
+  name: f5-observer-operator
+  apiGroup: rbac.authorization.k8s.io
+subjects:
+- kind: ServiceAccount
+  name: f5-observer-operator
+  namespace: {{ $wholeValues.release.Namespace }}
+
+# targets_namespaces defined -> create Role + RoleBinding in each namespace
+{{- if and $targetsNamespaces (not (empty $targetsNamespaces)) }}
+{{- range $namespace := $targetsNamespaces }}
+{{- if ne $namespace $wholeValues.release.Namespace }}
+---
+kind: Role
+apiVersion: rbac.authorization.k8s.io/v1
+metadata:
+  name: f5-observer-operator
+  namespace: {{ $namespace }}
+rules:
+{{- include "operator.rules" (dict "namespace" $namespace "observerNamespace" $wholeValues.release.Namespace "namespaces" $namespaces) | nindent 2 }}
+---
+kind: RoleBinding
+apiVersion: rbac.authorization.k8s.io/v1
+metadata:
+  name: f5-observer-operator
+  namespace: {{ $namespace }}
+roleRef:
+  kind: Role
+  name: f5-observer-operator
+  apiGroup: rbac.authorization.k8s.io
+subjects:
+- kind: ServiceAccount
+  name: f5-observer-operator
+  namespace: {{ $wholeValues.release.Namespace }}
+{{- end }}
+{{- end }}
+# neither defined -> create ClusterRole + ClusterRoleBinding
+{{- else }}
+---
+kind: ClusterRole
+apiVersion: rbac.authorization.k8s.io/v1
+metadata:
+  name: f5-observer-operator
+rules:
+{{- include "operator.rules" (dict "namespace" $wholeValues.release.Namespace "observerNamespace" $wholeValues.release.Namespace "namespaces" $namespaces) | nindent 2 }}
+---
+kind: ClusterRoleBinding
+apiVersion: rbac.authorization.k8s.io/v1
+metadata:
+  name: f5-observer-operator
+roleRef:
+  kind: ClusterRole
+  name: f5-observer-operator
+  apiGroup: rbac.authorization.k8s.io
+subjects:
+- kind: ServiceAccount
+  name: f5-observer-operator
+  namespace: {{ $wholeValues.release.Namespace }}
+{{- end }}
+
+# Add the namespaces resource only if $namespaces is empty
+# 
+# Append the release namespace to each name so observers in
+# different namespaces get distinct ClusterRoles.
+{{- if or (not $namespaces) (empty $namespaces) }}  
+---
+kind: ClusterRole
+apiVersion: rbac.authorization.k8s.io/v1
+metadata:
+  name: f5-observer-operator:{{ $wholeValues.release.Namespace }}
+rules:
+- apiGroups: [""]
+  resources: ["namespaces"]
+  verbs: ["get", "list", "watch"]
+---
+kind: ClusterRoleBinding
+apiVersion: rbac.authorization.k8s.io/v1
+metadata:
+  name: f5-observer-operator:{{ $wholeValues.release.Namespace }}
+roleRef:
+  kind: ClusterRole
+  name: f5-observer-operator:{{ $wholeValues.release.Namespace }}
+  apiGroup: rbac.authorization.k8s.io
+subjects:
+- kind: ServiceAccount
+  name: f5-observer-operator
+  namespace: {{ $wholeValues.release.Namespace }}
+{{- end }}
+
+# Grant cluster-wide permissions for ScrapeClass if not disabled
+# Only needed when targets_namespaces is defined (namespace-scoped mode),
+# since cluster-wide mode already includes metrics.f5.net/* permissions
+{{- if and (not $disableScrapeClass) (and $targetsNamespaces (not (empty $targetsNamespaces))) }}
+---
+kind: ClusterRole
+apiVersion: rbac.authorization.k8s.io/v1
+metadata:
+  name: f5-observer-operator-scrapeclass:{{ $wholeValues.release.Namespace }}
+rules:
+- apiGroups: ["metrics.f5.net"]
+  resources: ["scrapeclasses"]
+  verbs: ["watch", "get", "list", "create", "update", "delete", "patch"]
+---
+kind: ClusterRoleBinding
+apiVersion: rbac.authorization.k8s.io/v1
+metadata:
+  name: f5-observer-operator-scrapeclass:{{ $wholeValues.release.Namespace }}
+roleRef:
+  kind: ClusterRole
+  name: f5-observer-operator-scrapeclass:{{ $wholeValues.release.Namespace }}
+  apiGroup: rbac.authorization.k8s.io
+subjects:
+- kind: ServiceAccount
+  name: f5-observer-operator
+  namespace: {{ $wholeValues.release.Namespace }}
+{{- end }}
+{{- end }}

@@ -1,0 +1,131 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: dssm-upgrade-hook
+  annotations:
+    "helm.sh/hook": post-upgrade,post-rollback
+    "helm.sh/hook-weight": "-5"
+    "helm.sh/hook-delete-policy": hook-failed, hook-succeeded, before-hook-creation
+    "helm.sh/recommended-timeout": "15m"
+spec:
+  {{- with .Values.imageCredentials }}
+  imagePullSecrets:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  serviceAccountName: {{ include "dssm.serviceAccountName" . }}
+  containers:
+    - name: post-upgrade-container
+      image: "{{ .Values.dssmUpgrader.image.repository | required ".Values.dssmUpgrader.image.repository is required." }}/{{ .Values.dssmUpgrader.image.name }}:{{ .Values.dssmUpgrader.image.tag }}"
+      resources: {{- toYaml .Values.dssmUpgrader.resources | nindent 8 }}
+      securityContext:
+        {{- toYaml .Values.securityContext | nindent 8 }}
+        privileged: true
+      imagePullPolicy: Always
+      env:
+        - name: HELM_RELEASE_NAME
+          value: {{ .Release.Name }}
+        - name: HELM_VERSION
+          value: "{{ .Capabilities.HelmVersion.Version }}"
+      volumeMounts:
+        {{- if .Values.configmap.tls_enabled }}
+        - name: tls-dssm-mds-svr-volume
+          mountPath: /tls/dssm/mds/svr/
+          readOnly: true
+        {{- end }}
+        - name: tmp
+          mountPath: /tmp
+        - name: volume-log-level
+          mountPath: /logs
+        {{- if .Values.dssmUpgrader.fluentbit_sidecar.enabled }}
+        - name: f5-log-pipes
+          mountPath: /var/run/f5
+        - name: run
+          mountPath: /run
+        - name: {{ include "dssm.fullname" . }}-upgrade-fluentbit-config
+          mountPath: /fluent-bit/etc/
+        {{- if .Values.dssmUpgrader.fluentbit_sidecar.fluentbit.tls.enabled }}
+        - name: tls-dssm-fluentbit-clt-volume
+          mountPath: /tls/dssm/fluentbit/clt
+        {{- end }}
+        {{- end }}
+      command:
+        [
+          "sh",
+          "-c",
+          "{{- if .Values.dssmUpgrader.fluentbit_sidecar.enabled }}mkfifo /var/run/f5/post-upgrade-container_stdout.pipe; exec > /var/run/f5/post-upgrade-container_stdout.pipe 2>&1; {{- end }}echo HELM-HOOK IS RUNNING && sleep 10 && /dssm-upgrade.sh && sleep 5 && echo DONE",
+        ]
+    {{- if .Values.dssmUpgrader.fluentbit_sidecar.enabled }}
+    - image: "{{ .Values.dssmUpgrader.fluentbit_sidecar.image.repository | required ".Values.dssmUpgrader.fluentbit_sidecar.image.repository is required." }}/{{ .Values.dssmUpgrader.fluentbit_sidecar.image.name }}:{{ .Values.dssmUpgrader.fluentbit_sidecar.image.tag }}"
+      name: {{ .Values.dssmUpgrader.fluentbit_sidecar.name }}
+      imagePullPolicy: {{ .Values.dssmUpgrader.fluentbit_sidecar.image.pullPolicy }}
+      resources: {{- toYaml .Values.dssmUpgrader.fluentbit_sidecar.resources | nindent 8 }}
+      securityContext:
+        {{- toYaml .Values.securityContext | nindent 8 }}
+      stdin: true
+      tty: true
+      env:
+        - name: NODE
+          valueFrom:
+            fieldRef:
+              fieldPath: spec.nodeName
+        - name: POD_ID
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.uid
+        - name: POD
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.name
+        - name: NAMESPACE
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.namespace
+      volumeMounts:
+        - name: f5-log-pipes
+          mountPath: /var/run/f5
+          readOnly: true
+        - name: tmp
+          mountPath: /tmp
+        - name: run
+          mountPath: /run
+        - name: {{ include "dssm.fullname" . }}-upgrade-fluentbit-config
+          mountPath: /fluent-bit/etc/
+        {{- if .Values.dssmUpgrader.fluentbit_sidecar.fluentbit.tls.enabled }}
+        - name: tls-dssm-fluentbit-clt-volume
+          mountPath: /tls/dssm/fluentbit/clt
+        {{- end }}
+    {{- end }}
+
+{{- with .Values.tolerations }}
+  tolerations:
+    {{- toYaml . | nindent 4 }}
+{{- end }}
+
+  volumes:
+    {{- if .Values.configmap.tls_enabled }}
+    - name: tls-dssm-mds-svr-volume
+      secret:
+        secretName: tls-dssm-mds-svr-secret
+    {{- end }}
+    - name: tmp
+      emptyDir: {}
+    - name: volume-log-level
+      configMap:
+        name: {{ include "dssm.logsConfigName" . }}
+    {{- if .Values.dssmUpgrader.fluentbit_sidecar.enabled }}
+    - name: f5-log-pipes
+      emptyDir: {}
+    - name: run
+      emptyDir: {}
+    - name: {{ include "dssm.fullname" . }}-upgrade-fluentbit-config
+      configMap:
+        name: {{ include "dssm.fullname" . }}-upgrade-fluentbit-config
+    {{- if .Values.dssmUpgrader.fluentbit_sidecar.fluentbit.tls.enabled }}
+    - name: tls-dssm-fluentbit-clt-volume
+      secret:
+        secretName: tls-dssm-fluentbit-clt-secret
+    {{- end }}
+    {{- end }}
+
+  restartPolicy: Never
+  terminationGracePeriodSeconds: 0

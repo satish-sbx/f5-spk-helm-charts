@@ -1,0 +1,108 @@
+vaultInit:
+  image:
+    repository: ""
+    name: "vault-init"
+    tag: "1.29.0-0.10.31"
+    pullPolicy: "IfNotPresent"
+  resources:
+    requests:
+      cpu: "50m"
+      memory: "32Mi"
+    limits:
+      cpu: "100m"
+      memory: "64Mi"
+  # Certificate rotation settings
+  certRotationEnabled: "true" # Enable automatic certificate rotation
+  certCheckInterval: "3600" # Check certificate expiry every hour (in seconds)
+  certRenewThresholdPercent: "20" # Renew when 20% of TTL remains (e.g., 144h for 720h TTL)
+vault:
+  image:
+    repository: ""
+    name: "vault"
+    tag: "2.0.2"
+    pullPolicy: "IfNotPresent"
+  vaultAddr: "https://localhost:8200"
+  vaultSslDir: "/etc/vault/ssl"
+  vaultDataDir: "/etc/vault/data"
+  vaultConfigDir: "/etc/vault/config"
+  retryWaitTime: "30"
+  vaultPort: "8200"
+  resources:
+    requests:
+      cpu: "250m"
+      memory: "256Mi"
+    limits:
+      cpu: "500m"
+      memory: "512Mi"
+postgresql:
+  image:
+    repository: ""
+    name: "postgresql"
+    tag: "1.29.0-0.10.31"
+    pullPolicy: "IfNotPresent"
+  port: "5432"
+  databaseName: "llm_db"
+  user: "bigiq_db_llm_role"
+  password: "default"
+  sslCertDir: "/var/lib/postgresql/mtls"
+  DataDir: "/var/lib/postgresql/"
+  resources:
+    requests:
+      cpu: "50m"
+      memory: "64Mi"
+    limits:
+      cpu: "200m"
+      memory: "256Mi"
+flp:
+  resources:
+    requests:
+      cpu: "100m"
+      memory: "32Mi"
+    limits:
+      cpu: "1000m"
+      memory: "64Mi"
+  image:
+    repository: ""
+    name: "f5-license-proxy"
+    tag: "1.29.0-0.10.31"
+    pullPolicy: "IfNotPresent"
+  port: "8443"
+  nodePort: "30001"
+  vaultRetryAttempts: "100"
+  flpVaultClientDir: "/etc/vault/ssl/llm"
+  volumePath: "/vol/local"
+  flpServerDir: "/llm"
+  tlsServerHost: "0.0.0.0"
+  signVerificationCertPath: "/vol/local/certs/prod_jwks.txt"
+  f5CertUrl: "https://product.apis.f5.com/ee/v1"
+  f5EntitlementUrl: "https://product-s.apis.f5.com/ee/v1"
+  f5InitialConfigUrl: "https://product-s.apis.f5.com/ee/v1"
+  modeOfOperation: "connected"
+  databaseVendorName: "postgres"
+  pgDatabase: "llm_db"
+  pgHost: "localhost"
+  pgUser: "bigiq_db_llm_role"
+  pgPassword: "default"
+  vaultAddr: "https://localhost:8200"
+  vaultHost: "localhost"
+  isTlsEnabled: "true"
+  isProxyEnabled: "false"
+  isProxyAuthEnabled: "false"
+  isProxyTlsEnabled: "false"
+  f5RootCert: "false"
+  f5CaCertLocation: "FileSystem"
+  vaultInitialDelay: 10
+  postgresRetryAttempts: 15
+  vaultCertWatcherEnabled: "true" # Enable automatic certificate reload in FLP
+  vaultCertWatcherIntervalSec: "60" # Check for certificate changes every 60 seconds
+  imagePullSecrets: ""
+volumes:
+  flpVaultClientDir: "/root/.flp_spk_volume/vault/ssl/llm"
+  vaultDataDir: "/root/.flp_spk_volume/vault/data"
+  postgresqlMtlsDir: "/root/.flp_spk_volume/postgresql/mtls/"
+  postgresqlDataDir: "/root/.flp_spk_volume/postgresql/data/"
+PersistentVolumesClaim:
+  postgresqlDataDir: "postgresql-data-pvc"
+  vaultDataDir: "vault-data-pvc"
+  postgresqlMtlsDir: "postgresql-mtls-pvc"
+  flpVaultClientDir: "flp-vault-client-pvc"

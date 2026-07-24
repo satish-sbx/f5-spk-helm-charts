@@ -1,0 +1,460 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: f5-big-http-settings.k8s.f5net.com
+spec:
+  group: k8s.f5net.com
+  versions:
+    - name: v1
+      served: true
+      storage: true
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - name: Ready
+          jsonPath: .status.conditions[?(@.type=="Programmed")].status
+          type: string
+          description: Current status of this custom resource
+        - name: Message
+          jsonPath: .status.conditions[?(@.type=="Programmed")].message
+          type: string
+          description: Message describing status of this custom resource
+        - name: Age
+          jsonPath: .metadata.creationTimestamp
+          type: date
+          description: Age of this custom resource
+      schema:
+        openAPIV3Schema:
+          type: object
+          required:
+          - spec
+          properties:
+            status:
+              type: object
+              properties:
+                conditions:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      type:
+                        description: Current status of this custom resource
+                        type: string
+                      status:
+                        description: Status of the current condition
+                        type: string
+                      observedGeneration:
+                        type: integer
+                        format: int32
+                        default: 0
+                      reason:
+                        description: reason for the condition status
+                        type: string
+                      message:
+                        description: Message describing status of this custom resource
+                        type: string
+                      lastTransitionTime:
+                        description: latest time when this condition was updated
+                        type: string
+                currentStatus:
+                  description: DEPRECATED Current status of this custom resource
+                  type: string
+                  enum: [DEPLOYING, WAITING, SUCCESS, FAILED]
+                message:
+                  description: DEPRECATED Message describing status of this custom resource
+                  type: string
+                generationId:
+                  description: DEPRECATED
+                  type: integer
+                  format: int32
+                  default: 0
+            spec:
+              type: object
+              description: >
+                Specifies the CRD fields. For a blank/default spec use `spec: {}`
+              properties:
+                tenant:
+                  type: string
+                  description: The name of the Tenant that owns the HTTP profile.
+                  default: ""
+                  maxLength: 255
+                  pattern: '^$|^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$'
+                namespace:
+                  type: string
+                  description: The Tenant Namespace in which the HTTP profile was created.
+                  default: ""
+                  maxLength: 255
+                  pattern: "^[0-9a-zA-Z._-]*$"
+                analyticsEnabled:
+                  type: boolean
+                  description: >
+                    When enabled, specifies that the system will report extra
+                    HTTP analytics such as request/response duration, client
+                    and server latency, etc.
+                  enum: [true, false]
+                  default: false
+                basicAuthRealm:
+                  type: string
+                  description: >
+                    Specifies a quoted string for the basic authentication 
+                    realm. The system sends this string to a client whenever 
+                    authorization fails.
+                  default: ''
+                oneConnect:
+                  type: boolean
+                  default: false
+                  description: >
+                    Specifies, when checked (enabled), that the system performs HTTP header transformations for the purpose of keeping connections open.
+                    The default is disabled. This setting is applicable only when you configure a OneConnect pool.
+                oneConnectStatusReuse:
+                  type: string
+                  default: '200 206'
+                  description: >
+                    Specifies a quoted string for the status reuse for the one connect.
+                headerInsert:
+                  type: string
+                  description: >
+                    Specifies a quoted header string that you want to insert 
+                    into an HTTP request. You can also specify none.
+                  pattern: "^$|^([\\x21-\\x39\\x3B-\\x7E]+:[\\x09\\x20-\\x7E\\x80-\\xff]*[\\x21-\\x7E\\x80-\\xff]+)*$"
+                  maxLength: 64000
+                  default: ''
+                headerErase:
+                  type: string
+                  description: >
+                    Specifies the header string that you want to erase from an 
+                    HTTP request. You can also specify none.
+                  pattern: "^[\\x21-\\x39\\x3B-\\x7E]*$"
+                  maxLength: 64000
+                  default: ''
+                fallbackHost:
+                  type: string
+                  description: >
+                    Specifies an HTTP fallback host; HTTP redirection allows 
+                    you to redirect HTTP traffic to another protocol identifier,
+                    host name, port number, or URI path.
+                  pattern: '^(([^:/?#]+):)?(//([^/?#]*))?([^?#]*)(\?([^#]*))?(#(.*))?'
+                  maxLength: 4096
+                  default: ''
+                fallbackStatusCodes:
+                  type: array
+                  description: >
+                    Specifies one or more three-digit status codes that can be 
+                    returned by an HTTP server.
+                  items:
+                    type: string
+                  default: []
+                responseHeadersPermitted:
+                  type: array
+                  description: >
+                    Specifies headers that the BIG-IP system allows in an HTTP 
+                    response.
+                  items:
+                    type: string
+                  default: []
+                encryptCookies:
+                  type: array
+                  description: >
+                    Encrypts specified cookies that the BIG-IP system sends to 
+                    a client system.
+                  items:
+                    type: string
+                  default: []
+                encryptCookieSecret:
+                  type: string
+                  description: >
+                    Specifies a passphrase for the cookie encryption.
+                  default: ''
+                responseChunking:
+                  type: string
+                  description: >
+                    Specifies how to handle chunked and unchunked responses.
+                  default: "sustain"
+                  enum: ["preserve", "selective", "unchunk", "rechunk", "sustain", "last"]
+                requestChunking:
+                  type: string
+                  description: >
+                    Specifies how to handle chunked and unchunked requests.
+                  default: "sustain"
+                  enum: ["preserve", "selective", "unchunk", "rechunk", "sustain", "last"]
+                lwsMaxColumn:
+                  type: integer
+                  description: >
+                    Specifies the maximum number of columns allowed for a 
+                    header that is inserted into an HTTP request.
+                  default: 80
+                  minimum: 0
+                  maximum: 4294967295
+                lwsSeparator:
+                  type: string
+                  description: >
+                    Specifies the linear white space separator that the system 
+                    should use between HTTP headers when a header exceeds the 
+                    maximum width specified by the lws width setting.
+                  default: '\r\n '
+                redirectRewrite:
+                  type: string
+                  description: >
+                    Specifies which of the application HTTP redirects the 
+                    system rewrites to HTTPS.
+                  default: "none"
+                  enum: ["none", "all", "matching", "nodes", "last"]
+                maxHeaderSize:
+                  type: integer
+                  description: >
+                    Specifies the maximum header size
+                  default: 32768
+                  minimum: 0
+                  maximum: 4294967295
+                maxRequests:
+                  type: integer
+                  description: >
+                    Specifies the number of requests that the system accepts 
+                    on a per-connection basis.
+                  default: 0
+                  minimum: 0
+                  maximum: 4294967295
+                maxHeaderCount:
+                  type: integer
+                  description: >
+                    Specifies the maximum number of headers allowed in HTTP 
+                    request/response.
+                  default: 64
+                  minimum: 0
+                  maximum: 4294967295
+                pipelining:
+                  type: string
+                  default: "disable"
+                  enum: ["disable", "enable"]
+                  description: >
+                    Specifies the pipelining in HTTP streams.
+                truncatedRedirects:
+                  type: string
+                  description: >
+                    Specifies what happens if a truncated redirect is seen from 
+                    a server. If enabled, the redirect will be forwarded to the 
+                    client, otherwise the malformed HTTP will be silently 
+                    ignored.
+                  default: "disable"
+                  enum: ["disable", "enable"]
+                insertXforwardedFor:
+                  type: string
+                  description: >
+                    When using connection pooling, which allows clients to make 
+                    use of other client requests' server-side connections, you 
+                    can insert the X-Forwarded-For header and specify a client 
+                    IP address.
+                  default: "disable"
+                  enum: ["disable", "enable"]
+                adaptiveParsing:
+                  type: boolean
+                  default: false
+                  description: >
+                    Specifies parsing in an adaptive way of HTTP.
+                proxyType:
+                  type: string
+                  description: >
+                    Specifies the type of HTTP proxy.
+                  default: "reverse"
+                  enum: ["reverse", "explicit", "transparent"]
+                passthroughOversizeClientHeaders:
+                  type: boolean
+                  description: >
+                    Specifies the behavior when too-large client 
+                    headers are received. If enabled, will switch to pass 
+                    through mode instead of rejecting the connection.
+                  default: false
+                passthroughExcessClientHeaders:
+                  type: boolean
+                  description: >
+                    Specifies the behavior when too many client headers are 
+                    received. If enabled, will switch to pass through mode 
+                    instead of rejecting the connection.
+                  default: false
+                passthroughOversizeServerHeaders:
+                  type: boolean
+                  description: >
+                    Specifies the behavior when too-large server headers are 
+                    received. If enabled, will switch to pass through mode 
+                    instead of rejecting the connection.
+                  default: false
+                passthroughExcessServerHeaders:
+                  type: boolean
+                  description: >
+                    Specifies the behavior when too many server headers are 
+                    received. If enabled, will switch to pass through mode 
+                    instead of rejecting the connection.
+                  default: false
+                passthroughPipeline:
+                  type: string
+                  default: "allow"
+                  enum: ["reject", "allow", "passthrough"]
+                  description: >
+                    Enables or disables HTTP/1.1 pipelining.
+                    If Pass Through is selected, then the HTTP filter will switch to pass through mode and be disabled if pipelined data is seen.
+                    The default value is Allow, which means that clients can make requests even when prior requests have not received a response.
+                    In order for this to succeed, however, destination servers must include support for pipelining.
+                passthroughUnknownMethod:
+                  type: string
+                  description: >
+                    Specifies whether to allow, reject or switch to 
+                    pass-through mode when an unknown HTTP method is parsed.
+                  default: "allow"
+                  enum: ["reject", "allow", "passthrough"]
+                knownMethods:
+                  type: array
+                  description: >
+                    Specifies which HTTP methods count as being known.  
+                    Removing RFC-defined methods from this list will cause the 
+                    HTTP filter to not recognize them.
+                  items:
+                    type: string
+                  default: ['CONNECT', 'DELETE', 'GET', 'HEAD', 'LOCK', 
+                        'OPTIONS', 'POST', 'PROPFIND', 'PUT', 'TRACE', 'UNLOCK']
+                sendProxyViaHeaderInRequest:
+                  type: string
+                  description: >
+                    Specifies whether to append, remove, or preserve a Via 
+                    header in an HTTP request.
+                  default: "preserve"
+                  enum: ["remove", "preserve", "append"]
+                sendProxyViaHeaderInResponse:
+                  type: string
+                  description: >
+                    Specifies whether to append, remove, or preserve a Via 
+                    header in an HTTP response.
+                  default: "preserve"
+                  enum: ["remove", "preserve", "append"]
+                sendProxyViaHeaderHostName:
+                  type: string
+                  description: >
+                    Specifies the hostname to include into Via header.
+                  default: ''
+                acceptXff:
+                  type: boolean
+                  description: >
+                    Enables or disables trusting the client IP 
+                    address, and statistics from the client IP address, based on
+                    the request's XFF (X-forwarded-for) headers, if they exist.
+                  default: false
+                xffAlternativeNames:
+                  type: array
+                  description: >
+                    Specifies alternative XFF headers instead of the default 
+                    X-forwarded-for header.
+                  items:
+                    type: string
+                  default: []
+                serverAgentName:
+                  type: string
+                  description: >
+                    Specifies the value of the Server header in responses that 
+                    the BIG-IP itself generates.
+                  pattern: "^$|^[\\x21-\\x7E\\x80-\\xff]([\\x09\\x20-\\x7E\\x80-\\xff]*[\\x21-\\x7E\\x80-\\xff]+)*$"
+                  maxLength: 64000
+                  default: BigIP
+                fwdpDnsResolver:
+                  type: string
+                  description: >
+                    Specifies the dns-resolver object that will be used to 
+                    resolve hostnames in proxy requests.
+                  default: ''
+                fwdpRouteDomain:
+                  type: string
+                  description: >
+                    Specifies the route-domain that will be used for outbound 
+                    proxy requests.
+                  default: ''
+                fwdpTunnelName:
+                  type: string
+                  description: >
+                    Specifies the tunnel that will be used for outbound proxy 
+                    requests.  This enables other virtual servers to receive 
+                    connections initiated by the proxy service.
+                  default: ''
+                fwdpConnectAllowed:
+                  type: boolean
+                  description: >
+                    Specifies the behavior of the proxy service for CONNECT 
+                    requests.
+                  default: false
+                fwdpIpv6:
+                  type: boolean
+                  description: >
+                    Specifies that URIs will attempted to be resolved as IPv6 
+                    addresses before trying as IPv4.
+                  default: false
+                fwdpHostnames:
+                  type: array
+                  description: >
+                    Specifies the which host names are to be treated as local. 
+                    Proxy requests made for those hosts will be treated as 
+                    regular HTTP requests and will be sent to the configured 
+                    default pool.
+                  items:
+                    type: string
+                  default: []
+                hstsMode:
+                  type: string
+                  description: >
+                    Specifies whether to include the HSTS response header.
+                  default: "disable"
+                  enum: ["disable", "enable"]
+                hstsMaximumAge:
+                  type: integer
+                  description: >
+                    Specifies the maximum age to assume the connection should 
+                    remain secure.
+                  default: 16070400
+                  minimum: 0
+                  maximum: 4294967295
+                hstsIncludeSubdomains:
+                  type: string
+                  description: >
+                    Specifies whether to include the includeSubdomains 
+                    directive in the HSTS header.
+                  default: "enable"
+                  enum: ["disable", "enable"]
+                hstsPreload:
+                  type: string
+                  description: >
+                    Specifies whether to include the preload directive in the 
+                    HSTS header.
+                  default: "disable"
+                  enum: ["disable", "enable"]
+                fwdpConnectErrorMsg:
+                  type: string
+                  description: >
+                    Specifies the error message that will be returned to the 
+                    browser when a proxy request can't be completed because of 
+                    a failure to establish the outbound connection.
+                  default: ''
+                fwdpDnsErrorMsg:
+                  type: string
+                  description: >
+                    Specifies the error message that will be returned to the 
+                    browser when a proxy request can't be completed because of 
+                    a failure to resolve the hostname in the request.
+                  default: ''
+                fwdpBadRequestErrorMsg:
+                  type: string
+                  description: >
+                    Specifies the error message that will be returned to the 
+                    browser when a proxy request can't be completed because the 
+                    request was malformed.
+                  default: ''
+                fwdpBadResponseErrorMsg:
+                  type: string
+                  description: >
+                    Specifies the error message that will be returned to the 
+                    browser when a proxy request can't be completed because the 
+                    response was malformed
+                  default: ''
+  names:
+    kind: F5BigHttpSetting
+    plural: f5-big-http-settings
+    singular: f5-big-http-setting
+    # shortNames:
+    # - httpset
+    # - httpprof
+  scope: Namespaced

@@ -1,0 +1,33 @@
+{{- if .Values.analyzer.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Chart.Name }}-grpc-svc
+  labels:
+    run: {{ .Chart.Name }}-grpc-svc
+    type: grpc
+spec:
+  selector:
+    run: {{ .Values.analyzer.name }}
+  ports:
+    - name: f5-analyzer-grpc
+      protocol: TCP
+      port: {{ .Values.analyzer.grpc.port }}            # External Service port
+      targetPort: {{ .Values.analyzer.grpc.port }}      # Pod port
+  type: ClusterIP                                         # Internal communication within the cluster
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: f5-analyzer
+  labels:
+    app: {{ .Values.analyzer.name }}
+spec:
+  ports:
+  - port: {{ .Values.analyzer.f5_csm_qkview.grpc_port }}
+    name: grpc-port-qkview
+    protocol: TCP
+    targetPort: {{ .Values.analyzer.f5_csm_qkview.grpc_port }}
+  selector:
+    run: {{ .Values.analyzer.name }}
+{{- end }}

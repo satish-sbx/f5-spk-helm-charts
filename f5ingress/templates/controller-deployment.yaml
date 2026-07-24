@@ -1,0 +1,1122 @@
+{{- if and (eq .Values.controller.kind "deployment") (not (index .Values "f5-tmm").tmm.Only) }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ default (include "f5ingress.name" .) .Values.controller.name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    product-version: {{ .Values.product.version }}
+    {{- include "f5ingress.labels" . | nindent 4 }}
+    metrics-prometheus: publish
+
+spec:
+  replicas: {{ .Values.controller.replicaCount }}
+  selector:
+    matchLabels:
+      app: {{ include "f5ingress.appName" . }}
+  template:
+    metadata:
+      labels:
+        product-version: {{ .Values.product.version }}
+        metrics-prometheus: publish
+        app: {{ include "f5ingress.appName" . }}
+        {{- if (eq .Values.global.platformType "mbip-ve") }}
+        tenant-selector: {{ .Release.Name }}-tenant
+        qkview-collect: {{ .Release.Name }}
+        {{- end }}
+
+{{- if or (and (index .Values "f5-tmm").enabled (index .Values "f5-tmm").tmm.scaling.enable) (.Values.controller.pod.annotations) }}
+      annotations:
+{{- if and (index .Values "f5-tmm").enabled (index .Values "f5-tmm").tmm.grpc.enabled }}
+{{ toYaml (index .Values "f5-tmm").tmm.grpc.annotations | indent 8 }}
+{{- end}}
+
+{{- if .Values.controller.pod.annotations }}
+{{ toYaml .Values.controller.pod.annotations | indent 8 }}
+{{- end }}
+{{- end }}
+    spec:
+      {{- if .Values.controller.securityContext }}
+      securityContext:
+        {{- if .Values.controller.securityContext.fsGroup }}
+        fsGroup: {{ .Values.controller.securityContext.fsGroup }}
+        {{- end }}
+      {{- end }}
+      {{- if and .Values.imageCredentials .Values.imageCredentials.name }}
+      imagePullSecrets:
+        - name: {{ .Values.imageCredentials.name }}
+      {{- else }}
+      imagePullSecrets: []
+      {{- end }}
+{{- if .Values.controller.nodeSelector }}
+      nodeSelector:
+{{ toYaml .Values.controller.nodeSelector | indent 8 }}
+{{- end }}
+{{- if .Values.controller.tolerations }}
+      tolerations:
+{{ toYaml .Values.controller.tolerations | indent 6 }}
+{{- end }}
+{{- if .Values.controller.affinity }}
+      affinity:
+{{ toYaml .Values.controller.affinity | indent 8 }}
+{{- end }}
+      serviceAccountName: {{ include "f5ingress.serviceAccountName" . }}
+      hostNetwork: {{ .Values.controller.hostNetwork }}
+      containers:
+      - image: "{{ .Values.controller.image.repository | required ".Values.controller.image.repository is required." }}/{{ .Values.controller.image.name }}:{{ .Chart.AppVersion }}"
+        name: {{ include "f5ingress.name" . }}
+        imagePullPolicy: "{{ .Values.controller.image.pullPolicy }}"
+        volumeMounts:
+        - name: vol-mount-tmp
+          mountPath: /tmp
+          subPath: f5ingress-tmp          
+          readOnly: false
+        - name: vol-mount-run
+          mountPath: /run
+          subPath: f5ingress-run
+          readOnly: false
+        - name: vol-mount-logs
+          mountPath: /logs
+          subPath: f5ingress-logs
+          readOnly: false
+        - name: volume-log-level
+          mountPath: /log_level
+        - name: geoip-shared-volume
+          mountPath: /shared/geoip
+          readOnly: true
+{{- if not .Values.global.core.streaming }}
+        - mountPath: /var/crashagent/cores
+          name: f5-core-store
+          readOnly: false
+{{- end }}
+{{- if and (index .Values "f5-tmm").enabled (index .Values "f5-tmm").tmm.grpc.enabled }}
+        {{- if (eq .Values.global.platformType "mbip-ve") }}
+        - name: pv-data
+          subPath: f5ingress-grpc-clt
+          mountPath: /tls/f5ingress/grpc/clt
+        {{- else }}
+        - name: tls-f5ingress-grpc-clt-volume
+          mountPath: /tls/f5ingress/grpc/clt
+        {{- end }}
+{{- end }}
+        {{- if (eq .Values.global.platformType "mbip-ve") }}
+        - name: pv-data
+          subPath: logs
+          mountPath: /logs
+        {{- end }}
+        {{- if (eq .Values.global.platformType "mbip-ve") }}
+        - name: pv-data
+          subPath: f5ingress-qkview
+          mountPath: /tls/f5ingress/qkview
+        {{- else }}
+        - name: tls-f5-controller-qkview-volume
+          mountPath: /tls/f5-controller/qkview
+          readOnly: true
+        {{- end }}
+{{- if and (index .Values "f5-tmm").enabled (index .Values "f5-tmm").tmm.grpc.enabled }}
+        {{- if (eq .Values.global.platformType "mbip-ve") }}
+        - name: pv-data
+          subPath: f5ingress-webhookvalidating-svr
+          mountPath: /tls/f5ingress/webhookvalidating/svr
+        {{- else }}
+        - name: tls-f5ingress-webhookvalidating-svr-volume
+          mountPath: /tls/f5ingress/webhookvalidating/svr 
+        {{- end }}
+{{- end }}
+{{- if not (eq .Values.controller.crdListConfigMapName "") }}
+        - name: crd-list-config
+          mountPath: /etc/f5ingress/crds
+          readOnly: true
+{{- end }}
+{{- if .Values.controller.fluentbit_sidecar.enabled }}
+        - name: f5-log-pipes
+          mountPath: /var/run/f5
+{{- end }}
+        - name: f5-msg-pipes
+          mountPath: /var/run/msg
+        - name: kernel-cores
+          mountPath: {{ .Values.global.core.mountPath | default "/var/crash" }}
+          subPath: {{ .Values.controller.image.name }}-cores
+
+        ports:
+        - name: qkview-collect
+          containerPort: {{ .Values.controller.qkview.grpc.port }}
+          protocol: TCP
+{{- if .Values.controller.f5ingressDebug }}
+        - name: debug-web
+          containerPort: {{ .Values.controller.debug.port }}
+{{- end }}
+{{- if and (index .Values "f5-tmm").enabled (index .Values "f5-tmm").tmm.scaling.enable }}
+        - name: prometheus
+          containerPort: {{ (index .Values "f5-tmm").tmm.scaling.prometheus.port }}
+{{- end }}
+        lifecycle:
+          preStop:
+            exec:
+              command: ["/usr/bin/crashagent", "-wait"]
+
+        resources:
+{{ toYaml .Values.controller.resources | indent 10 }}
+        {{- if .Values.controller.securityContext}}
+        securityContext:
+          allowPrivilegeEscalation: {{ .Values.controller.securityContext.allowPrivilegeEscalation }}
+          privileged: {{ .Values.controller.securityContext.privileged }}
+          readOnlyRootFilesystem: {{ .Values.controller.securityContext.readOnlyRootFilesystem }}
+          {{- if .Values.controller.securityContext.runAsNonRoot }}
+          runAsNonRoot: {{ .Values.controller.securityContext.runAsNonRoot }}
+          {{- end }}
+          {{- if .Values.controller.securityContext.runAsUser }}
+          runAsUser: {{ .Values.controller.securityContext.runAsUser }}
+          {{- end }}
+          {{- if .Values.controller.securityContext.runAsGroup }}
+          runAsGroup: {{ .Values.controller.securityContext.runAsGroup }}
+          {{- end }}
+        {{- end }}
+#       # Exposed metadata to environment variable used by f5ingress.
+        env:
+        - name: QK_GRPC_PORT
+          value: "{{ .Values.controller.qkview.grpc.port }}"
+        {{- if (eq .Values.global.platformType "mbip-ve") }}
+        - name: QK_TLS_CA_BUNDLE
+          value: "/tls/f5ingress/qkview/ca.pem"
+        - name: QK_TLS_CERT_FILE
+          value: "/tls/f5ingress/qkview/f5ingress-qkview.pem"
+        - name: QK_TLS_KEY_FILE
+          value: "/tls/f5ingress/qkview/f5ingress-qkview-key.pem"
+        - name: F5_CONSOLE_LOGGING_ENABLED
+          value: "true"
+        {{- else }}
+        - name: QK_TLS_CA_BUNDLE
+          value: "/tls/f5-controller/qkview/ca.crt"
+        - name: QK_TLS_CERT_FILE
+          value: "/tls/f5-controller/qkview/tls.crt"
+        - name: QK_TLS_KEY_FILE
+          value: "/tls/f5-controller/qkview/tls.key"
+        {{- end }}
+        {{- if (eq .Values.global.platformType "mbip-ve") }}
+        - name: VAULT_ROLE_NAME
+        # TODO: this needs the common tenant prefix, whenever the common helm charts are included in this repo
+          value: {{ .Values.global.gslb.vault.roleName }}
+        - name: VAULT_PORT
+          value: "{{ .Values.global.gslb.vault.port }}"
+        - name: VAULT_HOST
+          value: {{ .Values.global.gslb.vault.vaultHost }}      
+        {{- end }}
+        - name: REPORT_INTERVAL
+          value: {{ .Values.controller.report.interval | quote }}
+        - name: POD_IP
+          valueFrom:
+            fieldRef:
+              apiVersion: v1
+              fieldPath: status.podIP
+        - name: POD_NAMESPACE
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.namespace
+        - name: K8S_QPS
+          value: "{{ .Values.controller.advanced.k8sQPS }}"
+        - name: K8S_BURST
+          value: "{{ .Values.controller.advanced.k8sBurst }}"
+        - name: PLATFORM_TYPE
+          value: "{{ .Values.global.platformType }}"
+        - name: CLOUD_ENV
+          value: "{{ .Values.global.cloudEnv.enabled }}"
+        {{- if (eq .Values.global.cloudEnv.enabled true) }}
+        - name: CLOUD_TRUSTED_PROFILE
+          value: "{{ .Values.global.cloudEnv.cloudTrustedProfile }}"
+        - name: CLOUD_REGION
+          value: "{{ .Values.global.cloudEnv.cloudRegion}}"
+        - name: CLOUD_VPC
+          value: "{{ .Values.global.cloudEnv.cloudVpc}}"
+        - name: CLOUD_PROVIDER
+          value: "{{ .Values.global.cloudEnv.cloudProvider }}"
+        - name: CLOUD_NETWORK_CONFIGMAP
+          value: "{{ .Values.global.cloudEnv.cloudNetworkConfigmap }}"
+        {{- if eq .Values.global.cloudEnv.cloudProvider "aws" }}
+        - name: CLOUD_HOST_DEVICE_NAME
+          value: "{{ .Values.global.cloudEnv.cloudHostDeviceName }}"
+        - name: CLOUD_HOST_DEVICE_TAG
+          value: "{{ .Values.global.cloudEnv.cloudHostDeviceTag }}"
+        {{- end }}
+        {{- end}}
+        - name: CONTROLLER_APP_LABEL
+          value: {{ include "f5ingress.appName" . }}
+        - name: TMM_CONFIGMAPS
+          value: $(POD_NAMESPACE)/{{ include "f5ingress.configName" . }}
+        - name: TMM_LOGS_CONFIGMAP
+          value: $(POD_NAMESPACE)/{{ include "f5ingress.f5tmmlogconfigName" . }}
+        {{- if .Values.controller.crashFlag.enabled }}
+        - name: IS_CRASHFLAG_ENABLED
+          value: "{{ .Values.controller.crashFlag.enabled}}"
+        {{- end }}
+        - name: INGRESS_CLASS
+          value: "{{ .Values.controller.ingressClass }}"
+        - name: USE_INGRESS_CLASS_ONLY
+          value: "{{ .Values.controller.useIngressClassOnly }}"
+        {{- if .Values.controller.watchNamespace }}
+        - name: WATCH_NAMESPACE
+          value: {{ include "f5ingress.watchNamespaceString" . }}
+        {{- end }}
+        {{- if .Values.controller.ocpRoute.enabled }}
+        - name: ROUTE_TRANSLATION_ENABLED
+          value: "true"
+        {{- end }}
+        {{- if not (eq .Values.controller.crdListConfigMapName "") }}
+        - name: CRD_LIST_CONFIG_MAP_NAME
+          value: "{{ .Values.controller.crdListConfigMapName }}"
+        {{- end }}
+        - name: GRPC_ENFORCE_ALPN_ENABLED
+          value: "false"
+        - name: CWC_NAMESPACE
+          value: "{{ .Values.controller.cwcNamespace | default "default" }}"
+        - name: HEALTH_STATUS
+          value: "{{ .Values.controller.healthStatus }}"
+        - name: HEALTH_STATUS_URI
+          value: "{{ .Values.controller.healthStatusURI }}"
+        - name: DEBUG_WEB_PORT
+          value: "{{ .Values.controller.debug.port }}"
+        - name: F5INGRESS_DEBUG
+          value: "{{ .Values.controller.f5ingressDebug }}"
+        - name: CREATE_TMM_LB_SERVICE
+          value: "{{ .Values.controller.createTmmLBService }}"
+        - name: LOG_LEVEL
+          value: "{{ .Values.controller.logLevel }}"
+        - name: GOMAXPROCS
+          valueFrom:
+            resourceFieldRef:
+              resource: limits.cpu
+              divisor: "1"
+{{- if .Values.controller.reportIngressStatus.enable }}
+        - name: IS_REPORTINGRESS_STATUS_ENABLED
+          value: {{ if (index .Values "controller" "reportIngressStatus" "enable") }}"true"{{ else }}"false"{{ end }}
+{{- end }}
+        - name: VALIDATION_SVC_PORT
+          value: "{{ .Values.controller.validationService.port }}"
+        - name: VALIDATION_SVC_SSLKEYPATH
+          value: "{{ .Values.controller.validationService.sslKeyPath }}"
+        - name: VALIDATION_SVC_SSLCERTPATH
+          value: "{{ .Values.controller.validationService.sslCertPath }}"
+        - name: VALIDATION_SVC_SSLKEYNAME
+          value: "{{ .Values.controller.validationService.sslKeyName }}"
+        - name: VALIDATION_SVC_SSLCERTNAME
+          value: "{{ .Values.controller.validationService.sslCertName}}"
+{{- if (index .Values "f5-tmm").enabled }}
+        - name: ENABLE_PROMETHEUS_METRICS
+          value: "{{ (index .Values "f5-tmm").tmm.scaling.enable }}"
+        - name: PROMETHEUS_METRICS_LISTEN_PORT
+          value: "{{ (index .Values "f5-tmm").tmm.scaling.prometheus.port }}"
+        - name: ENABLE_VXLAN
+          value: "{{ (index .Values "f5-tmm").tmm.vxlan.enabled }}"
+        - name: VXLAN_NAME
+          value: "{{ (index .Values "f5-tmm").tmm.vxlan.name }}"
+        - name: VXLAN_PORT
+          value: "{{ (index .Values "f5-tmm").tmm.vxlan.port }}"
+        - name: VXLAN_KEY
+          value: "{{ (index .Values "f5-tmm").tmm.vxlan.key }}"
+        - name: VXLAN_LOCAL_IP
+          value: "{{ (index .Values "f5-tmm").tmm.vxlan.localIp }}"
+        - name: VXLAN_SELF_IP
+          value: "{{ (index .Values "f5-tmm").tmm.vxlan.selfIp }}"
+        - name: FBD_OVERRIDE
+          value: "{{ (index .Values "f5-tmm").tmm.vxlan.workaroundFdbOverrides }}"
+        - name: USE_FLANNEL
+          value: "{{ (index .Values "f5-tmm").tmm.vxlan.useFlannel }}"
+        - name: STATIC_ROUTE_NODE_NETMASK
+          value: "{{ (index .Values "f5-tmm").tmm.vxlan.staticRouteNodeNetmask }}"
+        - name: STATIC_ROUTE_POOL_MEMBER_NETMASK
+          value: "{{ (index .Values "f5-tmm").tmm.vxlan.staticRoutePoolMemberNetmask }}"
+        - name: USE_SNATPOOL
+          value: "{{ (index .Values "f5-tmm").tmm.egress.useSnatpools }}"
+        - name: TMM_APP_LABEL
+          value: "{{ (index .Values "f5-tmm").tmm.name }}"
+        - name: ENABLE_UNNUMBERED_VLAN
+          value: {{ if (eq .Values.global.unnumberedBgpEnabled true) }}"true"{{ else }}"false"{{ end }}
+{{- end }}
+        - name: ROUTING_CONFIG_ENABLED
+          value: "{{ .Values.controller.routing.enabled}}"
+        - name: ROUTING_MPLS_ENABLED
+          value: "{{ .Values.controller.routing.mplsEnabled}}"
+        - name: ROUTING_GRPC_SERVICE_NAME
+          value: "{{ .Values.controller.routing.serviceName}}"
+        - name: GRPC_ROUTING_PORT
+          value: "{{ .Values.controller.routing.port}}"
+        - name: EGRESS_SNATPOOL_NAME
+          value: "{{ .Values.controller.egress.snatpoolName }}"
+        - name: PCCD_ENABLED
+          value: "{{ and .Values.global.afm.enabled  .Values.global.afm.pccd.enabled }}"
+        - name: PCCD_CONT_ENABLED
+          value: "{{ and (index .Values "f5-afm").enabled  (index .Values "f5-afm").afm.pccd.enabled }}"
+        - name: IPSD_ENABLED
+          value: "{{ (index .Values "f5-ipsd").enabled }}"
+        - name: DWBLD_ENABLED
+          value: "{{ (index .Values "f5-dwbld").enabled }}"
+        - name: DOWNLOADER_ENABLED
+          value: "{{ (index .Values "f5-downloader").enabled }}"
+        - name: GSLB_ENGINE_ENABLED
+          value: "{{ .Values.gslbEngine.enabled }}"
+        - name: GSLB_PROBE_AGENT_ENABLED
+          value: "{{ .Values.gslbProbeAgent.enabled }}"
+        - name: DNSX_ENABLED
+          value: "{{ .Values.dnsx.enabled }}"
+        {{- if .Values.gslbEngine.enabled }}
+        - name: GSLB_DELETION_GRACE_PERIOD_SEC
+          value: "{{ .Values.gslbEngine.gslbDeletionGracePeriodSec }}"
+        {{- if and (ne .Values.global.platformType "mbip-ve") ((index .Values "f5-tmm").tmm.pseudoCNI.enabled) }}
+        - name: GSLB_NODE_INTERFACE_NAME
+          value: {{ required "A valid .Values.gslbEngine.interfacename entry required!" .Values.gslbEngine.interfacename }}
+        {{- end }} # if ne .Values.global.platformType "mbip-ve"
+        {{- end }}
+        - name: CRDUPDATE_ENABLED
+          value: "{{ and (index .Values "f5-downloader").enabled .Values.controller.crdupdater.enabled }}"
+        - name: SNIC_MGR_ENABLED
+          value: "{{ .Values.global.snicmgr.enabled }}"
+        - name: SNIC_LACPD_ENABLED
+          value: "{{ .Values.global.lacpd.enabled }}"
+        - name: BDOSD_ENABLED
+          value: "{{ .Values.global.bdosd.enabled }}"
+        - name: CSRC_NAMESPACE
+          value: "{{ .Values.controller.csrcNamespace | default .Release.Namespace }}"
+        - name: CRASHAGENT_SRC_DIR
+          value: {{ .Values.global.core.mountPath | default "/var/crash" | quote }}
+        - name: CRASHAGENT_DEST_DIR
+          value: "/var/crashagent/cores"
+        - name: CRASHAGENT_STREAMING
+          value: {{ .Values.global.core.streaming | quote }}
+        - name: CRASHAGENT_COREMON_ADDR
+          value: {{ .Values.global.core.coremonAddr | default "0.0.0.0:8088" | quote }}
+        - name: CONTAINER_NAME
+          value: {{ include "f5ingress.name" . }}
+        - name: CONTAINER_IMAGE_VERSION
+          value: {{ .Chart.AppVersion | quote }}
+        - name: NAMESPACE
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.namespace
+        - name: NODE
+          valueFrom:
+            fieldRef:
+              fieldPath: spec.nodeName
+        - name: POD_NAME
+          valueFrom:
+            fieldRef:
+              apiVersion: v1
+              fieldPath: metadata.name
+{{- if (index .Values "f5-tmm").enabled }}
+        {{- if (index .Values "f5-tmm").tmm.grpc.enabled }}
+        - name: GRPC_ENABLED
+          value: "{{ (index .Values "f5-tmm").tmm.grpc.enabled }}"
+        - name: GRPC_SERVICE_NAME
+          value: "{{ (index .Values "f5-tmm").tmm.grpc.name }}"
+        - name: PCCD_GRPC_SERVICE_NAME
+          value: "{{ .Values.global.afm.pccd.grpc.name }}"
+        - name: IPSD_GRPC_SERVICE_NAME
+          value: "{{ .Values.global.ipsd.grpc.name }}"
+        - name: DWBLD_GRPC_SERVICE_NAME
+          value: "{{ .Values.global.dwbld.grpc.name }}"
+        - name: SNIC_MGR_GRPC_SERVICE_NAME
+          value: "{{ .Values.global.snicmgr.grpc.name }}"
+        - name: SNIC_LACPD_GRPC_SERVICE_NAME
+          value: "{{ .Values.global.lacpd.grpc.name }}"
+        - name: BDOSD_GRPC_SERVICE_NAME
+          value: "{{ .Values.global.bdosd.grpc.name }}"
+        - name: DOWNLOADER_GRPC_SERVICE_NAME
+          value: "{{ .Values.global.downloader.grpc.name }}"
+        - name: GSLB_ENGINE_GRPC_SERVICE_NAME
+          value: "{{ .Values.gslbEngine.grpc.name }}"
+        - name: GSLB_PROBE_AGENT_GRPC_SERVICE_NAME
+          value: "{{ .Values.gslbProbeAgent.grpc.name }}"
+        - name: DNSX_GRPC_SERVICE_NAME
+          value: "{{ .Values.dnsx.grpc.name }}"
+        - name: ANALYZER_ENABLED
+          value: "{{ (index .Values "f5-analyzer").enabled }}"
+        - name: ANALYZER_GRPC_SERVICE_NAME
+          value: "{{ (index .Values "f5-analyzer").grpc.name }}"
+        {{- end }}
+        {{- if (index .Values "f5-tmm").tmm.network.attachment.definitionName }}
+        - name: TMM_NETWORK_ATTACHMENT_DEFINITIONNAME
+          value: "{{ (index .Values "f5-tmm").tmm.network.attachment.definitionName }}"
+        {{- end }}
+        {{- if (index .Values "f5-tmm").tmm.network.attachment.address}}
+        - name: NETWORK_ATTACHMENT_ADDRESS
+          value: "{{ (index .Values "f5-tmm").tmm.network.attachment.address }}"
+        {{- end }}
+        {{- if (index .Values "f5-tmm").tmm.network.vfio.enabled}}
+        - name: USE_VFIO
+          value: "{{ (index .Values "f5-tmm").tmm.network.vfio.enabled }}"
+        {{- end }}
+        {{- if (index .Values "f5-tmm").tmm.icni2.enabled }}
+        - name: ICNI20_ENABLED
+          value: "{{ (index .Values "f5-tmm").tmm.icni2.enabled }}"
+        {{- end }}
+        {{- if (index .Values "f5-tmm").tmm.ovn_meg.enabled }}
+        - name: OVN_MEG_ENABLED
+          value: "{{ (index .Values "f5-tmm").tmm.ovn_meg.enabled }}"
+        {{- end }}
+        {{- if (index .Values "f5-tmm").tmm.pseudoCNI.enabled }}
+        - name: PSEUDO_CNI_ENABLED
+          value: "true"
+        {{- end }}
+        {{- if (index .Values "f5-tmm").tmm.bfdToOVN.enabled }}
+        {{- if and ((index .Values "f5-tmm").tmm.dynamicRouting.enabled) (.Values.controller.watchNamespace) }}
+        - name: BFD_TO_OVN_ENABLED
+          value: "{{ (index .Values "f5-tmm").tmm.bfdToOVN.enabled }}"
+        {{- else if not (index .Values "f5-tmm").tmm.dynamicRouting.enabled }}
+          {{ fail "tmm.dynamicRouting is required for BFD to OVN." }}
+        {{- else }}
+          {{ fail "controller.watchNamespace is required for BFD to OVN." }}
+        {{- end }}
+        {{- end }}
+{{- end }}
+        {{- if and (index .Values "f5-downloader").enabled .Values.controller.crdupdater.enabled }}
+        - name: GRPC_CRDUPDATE_PORT
+          value: "{{ .Values.controller.crdupdater.grpc.port | default "8750" }}"
+        {{- end }}
+        {{- if .Values.controller.fluentbit_sidecar.enabled }}
+        - name: SIDECAR_ENABLED
+          value: "true"
+        {{- end }}
+        {{- if (eq .Values.global.platformType "mbip-ve") }}
+        - name: BIGCNE_VE
+          value: "true"
+        - name: BIGIP_NEXT_GRPC_TMM_PORT
+          value: "{{ (index .Values "f5-tmm").tmm.grpc.port | default "8750" }}"
+        - name: TMM_APP_KEY
+          value: "app.kubernetes.io/name"
+        {{- end }}
+        - name: MAX_ACTIVE_TMM_REPLICAS
+          value: "{{ .Values.controller.maxActiveReplicas }}"
+        - name: TMM_DEFAULT_MTU
+          value: "{{ .Values.global.tmmDefaultMTU }}"
+        {{- if .Values.controller.extraEnvs }}
+{{ toYaml .Values.controller.extraEnvs | indent 8 }}
+        {{- end }}
+        {{- if .Values.global.enableReleaseConfig }}
+        envFrom: 
+          - configMapRef:
+                name: {{ .Values.releaseConfig | default .Release.Name }}-configmap
+        {{- end }}
+{{- end }}
+
+{{- if .Values.controller.tmm_pod_manager.enabled }}
+      - name: {{ .Values.controller.tmm_pod_manager.name }}
+        image: "{{ .Values.controller.tmm_pod_manager.image.repository | required ".Values.controller.tmm_pod_manager.image.repository is required." }}/{{ .Values.controller.tmm_pod_manager.image.name }}:{{ .Values.controller.tmm_pod_manager.image.tag }}"
+        imagePullPolicy: {{ .Values.controller.tmm_pod_manager.image.pullPolicy }}
+        ports:
+        - containerPort: {{ .Values.controller.tmm_pod_manager.qkview.grpc_port }}
+          name: tpm-qkview
+          protocol: TCP
+        lifecycle:
+          preStop:
+            exec:
+              command: ["/usr/bin/crashagent", "-wait"]
+        volumeMounts:
+        - name: vol-mount-tmp
+          mountPath: /tmp
+          subPath: qkview-tmp 
+          readOnly: false
+        - name: vol-mount-run
+          mountPath: /run
+          subPath: qkview-run 
+          readOnly: false
+        - name: vol-mount-logs
+          mountPath: /logs
+          subPath: qkview-logs 
+          readOnly: false 
+        - name: volume-log-level
+          mountPath: /log_level
+        - name: f5-msg-pipes
+          mountPath: /var/run/msg
+        {{- if (eq .Values.global.platformType "mbip-ve") }}
+        - name: pv-data
+          subPath: tpm-grpc-clt
+          mountPath: /tls/tpm/grpc/clt
+        - name: pv-data
+          subPath: tpm-grpc-svr
+          mountPath: /tls/tpm/grpc/svr
+        - name: pv-data
+          subPath: tpm-qkview
+          mountPath: /tls/tpm/qkview
+        - name: pv-data
+          subPath: logs
+          mountPath: /logs
+        {{- else }}
+        - name: tls-tpm-grpc-clt-volume
+          mountPath: /tls/tpm/grpc/clt
+          readOnly: true
+        - name: tls-tpm-grpc-svr-volume
+          mountPath: /tls/tpm/grpc/svr
+          readOnly: true
+        - name: tls-tpm-qkview-volume
+          mountPath: /tls/tpm/qkview
+          readOnly: true
+        {{- end }}
+        - name: kernel-cores
+          mountPath: {{ .Values.global.core.mountPath | default "/var/crash" }}
+          subPath: {{ .Values.controller.tmm_pod_manager.image.name }}-cores
+        {{- if not .Values.global.core.streaming }}
+        - name: f5-core-store
+          mountPath: /var/crashagent/cores
+          readOnly: false
+        {{- end }}
+        {{- if .Values.controller.fluentbit_sidecar.enabled }}
+        - name: f5-log-pipes
+          mountPath: /var/run/f5
+        {{- end }}
+
+{{- if .Values.controller.tmm_pod_manager.resources }}
+        resources:
+{{ toYaml .Values.controller.tmm_pod_manager.resources | indent 10 }}
+{{- end }}
+        {{- if .Values.controller.tmm_pod_manager.securityContext }}
+        securityContext:
+          readOnlyRootFilesystem: {{ .Values.controller.tmm_pod_manager.securityContext.readOnlyRootFilesystem }}
+          {{- if .Values.controller.tmm_pod_manager.securityContext.runAsNonRoot }}
+          runAsNonRoot: {{ .Values.controller.tmm_pod_manager.securityContext.runAsNonRoot }}
+          {{- end }}
+          {{- if .Values.controller.tmm_pod_manager.securityContext.runAsUser }}
+          runAsUser: {{ .Values.controller.tmm_pod_manager.securityContext.runAsUser }}
+          {{- end }}
+          {{- if .Values.controller.tmm_pod_manager.securityContext.runAsGroup }}
+          runAsGroup: {{ .Values.controller.tmm_pod_manager.securityContext.runAsGroup }}
+          {{- end }}
+        {{- end }}
+        env:
+        - name: POD_NAMESPACE
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.namespace
+        - name: GRPC_SRV_NAME
+          value: "{{ .Values.controller.tmm_pod_manager.grpc.name | default "grpc-pod-mgr-svc" }}"
+        - name: GRPC_SRV_PORT
+          value: "8752"
+        - name: GRPC_TLS_ENABLED
+          value: "true"
+        - name: CLUSTER_MODE
+          value: "SingleCluster"
+        - name: CRASHAGENT_SRC_DIR
+          value: {{ .Values.global.core.mountPath | default "/var/crash" | quote }}
+        - name: CRASHAGENT_DEST_DIR
+          value: "/var/crashagent/cores"
+        - name: CRASHAGENT_STREAMING
+          value: {{ .Values.global.core.streaming | quote }}
+        - name: CRASHAGENT_COREMON_ADDR
+          value: {{ .Values.global.core.coremonAddr | default "0.0.0.0:8088" | quote }}
+        - name: CONTAINER_NAME
+          value: {{ .Values.controller.tmm_pod_manager.name | quote }}
+        - name: CONTAINER_IMAGE_VERSION
+          value: {{ .Values.controller.tmm_pod_manager.image.tag | quote }}
+        - name: NAMESPACE
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.namespace
+        - name: NODE
+          valueFrom:
+            fieldRef:
+              fieldPath: spec.nodeName
+        - name: POD_NAME
+          valueFrom:
+            fieldRef:
+              apiVersion: v1
+              fieldPath: metadata.name
+        - name: QK_GRPC_PORT
+          value: "{{ .Values.controller.tmm_pod_manager.qkview.grpc_port }}"
+        {{- if (eq .Values.global.platformType "mbip-ve") }}
+        - name: QK_TLS_CA_BUNDLE
+          value: /tls/tpm/grpc/svr/ca.pem
+        - name: QK_TLS_CERT_FILE
+          value: /tls/tpm/grpc/svr/tpm-qkview.pem
+        - name: QK_TLS_KEY_FILE
+          value: /tls/tpm/grpc/svr/tpm-qkview-key.pem
+        {{- else }}
+        - name: QK_TLS_CA_BUNDLE
+          value: "/tls/tpm/qkview/ca.crt"
+        - name: QK_TLS_CERT_FILE
+          value: "/tls/tpm/qkview/tls.crt"
+        - name: QK_TLS_KEY_FILE
+          value: "/tls/tpm/qkview/tls.key"
+        {{- end }}
+    {{- if (index .Values "f5-tmm").enabled }}
+        - name: PLATFORM_TYPE
+          value: "{{ .Values.global.platformType }}"
+        - name: GRPC_SERVICE_NAME_TMM
+          value: "{{ (index .Values "f5-tmm").tmm.grpc.name }}"
+        - name: TMM_APP_LABEL
+          value: "{{ (index .Values "f5-tmm").tmm.name }}"
+        {{- if (eq .Values.global.platformType "mbip-ve") }}
+        - name: F5_CONSOLE_LOGGING_ENABLED
+          value: "true"
+        - name: TMM_APP_KEY
+          value: "app.kubernetes.io/name"
+        {{- end }}
+        {{- if .Values.controller.fluentbit_sidecar.enabled }}
+        - name: SIDECAR_ENABLED
+          value: "true"
+        {{- end }}
+    {{- end }}
+{{- end }}
+
+{{- if and (index .Values "f5-downloader").enabled .Values.controller.crdupdater.enabled }}
+      - image: "{{ .Values.controller.crdupdater.image.repository | required ".Values.controller.crdupdater.image.repository is required." }}/{{ .Values.controller.crdupdater.image.name }}:{{ .Values.controller.crdupdater.image.tag }}"
+        name: {{ .Values.controller.crdupdater.name }}
+        imagePullPolicy: "{{ .Values.controller.crdupdater.image.pullPolicy }}"
+        ports:
+        - containerPort: {{ .Values.controller.crdupdater.qkview.grpc_port }}
+          name: crd-grpc-port
+          protocol: TCP
+        lifecycle:
+          preStop:
+            exec:
+              command: ["/usr/bin/crashagent", "-wait"]
+        {{- if .Values.controller.crdupdater.resources }}
+        resources:
+          {{- if .Values.controller.crdupdater.resources.limits }}
+          limits:
+            memory: {{ .Values.controller.crdupdater.resources.limits.memory | default "512Mi" }}
+            cpu: {{ .Values.controller.crdupdater.resources.limits.cpu | default "1" }}
+          {{- end }}
+          {{- if .Values.controller.crdupdater.resources.requests }}
+          requests:
+            memory: {{ .Values.controller.crdupdater.resources.requests.memory | default "256Mi" }}
+            cpu: {{ .Values.controller.crdupdater.resources.requests.cpu | default "0.5" }}
+          {{- end }}
+        {{- end }}
+        volumeMounts:
+        - name: volume-log-level
+          mountPath: /log_level
+        - name: vol-mount-tmp
+          mountPath: /tmp
+          subPath: updater-tmp 
+          readOnly: false
+        - name: vol-mount-run
+          mountPath: /run
+          subPath: updater-run 
+          readOnly: false
+        - name: vol-mount-logs
+          mountPath: /logs
+          subPath: updater-logs 
+          readOnly: false
+        - name: geoip-shared-volume
+          mountPath: /shared/geoip
+          readOnly: false
+        - name: kernel-cores
+          mountPath: {{ .Values.global.core.mountPath | default "/var/crash" }}
+          subPath: {{ .Values.controller.crdupdater.image.name }}-cores
+        {{- if not .Values.global.core.streaming }}
+        - mountPath: /var/crashagent/cores
+          name: f5-core-store
+          readOnly: false
+        {{- end }}
+        {{- if .Values.controller.fluentbit_sidecar.enabled }}
+        - name: f5-log-pipes
+          mountPath: /var/run/f5
+        {{- end }}
+        - name: tls-crdupdater-grpc-svr-volume
+          mountPath: /tls/crdupdater/grpc/svr/
+          readOnly: true
+        - name: tls-crdupdater-qkview-volume
+          mountPath: /tls/crdupdater/qkview
+          readOnly: true
+        {{- if .Values.controller.crdupdater.securityContext}}
+        securityContext:
+          allowPrivilegeEscalation: {{ .Values.controller.crdupdater.securityContext.allowPrivilegeEscalation }}
+          readOnlyRootFilesystem: {{ .Values.controller.crdupdater.securityContext.readOnlyRootFilesystem }}
+          {{- if .Values.controller.crdupdater.securityContext.runAsUser }}
+          runAsUser: {{ .Values.controller.crdupdater.securityContext.runAsUser }}
+          {{- end }}
+          {{- if .Values.controller.crdupdater.securityContext.runAsGroup }}
+          runAsGroup: {{ .Values.controller.crdupdater.securityContext.runAsGroup }}
+          {{- end }}
+        {{- end }}
+        env:
+        - name: POD_IP
+          valueFrom:
+            fieldRef:
+              apiVersion: v1
+              fieldPath: status.podIP
+        - name: POD_NAMESPACE
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.namespace
+        - name: GRPC_SRV_PORT
+          value: "{{ .Values.controller.crdupdater.grpc.port | default "8750" }}"
+        - name: GRPC_SRV_ENABLED
+          value: "true"
+        - name: GRPC_SRV_TLS
+          value: "true"
+        - name: GRPC_SRV_CA
+          value: {{ .Values.controller.crdupdater.grpc.ca | default "ca_root.crt" }}
+        - name: GRPC_SRV_CERT
+          value: {{ .Values.controller.crdupdater.grpc.cert | default "grpc-crdupdater-server.crt" }}
+        - name: GRPC_SRV_KEY
+          value: {{ .Values.controller.crdupdater.grpc.key | default "grpc-crdupdater-server.key" }}
+        - name: GRPC_CLIENT_CA
+          value: {{ .Values.controller.crdupdater.grpc.client_ca | default "ca_root.crt" }}
+        - name: GRPC_REMOTE_DNS
+          value: {{ (index .Values "f5-tmm").tmm.grpc.name }}
+        - name: PATH_CERTS
+          value: "/tls/crdupdater/grpc/svr"
+        - name: PATH_KEYS
+          value: "/tls/crdupdater/grpc/svr"
+        - name: LOG_LEVEL
+          value: {{ if .Values.controller.crdupdater.debug }}"debug"{{ else }}{{ .Values.controller.crdupdater.log_level | default "notice" }}{{ end }}
+        - name: CFG_DBG_ENABLED
+          value: {{ if .Values.controller.crdupdater.debug }}"true"{{ else }}"false"{{ end }}
+        - name: WRITE_BLOB_TO_FILE
+          value: {{ if .Values.controller.crdupdater.debug }}"true"{{ else }}"false"{{ end }}
+        - name: CRASHAGENT_SRC_DIR
+          value: {{ .Values.global.core.mountPath | default "/var/crash" | quote }}
+        - name: CRASHAGENT_DEST_DIR
+          value: "/var/crashagent/cores"
+        - name: CRASHAGENT_STREAMING
+          value: {{ .Values.global.core.streaming | quote }}
+        - name: CRASHAGENT_COREMON_ADDR
+          value: {{ .Values.global.core.coremonAddr | default "0.0.0.0:8088" | quote }}
+        - name: CONTAINER_NAME
+          value: {{ .Values.controller.crdupdater.name | quote }}
+        - name: CONTAINER_IMAGE_VERSION
+          value: {{ .Values.controller.crdupdater.image.tag | quote }}
+        - name: NAMESPACE
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.namespace
+        - name: NODE
+          valueFrom:
+            fieldRef:
+              fieldPath: spec.nodeName
+        - name: POD_NAME
+          valueFrom:
+            fieldRef:
+              apiVersion: v1
+              fieldPath: metadata.name
+        - name: QK_GRPC_PORT
+          value: "{{ .Values.controller.crdupdater.qkview.grpc_port }}"
+        - name: QK_TLS_CA_BUNDLE
+          value: "/tls/crdupdater/qkview/ca.crt"
+        - name: QK_TLS_CERT_FILE
+          value: "/tls/crdupdater/qkview/tls.crt"
+        - name: QK_TLS_KEY_FILE
+          value: "/tls/crdupdater/qkview/tls.key"
+        {{- if .Values.controller.fluentbit_sidecar.enabled }}
+        - name: SIDECAR_ENABLED
+          value: "true"
+        {{- end }}
+        {{- if .Values.controller.crdupdater.k8sprobes.enabled }}
+        readinessProbe:
+          tcpSocket:
+            port: {{ .Values.controller.crdupdater.grpc.port }}
+          initialDelaySeconds: {{ .Values.controller.crdupdater.k8sprobes.readinessProbe.initialDelaySeconds }}
+          periodSeconds: {{ .Values.controller.crdupdater.k8sprobes.readinessProbe.periodSeconds }}
+        livenessProbe:
+          tcpSocket:
+            port: {{ .Values.controller.crdupdater.grpc.port }}
+          initialDelaySeconds: {{ .Values.controller.crdupdater.k8sprobes.livenessProbe.initialDelaySeconds }}
+          periodSeconds: {{ .Values.controller.crdupdater.k8sprobes.livenessProbe.periodSeconds }}
+          failureThreshold: {{ .Values.controller.crdupdater.k8sprobes.livenessProbe.failureThreshold }}
+        {{- end }}
+{{- end }}
+
+{{- if .Values.controller.fluentbit_sidecar.enabled }}
+      - image: "{{ .Values.controller.fluentbit_sidecar.image.repository | required ".Values.controller.fluentbit_sidecar.image.repository is required." }}/{{ .Values.controller.fluentbit_sidecar.image.name }}:{{ .Values.controller.fluentbit_sidecar.image.tag }}"
+        name: {{ .Values.controller.fluentbit_sidecar.name }}
+        imagePullPolicy: {{ .Values.controller.fluentbit_sidecar.image.pullPolicy }}
+        {{- if .Values.controller.securityContext }}
+        securityContext:
+          privileged: {{ .Values.controller.securityContext.privileged }}
+          readOnlyRootFilesystem: {{ .Values.controller.securityContext.readOnlyRootFilesystem }}
+          {{- if .Values.controller.securityContext.runAsNonRoot }}
+          runAsNonRoot: {{ .Values.controller.securityContext.runAsNonRoot }}
+          {{- end }}
+          {{- if .Values.controller.securityContext.runAsUser }}
+          runAsUser: {{ .Values.controller.securityContext.runAsUser }}
+          {{- end }}
+        {{- end }}
+        stdin: true
+        tty: true
+        lifecycle:
+          preStop:
+            exec:
+              command: ["/usr/bin/crashagent", "-wait"]
+        resources: {{- toYaml .Values.controller.fluentbit_sidecar.resources | nindent 10 }}
+        env:
+          - name: NAMESPACE
+            valueFrom:
+              fieldRef:
+                fieldPath: metadata.namespace
+          - name: NODE
+            valueFrom:
+              fieldRef:
+                fieldPath: spec.nodeName
+          - name: POD_NAME
+            valueFrom:
+              fieldRef:
+                apiVersion: v1
+                fieldPath: metadata.name
+          - name: POD_ID
+            valueFrom:
+              fieldRef:
+                fieldPath: metadata.uid
+          - name: POD
+            valueFrom:
+              fieldRef:
+                fieldPath: metadata.name
+          - name: CRASHAGENT_SRC_DIR
+            value: {{ .Values.global.core.mountPath | default "/var/crash" | quote }}
+          - name: CRASHAGENT_DEST_DIR
+            value: "/var/crashagent/cores"
+          - name: CRASHAGENT_STREAMING
+            value: {{ .Values.global.core.streaming | quote }}
+          - name: CRASHAGENT_COREMON_ADDR
+            value: {{ .Values.global.core.coremonAddr | default "0.0.0.0:8088" | quote }}
+          - name: CONTAINER_NAME
+            value: {{ .Values.controller.fluentbit_sidecar.name | quote }}
+          - name: CONTAINER_IMAGE_VERSION
+            value: {{ .Values.controller.fluentbit_sidecar.image.tag | quote }}
+          - name: QK_TLS_CA_BUNDLE
+            value: "/tls/fluentbit/qkview/ca.crt"
+          - name: QK_TLS_CERT_FILE
+            value: "/tls/fluentbit/qkview/tls.crt"
+          - name: QK_TLS_KEY_FILE
+            value: "/tls/fluentbit/qkview/tls.key"
+        volumeMounts:
+        {{- toYaml .Values.controller.fluentbit_sidecar.volumeMounts | nindent 10 }}
+          - name: tls-f5-controller-qkview-volume
+            mountPath: /tls/fluentbit/qkview
+            readOnly: true
+          - name: kernel-cores
+            mountPath: {{ .Values.global.core.mountPath | default "/var/crash" }}
+            subPath: {{ .Values.controller.fluentbit_sidecar.image.name }}-cores
+        {{- if not .Values.global.core.streaming }}
+          - mountPath: /var/crashagent/cores
+            name: f5-core-store
+            readOnly: false
+        {{- end }}
+        {{- if .Values.controller.fluentbit_sidecar.fluentbit.tls.enabled }}
+        {{- if (eq .Values.global.platformType "mbip-ve") }}
+          - name: pv-data
+            subPath: f5ingressfluentbit-tcp-clt
+            mountPath: /tls/f5ingressfluentbit/tcp/clt
+        {{- else }}
+          - name: tls-f5ingressfluentbit-tcp-clt-volume
+            mountPath: /tls/f5ingressfluentbit/tcp/clt
+        {{- end }}
+        {{- end}}
+{{- end }}
+
+{{- if .Values.controller.f5_lic_helper.enabled }}
+      - image: "{{ .Values.controller.f5_lic_helper.image.repository | required ".Values.controller.f5_lic_helper.image.repository is required." }}/{{ .Values.controller.f5_lic_helper.image.name }}:{{ .Values.controller.f5_lic_helper.image.tag }}"
+        name: {{ .Values.controller.f5_lic_helper.name }}
+        imagePullPolicy: {{ .Values.controller.f5_lic_helper.image.pullPolicy }}
+        ports:
+        - containerPort: {{ .Values.controller.f5_lic_helper.qkview.grpc_port }}
+          name: lic-grpc-port
+          protocol: TCP
+        lifecycle:
+          preStop:
+            exec:
+              command: ["/usr/bin/crashagent", "-wait"]
+        resources: {{- toYaml .Values.controller.f5_lic_helper.resources | nindent 10 }}  
+        {{- if .Values.controller.securityContext }}
+        securityContext:
+          allowPrivilegeEscalation: {{ .Values.controller.f5_lic_helper.securityContext.allowPrivilegeEscalation }}
+          readOnlyRootFilesystem: {{ .Values.controller.f5_lic_helper.securityContext.readOnlyRootFilesystem }}
+          privileged: {{ .Values.controller.f5_lic_helper.securityContext.privileged }}
+          {{- if .Values.controller.f5_lic_helper.securityContext.runAsNonRoot }}
+          runAsNonRoot: {{ .Values.controller.f5_lic_helper.securityContext.runAsNonRoot }}
+          {{- end }}
+          {{- if .Values.controller.f5_lic_helper.securityContext.runAsUser }}
+          runAsUser: {{ .Values.controller.f5_lic_helper.securityContext.runAsUser }}
+          {{- end }}
+          {{- if .Values.controller.f5_lic_helper.securityContext.runAsGroup }}
+          runAsGroup: {{ .Values.controller.f5_lic_helper.securityContext.runAsGroup }}
+          {{- end }}
+        {{- end }}
+        env:
+        - name: QK_GRPC_PORT
+          value: "{{ .Values.controller.f5_lic_helper.qkview.grpc_port }}"
+        - name: QK_TLS_CA_BUNDLE
+          value: "/tls/f5-lic-helper/qkview/ca.crt"
+        - name: QK_TLS_CERT_FILE
+          value: "/tls/f5-lic-helper/qkview/tls.crt"
+        - name: QK_TLS_KEY_FILE
+          value: "/tls/f5-lic-helper/qkview/tls.key"
+        {{- if .Values.controller.fluentbit_sidecar.enabled }}
+        - name: FLUENTBIT_ENABLED
+          value: "true"
+        {{- end }}
+        - name: RABBITMQ_NAMESPACE
+          value: {{ .Values.controller.f5_lic_helper.rabbitmqNamespace }}
+        - name: POD_NAMESPACE
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.namespace
+        - name: CRASHAGENT_SRC_DIR
+          value: {{ .Values.global.core.mountPath | default "/var/crash" | quote }}
+        - name: CRASHAGENT_DEST_DIR
+          value: "/var/crashagent/cores"
+        - name: CRASHAGENT_STREAMING
+          value: {{ .Values.global.core.streaming | quote }}
+        - name: CRASHAGENT_COREMON_ADDR
+          value: {{ .Values.global.core.coremonAddr | default "0.0.0.0:8088" | quote }}
+        - name: CONTAINER_NAME
+          value: {{ .Values.controller.f5_lic_helper.name | quote }}
+        - name: CONTAINER_IMAGE_VERSION
+          value: {{ .Values.controller.f5_lic_helper.image.tag | quote }}
+        - name: NAMESPACE
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.namespace
+        - name: NODE
+          valueFrom:
+            fieldRef:
+              fieldPath: spec.nodeName
+        - name: POD_NAME
+          valueFrom:
+            fieldRef:
+              apiVersion: v1
+              fieldPath: metadata.name
+        volumeMounts:
+        - name: vol-mount-tmp
+          mountPath: /tmp
+          subPath: lic-tmp 
+          readOnly: false
+        - name: vol-mount-run
+          mountPath: /run
+          subPath: lic-run 
+          readOnly: false 
+        - name: vol-mount-logs
+          mountPath: /logs
+          subPath: lic-logs
+          readOnly: false  
+        - name: volume-log-level
+          mountPath: /log_level
+        {{- if not .Values.global.core.streaming }}
+        - name: f5-core-store
+          readOnly: false
+          mountPath: /var/crashagent/cores
+        {{- end }}
+        {{- if .Values.controller.fluentbit_sidecar.enabled }}
+        - name: f5-log-pipes
+          mountPath: /var/run/f5
+        {{- end }}
+        - name: tls-f5-lic-helper-qkview-volume
+          mountPath: /tls/f5-lic-helper/qkview
+          readOnly: true
+        - name: f5-msg-pipes
+          mountPath: /var/run/msg
+        - name: kernel-cores
+          mountPath: {{ .Values.global.core.mountPath | default "/var/crash" }}
+          subPath: {{ .Values.controller.f5_lic_helper.image.name }}-cores
+        - name: tls-f5-lic-helper-amqp-clt-volume
+          mountPath: /tls/lichelper/amqp/clt
+{{- end }}
+
+      volumes:
+      - name: vol-mount-tmp
+        emptyDir: {}
+      - name: vol-mount-run
+        emptyDir: {}
+      - name: vol-mount-logs
+        emptyDir: {}  
+      - name: volume-log-level
+        configMap:
+          name: {{ include "f5ingress.logsConfigName" . }}
+      - name: kernel-cores
+        emptyDir: {}
+      {{- if not .Values.global.core.streaming }}
+      - name: f5-core-store
+        hostPath:
+          path: /home/crash/f5
+      {{- end }}
+{{- if and (index .Values "f5-tmm").enabled (index .Values "f5-tmm").tmm.grpc.enabled }}
+      {{- if (eq .Values.global.platformType "mbip-ve") }}
+      - name: pv-data
+        persistentVolumeClaim:
+          claimName: data-store
+      {{- else }}
+      - name: tls-f5ingress-grpc-clt-volume
+        secret:
+          secretName: tls-f5ingress-grpc-clt-secret
+      - name: tls-f5ingress-webhookvalidating-svr-volume
+        secret:
+          secretName: tls-f5ingress-webhookvalidating-svr-secret
+      {{- end }}
+{{- end }}
+{{- if not (eq .Values.controller.crdListConfigMapName "") }}
+      - name: crd-list-config
+        configMap:
+          name: "{{ .Values.controller.crdListConfigMapName }}"
+{{- end }}
+{{- if .Values.controller.f5_lic_helper.enabled }}
+      - name: tls-f5-lic-helper-amqp-clt-volume
+        secret:
+          secretName: tls-f5-lic-helper-amqp-clt-secret
+{{- end }}
+{{- if .Values.controller.fluentbit_sidecar.enabled }}
+      - name: f5-log-pipes
+        emptyDir: {}
+      - name: f5-f5ingress-fluentbit-config
+        configMap:
+          name: f5-f5ingress-fluentbit-config
+      {{- if .Values.controller.fluentbit_sidecar.fluentbit.tls.enabled }}
+      - name: tls-f5ingressfluentbit-tcp-clt-volume
+        secret:
+          secretName: tls-f5ingressfluentbit-tcp-clt-secret
+      {{- end }}
+{{- end }}
+      - name: rabbit-client-certs
+        secret:
+          secretName: client-certs
+      - name: rabbit-client-keys
+        secret:
+          secretName: client-certs
+      - name: rabbit-client-ca-cert
+        secret:
+          secretName: client-certs
+      - name: f5-msg-pipes
+        emptyDir: {}
+# secrets for grpc communication with tmm-pod-manager
+      - name: tls-tpm-grpc-clt-volume
+        secret:
+          secretName: tls-tpm-grpc-clt-secret
+# secrets for grpc communication from controller with qkview
+      - name: tls-f5-controller-qkview-volume
+        secret:
+          secretName: tls-f5-controller-qkview-secret
+{{- if (index .Values "f5-tmm").tmm.pseudoCNI.enabled }}
+      - name: tls-csrc-grpc-clt-volume
+        secret:
+          secretName: tls-pseudocni-csrc-grpc-clt-secret
+{{- end }}
+{{- if .Values.controller.tmm_pod_manager.enabled }}
+      - name: tls-tpm-grpc-svr-volume
+        secret:
+          secretName: tls-tpm-grpc-svr-secret
+# secrets for grpc communication from tmm_pod_manager with qkview
+      - name: tls-tpm-qkview-volume
+        secret:
+          secretName: tls-tpm-qkview-secret
+{{- end }}
+{{- if and (index .Values "f5-downloader").enabled .Values.controller.crdupdater.enabled }}
+      - name: tls-crdupdater-grpc-svr-volume
+        secret:
+          secretName: tls-crdupdater-grpc-svr-secret
+{{- end }}
+{{- if .Values.controller.crdupdater.enabled }}
+# secrets for grpc communication from crdupdater with qkview
+      - name: tls-crdupdater-qkview-volume
+        secret:
+          secretName: tls-crdupdater-qkview-secret
+{{- end }}
+{{- if .Values.controller.f5_lic_helper.enabled }}
+# secrets for grpc communication from lic-helper with qkview
+      - name: tls-f5-lic-helper-qkview-volume
+        secret:
+          secretName: tls-f5-lic-helper-qkview-secret
+{{- end }}
+{{- if (index .Values "f5-analyzer").enabled }}
+      - name: tls-analyzer-grpc-clt-volume
+        secret:
+          secretName: tls-analyzer-grpc-clt-secret
+{{- end }}
+      - name: geoip-shared-volume
+        emptyDir: {}

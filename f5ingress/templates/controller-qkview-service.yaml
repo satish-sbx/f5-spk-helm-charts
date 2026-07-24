@@ -1,0 +1,50 @@
+---
+{{ $controller_grpc_port := (.Values.controller.qkview.grpc.port | int )}}
+{{ $lic_grpc_port := (.Values.controller.f5_lic_helper.qkview.grpc_port | int )}}
+{{ $crdupdater_grpc_port := (.Values.controller.crdupdater.qkview.grpc_port | int )}}
+{{ $tpm_grpc_port := (.Values.controller.tmm_pod_manager.qkview.grpc_port | int )}}
+apiVersion: v1
+kind: Service
+metadata:
+  {{- if (eq .Values.global.platformType "mbip-ve") }}
+  name: {{ include "f5ingress.name" . }}
+  labels:
+    app: {{ include "f5ingress.name" . }}
+    type: grpc
+  {{- else }}
+  name: {{ include "f5ingress.appName" . }}
+  labels:
+    app: {{ include "f5ingress.appName" . }}
+    type: grpc
+  {{- end }}
+spec:
+  selector:
+  {{- if (eq .Values.global.platformType "mbip-ve") }}
+    app: {{ include "f5ingress.appName" . }}
+  {{- else }}
+    app: {{ include "f5ingress.name" . }}
+  {{- end }}
+  clusterIP: "None"
+  ports:
+    - protocol: TCP
+      name: controller-qkview-port
+      port: {{ $controller_grpc_port }}
+      targetPort: {{ $controller_grpc_port }}
+  {{- if .Values.controller.f5_lic_helper.enabled }}
+    - protocol: TCP
+      name: lic-qkview-port
+      port: {{ $lic_grpc_port }}
+      targetPort: {{ $lic_grpc_port }}
+  {{- end }}
+  {{- if .Values.controller.crdupdater.enabled }}
+    - protocol: TCP
+      name: crdupdater-qkview-port
+      port: {{ $crdupdater_grpc_port }}
+      targetPort: {{ $crdupdater_grpc_port }}
+  {{- end }}
+  {{- if .Values.controller.tmm_pod_manager.enabled }}
+    - protocol: TCP
+      name: tmm-pod-manager-qkview-port
+      port: {{ $tpm_grpc_port }}
+      targetPort: {{ $tpm_grpc_port }}
+  {{- end }}

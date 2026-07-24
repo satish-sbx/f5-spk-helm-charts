@@ -1,0 +1,167 @@
+{{- if (eq .Values.global.platformType "arm") }}
+# 1. Define the ServiceAccount
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ .Values.serviceAccount.name }}
+  namespace: {{ .Release.Namespace }}
+
+---
+# 2. Define the ClusterRole
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: node-labeler-role
+rules:
+  - apiGroups: [""]
+    resources: ["nodes"]
+    verbs: ["get", "update"]
+
+---
+# 3. Define the ClusterRoleBinding
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: node-labeler-role-binding
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: node-labeler-role
+subjects:
+  - kind: ServiceAccount
+    name: {{ .Values.serviceAccount.name }}
+    namespace: {{ .Release.Namespace }}
+
+---
+# 4. Define the DaemonSet
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: "{{ .Values.image.name }}"
+  namespace: {{ .Release.Namespace }}
+  labels:
+    name: "{{ .Values.image.name }}"
+spec:
+  selector:
+    matchLabels:
+      name: "{{ .Values.image.name }}"
+  template:
+    metadata:
+      {{- if .Values.pod.annotations }}
+      annotations:
+        {{ toYaml .Values.pod.annotations | nindent 8 }}
+      {{- end }}
+      labels:
+        name: "{{ .Values.image.name }}"
+    spec:
+      imagePullSecrets:
+        - name: {{ .Values.imageCredentials.name }}
+      {{- if .Values.affinity }}
+      affinity:
+        {{ toYaml .Values.affinity | nindent 8 }}
+      {{- end }}
+      serviceAccountName: {{ .Values.serviceAccount.name }}
+      {{- if .Values.cni.install_sf }}
+      initContainers:
+      - name: init-f5-tmm-cni
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          privileged: false      
+        image: "{{ .Values.cni.repository }}/{{ .Values.cni.image.name }}:{{ .Values.cni.image.tag }}"
+        command:
+        - /install
+        args:
+        - /host/cni-bin/{{ .Values.cni.config.type }}
+        volumeMounts:
+          - name: host-mount
+            mountPath: /host/cni-bin
+      {{- end }}
+      containers:
+        - name: {{ .Values.image.name }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            privileged: false
+          image: "{{ .Values.image.repository }}/{{ .Values.image.name }}:{{ .Values.image.tag }}"
+          volumeMounts:
+          - name: smartnic-pf-config-p0
+            mountPath: /config
+          - name: smartnic-pf-config-p1
+            mountPath: /config1
+          - name: node-labeler-logs
+            mountPath: {{ .Values.config.logsDir }}
+          - name: dpu-serial-number
+            mountPath: /dpu_sn
+          env:
+          - name: NODE_NAME
+            valueFrom:
+              fieldRef:
+                fieldPath: spec.nodeName
+          - name: APP_LABEL_KEY
+            value: {{.Values.config.labelKey}}
+          - name: APP_LABEL_VALUE
+            value: {{.Values.config.labelValue}}
+          - name: POD_NAME
+            valueFrom:
+              fieldRef:
+                fieldPath: metadata.name
+          - name: CONTAINER_NAME
+            value: {{ .Values.image.name }}
+          - name: PF_MOUNT_PATH_P0
+            value: /config
+          - name: PF_MOUNT_PATH_P1
+            value: /config1
+          - name: DPU_SN_MOUNT_PATH
+            value: /dpu_sn
+          - name: LOGS_MOUNT_DIRECTORY
+            value: {{ .Values.config.logsDir }}
+          - name: PF_MAC_LABEL_KEY_P0
+            value: {{ .Values.config.macLabelKeyp0 }}
+          - name: PF_MAC_LABEL_KEY_P1
+            value: {{ .Values.config.macLabelKeyp1 }}
+          - name: DPU_SN_LABEL_KEY
+            value: {{ .Values.config.dpuSNLabelKey }}
+          imagePullPolicy: "{{ .Values.image.pullPolicy }}"
+      volumes:
+      - name: smartnic-pf-config-p0
+        hostPath:
+          path: {{ .Values.config.macMountFileP0 }}
+          type: File
+      - name: smartnic-pf-config-p1
+        hostPath:
+          path: {{ .Values.config.macMountFileP1 }}
+          type: File
+      - name: node-labeler-logs
+        hostPath:
+          path: {{ .Values.config.logsDir }}
+          type: Directory
+      - name: dpu-serial-number
+        hostPath:
+          path: {{ .Values.config.dpuSNMountFile }}
+          type: File
+      {{- if .Values.cni.install_sf }}
+      - name: host-mount
+        hostPath:
+          path: "{{ .Values.cni.config.destination }}"
+      {{- end }}
+      nodeSelector:
+        app: f5-tmm
+      {{- if .Values.tolerations }}
+      tolerations:
+        {{ toYaml .Values.tolerations | nindent 8 }}
+      {{- end }}
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                - key: {{ .Values.config.macLabelKeyp0 }}
+                  operator: DoesNotExist
+              - matchExpressions:
+                - key: {{ .Values.config.macLabelKeyp1 }}
+                  operator: DoesNotExist
+              - matchExpressions:
+                - key: {{ .Values.config.dpuSNLabelKey }}
+                  operator: DoesNotExist
+{{- end }}

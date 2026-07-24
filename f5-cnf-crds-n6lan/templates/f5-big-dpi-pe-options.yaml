@@ -1,0 +1,230 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: f5-big-dpi-pe-optionses.k8s.f5net.com
+spec:
+  group: k8s.f5net.com
+  versions:
+    - name: v1
+      served: true
+      storage: true
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - name: Ready
+          jsonPath: .status.conditions[?(@.type=="Programmed")].status
+          type: string
+          description: Current status of this custom resource
+        - name: Message
+          jsonPath: .status.conditions[?(@.type=="Programmed")].message
+          type: string
+          description: Message describing status of this custom resource
+        - name: Age
+          jsonPath: .metadata.creationTimestamp
+          type: date
+          description: Age of this custom resource
+      schema:
+        openAPIV3Schema:
+          type: object
+          required:
+          - spec
+          properties:
+            status:
+              type: object
+              properties:
+                conditions:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      type:
+                        description: Current status of this custom resource
+                        type: string
+                      status:
+                        description: Status of the current condition
+                        type: string
+                      observedGeneration:
+                        type: integer
+                        format: int32
+                        default: 0
+                      reason:
+                        description: reason for the condition status
+                        type: string
+                      message:
+                        description: Message describing status of this custom resource
+                        type: string
+                      lastTransitionTime:
+                        description: latest time when this condition was updated
+                        type: string
+                currentStatus:
+                  description: DEPRECATED Current status of this custom resource
+                  type: string
+                  enum: [DEPLOYING, WAITING, SUCCESS, FAILED]
+                message:
+                  description: DEPRECATED Message describing status of this custom resource
+                  type: string
+                generationId:
+                  description: DEPRECATED
+                  type: integer
+                  format: int32
+                  default: 0
+            spec:
+              type: object
+              description: >
+                Specifies the CRD fields. For a blank/default spec use `spec: {}`
+              default: {}
+              properties:
+                dpiGlobalOptions:
+                  default: {}
+                  description: >
+                    Collection of Deep Packet Inspection and GPA Global Options to configure the parameters globally.
+                  type: object
+                  properties:
+                    enableUrlcatCloudQuery:
+                      description: >
+                        Enable URL categorization with local and cloud lookups for enhanced security.
+                      type: boolean
+                      default: false
+                      enum: [false, true]
+                    gpaLogLevel:
+                      description: >
+                        Specifies the logging level for GPA, controlling warnings, notices, informational, and debug logs.
+                      type: string
+                      default: "Warning"
+                      enum: ["Warning","Notice","Informational","Debug"]
+                    dpiLogLevel:
+                      description: >
+                        Specifies the logging level for DPI, controlling warnings, notices, informational, and debug logs.
+                      type: string
+                      default: "Warning"
+                      enum: ["Warning","Notice","Informational","Debug"]
+                    urlcatLogLevel:
+                      description: >
+                        Specifies the logging level for URLCAT, controlling warnings, notices, informational, and debug logs.
+                      type: string
+                      default: "Warning"
+                      enum: ["Warning","Notice","Informational","Debug"]
+                    dpiMaxPackets:
+                      description: >
+                        Dpi Max Packets defines the maximum number of packets analyzed per flow to make a Deep Packet Inspection decision.
+                      type: integer
+                      default: 10
+                      minimum: 1
+                      maximum: 64
+                    classifier:
+                      type: object
+                      description: >
+                        Object for selectively enabling specific classifiers and configure max packets to be inspected.
+                      properties:
+                        enableAbr:
+                          description: >
+                            Set to true to enable Adaptive Bitrate Streaming detection or false to disable it.
+                          type: boolean
+                          default: false
+                          enum: [true, false]
+                        abrMaxPackets:
+                          description: >
+                            Adaptive Bitrate (ABR) is a video streaming technology that dynamically adjusts the 
+                            quality of a video stream in real-time based on the viewer's current network 
+                            conditions and device capabilities.
+                            The Adaptive Bitrate max packet setting defines the maximum number of packets analyzed 
+                            by the DPI engine to classify the video stream and determine its quality, such as 480p, 720p, etc.
+                            This ensures accurate identification of the streaming quality for efficient monitoring and optimization.
+                          type: integer
+                          default: 256
+                          minimum: 200
+                          maximum: 512
+                        enableEvc: 
+                          description: >
+                            Set to true to enable EVC (Encrypted Video Classification) or false to disable it.
+                          type: boolean
+                          default: false
+                          enum: [true, false]
+                        evcMaxPackets:
+                          description: > 
+                            Encrypted Video Classification identifies and analyzes encrypted video traffic to 
+                            determine if it uses Adaptive Bitrate (ABR) streaming and predicts the streaming 
+                            resolution.
+                            Since the video data is encrypted, the classification relies on non-payload features
+                            such as VideoChunk characteristics, rate indicators (e.g., Packets Per Second), 
+                            and L3/L4 characteristics. Machine learning models are trained offline using these 
+                            features and deployed on systems like BigIP for real-time classification
+                            without inspecting encrypted packet payloads.
+                            abrMaxPackets specifies the maximum number of packets analyzed to 
+                            build confidence in detecting the video resolution
+                          type: integer
+                          default: 22500
+                          minimum: 512
+                          maximum: 500000
+                      default: {enableAbr: false}
+                peGlobalOptions:
+                  default: {}
+                  description: >
+                    Collection of the PE Global Options to globally configure the parameters such as log level control, SRDB, and various limits.
+                  type: object 
+                  properties:
+                    peLogLevel:
+                      description: >
+                        Sets the log level for PEM to Critical, Debug, Error, Informational, Warning
+                      type: string
+                      default: "Warning"
+                      enum: ["Critical","Debug","Error","Informational","Warning"]
+                    pePolicyReevaluationInterval:
+                      description: >
+                        Policy Reevaluation Interval refers to the time period at which the 
+                        system re-evaluates an active policy, meaning it checks if the conditions 
+                        of the policy still apply to ongoing traffic flows, and can be configured 
+                        to update the policy enforcement accordingly based on the set interval.
+                      type: integer
+                      default: 20
+                      minimum: 0
+                      maximum: 4294967295
+                    peSessionInactivityTimeout:
+                      description: >
+                        PE Session Inactivity Timeout specifies how long a Policy Enforcer (PE) 
+                        session can remain idle, in minutes, before being terminated due to inactivity.
+                      type: integer
+                      default: 120
+                      minimum: 0
+                      maximum: 525600
+                    peSpmMaxSessionLimit:
+                      description: >
+                        Max session limit refers to the maximum number of concurrent subscriber 
+                        sessions that can be actively managed by the system at any given time.
+                        Note: The maximum session limit is configured at the TMM thread level.
+                      type: integer
+                      default: 524288
+                      minimum: 128
+                      maximum: 1048576
+                    reporting:
+                      default: {}
+                      type: object
+                      description: >
+                        Specifies the configuration to log all the PEM related reports.
+                      properties:
+                        enableHslFlowStartReport:
+                          description: >
+                            Specifies whether PEM HSL flow start reports are generated and 
+                            sent out to the destination endpoint.
+                          type: boolean
+                          default: true
+                          enum: [true, false]
+                        enableHslFlowInterimReport:
+                          description: >
+                            Specifies whether PEM HSL flow interim message reports are generated
+                            and sent out to the destination endpoint.
+                          type: boolean
+                          default: true
+                          enum: [true, false]
+                        hslFlowReportVersion:
+                          description: >
+                            Specifies the BIG-IP software version under which the PEM HSL flow reports 
+                            are generated and sent out to the destination endpoint.
+                          type: string
+                          default: "REPORT_VER_16_1"
+                          enum: ["REPORT_VER_16_1"]
+  names:
+    kind: F5BigDpiPeOptions
+    plural: f5-big-dpi-pe-optionses
+    singular: f5-big-dpi-pe-options
+  scope: Namespaced                              

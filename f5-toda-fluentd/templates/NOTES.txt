@@ -1,0 +1,26 @@
+Log aggregator - FluentD is deployed, which get logs from fluentbit sidecars.
+FluentD outputs:
+    'stdout' is {{ .Values.stdout | quote }}
+    'persistent volume' is {{ .Values.persistence.enabled | quote }}
+        {{- if .Values.persistence.enabled }}
+Persistent volume claim created with:
+    accessModes: {{ .Values.persistence.accessMode | quote }}
+    storage: {{ .Values.persistence.size | quote }}
+    {{ include "f5-toda-fluentd.util.storageClass" . }}
+        {{- end }}
+FluentD hostname: f5-toda-fluentd.{{ .Release.Namespace }}.svc.cluster.local.
+FluentD port: {{ .Values.port | quote }}
+Use this info to connect to it:   
+  --set f5-toda-logging.fluentd.host="f5-toda-fluentd.{{ .Release.Namespace }}.svc.cluster.local."
+  --set f5-toda-logging.fluentd.port={{ .Values.port }}
+
+{{- if not .Values.tls.enabled }}
+TLS is NOT enabled, connection is insecure. Deploy with --set tls.enabled=true
+{{- end}}
+
+FluentD service IP family:
+    {{- if or (eq .Values.serviceIpFamily "ipv4") (eq .Values.serviceIpFamily "ipv6") (eq .Values.serviceIpFamily "ipv4andipv6") }}        
+    serviceIpFamily: .Values.serviceIpFamily
+    {{- else }}
+    Valid options are "ipv4|ipv6|ipv4andipv6" and the default is "ipv4". In ipv4 or ipv6 single stack cluster the corresponding ip family should be set.    
+    {{- end }}

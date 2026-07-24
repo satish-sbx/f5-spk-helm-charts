@@ -1,0 +1,1304 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "dssm.fullname" . }}
+  labels:
+    {{- include "dssm.labels" . | nindent 4 }}
+data:
+  init.sh: |
+    # Script flow
+    # Only when the redis-database or sentinel service is running, the pod is considered ready
+    # 1. Master redis database pod will start
+    # 2. Sentinel pods will start after that
+    # 3. Replica pods will get the master-ip from the sentinel pods and start after
+
+    # Below variables are passed to the pod via yaml
+    # IS_DB_POD
+    # IS_SENTINEL_POD
+
+    # To debug, uncomment the below line
+    # > /data/debug
+
+    source /conf/f5log_lib.sh
+    
+    # Initialize log level configuration
+    LOGLEVEL_FILE="/logs/.minlevel.yaml"
+    CURRENT_LOG_LEVEL="info"  # Default log level
+    CONTAINER_IDENTIFIER="${CONTAINER_NAME:-${HOSTNAME:-dssm}}"
+    
+    # Setup fluentbit pipes early for DB and Sentinel pods (before any other logging)
+    # This redirects stdout/stderr to named pipes that fluentbit will read, with f5log formatting
+    if [[ "$IS_DB_POD" == "true" ]] && [[ {{ .Values.db.fluentbit_sidecar.enabled }} == true ]]; then
+      mkdir -p /var/run/f5
+      if [ ! -p "/var/run/f5/dssm_stdout.pipe" ]; then
+        mkfifo -m 0666 /var/run/f5/dssm_stdout.pipe
+      fi
+      if [ ! -p "/var/run/f5/dssm_stderr.pipe" ]; then
+        mkfifo -m 0666 /var/run/f5/dssm_stderr.pipe
+      fi
+      # Redirect to pipes with f5log formatting
+      exec 1> >(while IFS= read -r line; do
+          # Skip if line is already in f5log format (contains "ts"= and "mt"= and "l"=)
+          if [[ "$line" =~ \"ts\"=.*\"mt\"=.*\"l\"= ]]; then
+              echo "$line"
+          else
+              # Strip Redis timestamp pattern (e.g., "154:M 03 Nov 2025 13:17:10.777 *")
+              cleaned_line=$(echo "$line" | sed -E 's/^[0-9]+:[A-Z] [0-9]{2} [A-Za-z]{3} [0-9]{4} [0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3} [*#] ?//')
+              f5log_info "$cleaned_line"
+          fi
+      done >/var/run/f5/dssm_stdout.pipe)
+      exec 2> >(while IFS= read -r line; do
+          # Skip if line is already in f5log format (contains "ts"= and "mt"= and "l"=)
+          if [[ "$line" =~ \"ts\"=.*\"mt\"=.*\"l\"= ]]; then
+              echo "$line"
+          else
+              # Strip Redis timestamp pattern for stderr too
+              cleaned_line=$(echo "$line" | sed -E 's/^[0-9]+:[A-Z] [0-9]{2} [A-Za-z]{3} [0-9]{4} [0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3} [*#] ?//')
+              f5log_warn "$cleaned_line"
+          fi
+      done >/var/run/f5/dssm_stderr.pipe)
+    elif [[ "$IS_SENTINEL_POD" == "true" ]] && [[ {{ .Values.sentinel.fluentbit_sidecar.enabled }} == true ]]; then
+      mkdir -p /var/run/f5
+      if [ ! -p "/var/run/f5/sentinel_stdout.pipe" ]; then
+        mkfifo -m 0666 /var/run/f5/sentinel_stdout.pipe
+      fi
+      if [ ! -p "/var/run/f5/sentinel_stderr.pipe" ]; then
+        mkfifo -m 0666 /var/run/f5/sentinel_stderr.pipe
+      fi
+      # Redirect to pipes with f5log formatting
+      exec 1> >(while IFS= read -r line; do
+          # Skip if line is already in f5log format (contains "ts"= and "mt"= and "l"=)
+          if [[ "$line" =~ \"ts\"=.*\"mt\"=.*\"l\"= ]]; then
+              echo "$line"
+          else
+              # Strip Redis timestamp pattern (e.g., "154:M 03 Nov 2025 13:17:10.777 *")
+              cleaned_line=$(echo "$line" | sed -E 's/^[0-9]+:[A-Z] [0-9]{2} [A-Za-z]{3} [0-9]{4} [0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3} [*#] ?//')
+              f5log_info "$cleaned_line"
+          fi
+      done >/var/run/f5/sentinel_stdout.pipe)
+      exec 2> >(while IFS= read -r line; do
+          # Skip if line is already in f5log format (contains "ts"= and "mt"= and "l"=)
+          if [[ "$line" =~ \"ts\"=.*\"mt\"=.*\"l\"= ]]; then
+              echo "$line"
+          else
+              # Strip Redis timestamp pattern for stderr too
+              cleaned_line=$(echo "$line" | sed -E 's/^[0-9]+:[A-Z] [0-9]{2} [A-Za-z]{3} [0-9]{4} [0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3} [*#] ?//')
+              f5log_warn "$cleaned_line"
+          fi
+      done >/var/run/f5/sentinel_stderr.pipe)
+    else
+      # If fluentbit is not enabled, use process substitution to format logs
+      # Redirect stdout and stderr to f5log_info, but skip lines already in f5log format
+      # and strip Redis timestamps to avoid double timestamping
+      exec 1> >(while IFS= read -r line; do
+          # Skip if line is already in f5log format (contains "ts"= and "mt"= and "l"=)
+          if [[ "$line" =~ \"ts\"=.*\"mt\"=.*\"l\"= ]]; then
+              echo "$line"
+          else
+              # Strip Redis timestamp pattern (e.g., "154:M 03 Nov 2025 13:17:10.777 *")
+              cleaned_line=$(echo "$line" | sed -E 's/^[0-9]+:[A-Z] [0-9]{2} [A-Za-z]{3} [0-9]{4} [0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3} [*#] ?//')
+              f5log_info "$cleaned_line"
+          fi
+      done)
+      exec 2> >(while IFS= read -r line; do
+          # Skip if line is already in f5log format (contains "ts"= and "mt"= and "l"=)
+          if [[ "$line" =~ \"ts\"=.*\"mt\"=.*\"l\"= ]]; then
+              echo "$line"
+          else
+              # Strip Redis timestamp pattern for stderr too
+              cleaned_line=$(echo "$line" | sed -E 's/^[0-9]+:[A-Z] [0-9]{2} [A-Za-z]{3} [0-9]{4} [0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3} [*#] ?//')
+              f5log_warn "$cleaned_line"
+          fi
+      done)
+    fi
+    
+    # Start log level watcher in background
+    /conf/loglevel_watcher.sh &
+    LOGLEVEL_WATCHER_PID=$!
+    # Log level watcher started successfully
+    ## Verify watcher process is running if logs are not filtered correctly
+    f5log_info "Started log level watcher (PID: $LOGLEVEL_WATCHER_PID) monitoring $LOGLEVEL_FILE"
+    
+    # DSSM initialization started
+    ## Check pod logs if initialization fails
+    f5log_info "dssm:start"
+    # SPK version of DSSM
+    f5log_info "This is for SPK"
+    
+    export IS_DB_POD=$IS_DB_POD
+    export IS_SENTINEL_POD=$IS_SENTINEL_POD
+    master_db_addr="" # gives the masterdb service name and the service port
+    master_db_svcname="" # gives the masterdb service name
+    ping_output=""
+    master_status=1   # 0 indicates masterdb state as UP and 1 as DOWN
+    master_status_down_threshold=60 # Threshold for master down count post which the script
+                                    # assumes master db is erroneously down. This value must
+                                    # be high enough to handle momentary status failures
+    master_status_down_count=0
+
+    # Set TLS_ENABLED from Helm values
+    db_host={{ include "dssm.fullname" . }}-db
+    redis_conf=/data/redis.conf
+
+    sentinel_host={{ include "dssm.fullname" . }}-sentinel
+    sentinel_gm_op=/tmp/sen_gm_out
+    sentinel_conf=/data/sentinel.conf
+    sentinel_master_status=/tmp/sen_master_status
+
+    db_cert_folder=/tls/dssm/mds/svr
+    tls_db_cert_file=$db_cert_folder/tls.crt
+    tls_db_key_file=$db_cert_folder/tls.key
+    tls_db_cacert_file=$db_cert_folder/ca.crt
+    sentinel_cert_folder=/tls/sentinel/mds/svr
+    tls_sentinel_cert_file=$sentinel_cert_folder/tls.crt
+    tls_sentinel_key_file=$sentinel_cert_folder/tls.key
+    tls_sentinel_cacert_file=$sentinel_cert_folder/ca.crt
+
+    if [[ "$TLS_DISABLED" == "true" ]]; then
+      # TLS disabled via configuration
+      ## Enable TLS for production environments
+      f5log_info "TLS is explicitly disabled"
+      db_tlscert_string=""
+      sentinel_tlscert_string=""
+    else
+      # TLS enabled with certificate paths configured
+      f5log_info "TLS is enabled (default)"
+      db_tlscert_string="--tls --cert $tls_db_cert_file --key $tls_db_key_file --cacert $tls_db_cacert_file"
+      sentinel_tlscert_string="--tls --cert $tls_sentinel_cert_file --key $tls_sentinel_key_file --cacert $tls_sentinel_cacert_file"
+    fi
+    # Database TLS certificate configuration
+    f5log_debug "db_tlscert_string = $db_tlscert_string"
+    # Sentinel TLS certificate configuration
+    f5log_debug "sentinel_tlscert_string = $sentinel_tlscert_string"
+    if [[ "$IS_DB_POD" == "true" ]]; then
+      tlscert_string=$db_tlscert_string
+    else
+      tlscert_string=$sentinel_tlscert_string
+    fi
+    # TLS certificate string selected based on pod type
+    f5log_debug "tlscert_string = $tlscert_string"
+
+    function log_pod_state() {
+      # This functions assumes 3 replicas being available for
+      # db/sentinel. It connects to all the pods except self using
+      # redis-cli binary and logs all associated state information
+      # Collecting pod state information for diagnostics
+      f5log_debug "Logging POD details for $HOSTNAME..."
+      if [[ "$HOSTNAME" != "$sentinel_host-0" ]]; then
+        # Querying Sentinel-0 for master address
+        f5log_debug "Sentinel-0: get-master-addr-by-name"
+        timeout -s SIGKILL 5s redis-cli -p {{ .Values.service.sentinel_port }} -h "$sentinel_host-0.$sentinel_host.{{ .Release.Namespace }}.svc.cluster.local" $tlscert_string sentinel get-master-addr-by-name {{ .Values.configmap.sentinel_group }}
+      fi
+      if [[ "$HOSTNAME" != "$sentinel_host-1" ]]; then
+        # Querying Sentinel-1 for master address
+        f5log_debug "Sentinel-1: get-master-addr-by-name"
+        timeout -s SIGKILL 5s redis-cli -p {{ .Values.service.sentinel_port }} -h "$sentinel_host-1.$sentinel_host.{{ .Release.Namespace }}.svc.cluster.local" $tlscert_string sentinel get-master-addr-by-name {{ .Values.configmap.sentinel_group }}
+      fi
+      if [[ "$HOSTNAME" != "$sentinel_host-2" ]]; then
+        # Querying Sentinel-2 for master address
+        f5log_debug "Sentinel-2: get-master-addr-by-name"
+        timeout -s SIGKILL 5s redis-cli -p {{ .Values.service.sentinel_port }} -h "$sentinel_host-2.$sentinel_host.{{ .Release.Namespace }}.svc.cluster.local" $tlscert_string sentinel get-master-addr-by-name {{ .Values.configmap.sentinel_group }}
+      fi
+      if [[ "$HOSTNAME" != "$db_host-0" ]]; then
+        # Querying DB-0 for role status
+        f5log_debug "DB-0: role"
+        timeout -s SIGKILL 5s redis-cli -p {{ .Values.service.db_port }} -h "$db_host-0.$db_host.{{ .Release.Namespace }}.svc.cluster.local" $tlscert_string role
+      fi
+      if [[ "$HOSTNAME" != "$db_host-1" ]]; then
+        # Querying DB-1 for role status
+        f5log_debug "DB-1: role"
+        timeout -s SIGKILL 5s redis-cli -p {{ .Values.service.db_port }} -h "$db_host-1.$db_host.{{ .Release.Namespace }}.svc.cluster.local" $tlscert_string role
+      fi
+      if [[ "$HOSTNAME" != "$db_host-2" ]]; then
+        # Querying DB-2 for role status
+        f5log_debug "DB-2: role"
+        timeout -s SIGKILL 5s redis-cli -p {{ .Values.service.db_port }} -h "$db_host-2.$db_host.{{ .Release.Namespace }}.svc.cluster.local" $tlscert_string role
+      fi
+    }
+
+    function get_dbpod_master_db_svc() {
+      master_db_svcname=""
+      role_master_svcname=""
+      role_slave_svcname=""
+      ping_output=`timeout -s SIGKILL 5s redis-cli -h $db_host.{{ .Release.Namespace }}.svc.cluster.local $tlscert_string ping`
+      if [[ "$ping_output" != "PONG" ]]; then
+        # Redis service did not respond with PONG
+        ## Check if DB pods are running and network connectivity is working
+        f5log_warning "No DB Pod is active"
+        return
+      fi
+      # At least one DB pod responded to ping
+      f5log_info "Got active DB Pods"
+      # Some redis pods already running
+      # TODO: The assumption is of max 3 instances of db pods
+      #       To be updated with appropriate count through
+      #       environment/helm value
+      max_db_instances=3
+      db_info_file="/tmp/db_info"
+      for (( i=0; i<$max_db_instances; i++ )); do
+        # Checking master role for DB pod instance
+        f5log_debug "Checking master status for DB pod $db_host-$i.$db_host.{{ .Release.Namespace }}.svc.cluster.local"
+        db_role=""
+        timeout -s SIGKILL 3s redis-cli -p {{ .Values.service.db_port }} -h "$db_host-$i.$db_host.{{ .Release.Namespace }}.svc.cluster.local" $tlscert_string info > $db_info_file
+        db_role=`grep "role:master" $db_info_file`
+        if [[ -z $db_role ]]; then
+          # DB pod is not configured as master
+          f5log_debug "Role master check, got DB-$i as non-master/non-active"
+        else
+          # DB pod confirmed as master
+          f5log_info "Role master check, got DB-$i as master"
+          role_master_svcname=$db_host-$i.$db_host.{{ .Release.Namespace }}.svc.cluster.local
+          break
+        fi
+        db_role=`grep "role:slave" $db_info_file`
+        if [[ -z $db_role ]]; then
+          # DB pod is not configured as slave
+          f5log_debug "Role slave check, got DB-$i as master"
+        else
+          role_slave_svcname=`grep "master_host:" $db_info_file | cut -d: -f2 | tr -d "\015"`
+          # DB pod is slave, extracting master host information
+          f5log_info "Role slave check, got DB-$i as slave, master_host: $role_slave_svcname"
+        fi
+      done
+      if [[ ! -z $role_master_svcname ]]; then
+        master_db_svcname=$role_master_svcname
+      else
+        master_db_svcname=$role_slave_svcname
+      fi
+    }
+
+    function get_master_db() {
+      # Starting master DB discovery process
+      f5log_debug "get_master_db invoked"
+      master_status_down_count=0
+      master_status=1
+      while [[ $master_status -ne 0 ]]
+      do
+        log_pod_state
+        master_db_addr=""
+        master_db_svcname=""
+        timeout -s SIGKILL 5s redis-cli -p {{ .Values.service.sentinel_port }} -h $sentinel_host.{{ .Release.Namespace }}.svc.cluster.local $tlscert_string sentinel  get-master-addr-by-name {{ .Values.configmap.sentinel_group }} > $sentinel_gm_op
+        # Sentinel query response captured
+        f5log_debug "Contents of $sentinel_gm_op:"
+        cat $sentinel_gm_op
+        master_db_addr=`grep -B 1 {{ .Values.service.db_port }} $sentinel_gm_op`
+        # Master database address extracted from sentinel
+        f5log_debug "Got master_db_addr: $master_db_addr"
+        if [[ -z $master_db_addr ]]; then
+          # Either Sentinels are down or the command has timed out.
+          # Let's try to get the master db from any running DB Pods
+          # Sentinel did not return master address
+          ## Check sentinel pod status and connectivity
+          f5log_warning "Empty master_db_addr"
+          get_dbpod_master_db_svc
+          # Retrieved master service name from DB pods
+          f5log_debug "Got master_db_svcname: $master_db_svcname from redis"
+          if [[ -z $master_db_svcname ]]; then
+            master_status=1 # Master DB POD is not running
+          else
+            master_status=0 # Master DB POD is running
+            # Master DB pod is active and reachable
+            f5log_info "Got Master DB POD is ctive"
+          fi
+          break
+        else
+          # Master address obtained from sentinel
+          f5log_debug "Non Empty master_db_addr"
+          timeout -s SIGKILL 5s redis-cli -p {{ .Values.service.sentinel_port }} -h $sentinel_host.{{ .Release.Namespace }}.svc.cluster.local $tlscert_string sentinel IS-MASTER-DOWN-BY-ADDR $master_db_addr 0 "" > $sentinel_master_status
+          # Sentinel master status response
+          f5log_debug "Contents of $sentinel_master_status:"
+          cat $sentinel_master_status
+          master_status=$(head -n 1 $sentinel_master_status)
+          if [[ -z "$master_status" ]]; then
+            # Hit a scenario of timeout or DNS failure. Need to
+            # continue in the wait loop until master db is up.
+            # Sentinel query timed out or DNS resolution failed
+            ## Check network connectivity and DNS configuration
+            f5log_warning "Empty master_status, setting it to DOWN to continue wait..."
+            master_status=1
+          fi
+          master_db_svcname=$(echo "$master_db_addr" | head -n 1)
+          if [[ $master_status -eq 0 ]]; then
+            # Verifying DB pod has master role
+            f5log_debug "Checking if the db pod '$master_db_svcname' is master"
+            db_info_file="/tmp/db_info"
+            db_role=""
+            timeout -s SIGKILL 1s redis-cli -h $master_db_svcname $db_tlscert_string info > $db_info_file
+            db_role=`grep "role:master" $db_info_file`
+            if [[ -z $db_role ]]; then
+              # DB pod does not have master role despite sentinel claim
+              ## Wait for sentinel to detect correct master or trigger manual failover
+              f5log_warning "the db pod '$master_db_svcname' is non-master/non-active, setting master_status to DOWN"
+              master_status=1 # Master DB POD is not running
+            else
+              # Master DB pod verified and active
+              f5log_info "the master db pod '$master_db_svcname' is active, breaking loop"
+              break
+            fi
+          fi
+        fi
+        if [[ ! -z "$master_db_svcname" ]]; then
+          # If the master_status is down consistently more than threshold
+          # then force DB-0 as master and continue, bug: MBIPDP-16569
+          # The underling assumption is Sentinel/DB-0 must be able to
+          # synchronize on the new forced master (DB-0) post which other
+          # DB pods are supposed to start reflecting DB-0 as master DB
+          master_status_down_count=$((master_status_down_count+1))
+          # Master status down count incremented
+          f5log_debug "Incremented value for master_status_down_count: $master_status_down_count"
+          if [ $master_status_down_count -gt $master_status_down_threshold ]; then
+            # Master has been down for extended period exceeding threshold
+            ## Consider manual intervention or check for cluster split-brain scenario
+            f5log_warning "master_status_down_count exceeded threshold"
+            get_dbpod_master_db_svc
+            if [[ -z "$master_db_svcname" ]]; then
+              # No master pod detected in cluster
+              ## Verify all DB pods are running and check sentinel configuration
+              f5log_warning "There is no other master pod running.."
+              if [[ "$IS_DB_POD" == "true" ]]; then
+                # Forcing current DB pod to become master due to no viable master
+                ## Review cluster state after this forced promotion
+                f5log_warning "Forcibly making current pod '$HOSTNAME' as master, breaking loop"
+                master_db_svcname=$HOSTNAME.$db_host.{{ .Release.Namespace }}.svc.cluster.local
+              else
+                # Sentinel case, nothing much can be done, return empty
+                # Sentinel pod cannot determine master
+                ## Check DB pod status and sentinel configuration
+                f5log_error "Unable to get master, breaking loop"
+              fi
+              break;
+            else
+              # Using detected master despite sentinel disagreement
+              ## Monitor for split-brain or inconsistent cluster state
+              f5log_warning "Forcibly Continuing with $master_db_svcname as master db, breaking loop"
+              break;
+            fi
+          fi
+        fi
+        master_db_svcstatus=$([ "$master_status" == 0 ] && echo "UP" || echo "DOWN")
+        f5log_info "Master db svc name: $master_db_svcname, status: $master_db_svcstatus, HOSTNAME: $HOSTNAME, db_host: $db_host"
+        if [[ "$HOSTNAME.$db_host.{{ .Release.Namespace }}.svc.cluster.local" == "$master_db_svcname" ]]; then
+          f5log_info "Hostname matched with master db service name, breaking loop"
+          break
+        else
+          f5log_info "Host is different from the master DB, continuing"
+        fi
+        sleep 1
+      done
+      # Final master database address determined
+      f5log_info "masterdb addr: $master_db_addr"
+      # Final master database service name determined
+      f5log_info "masterdb svcname: $master_db_svcname"
+    }
+
+    function create_sentinel_conf() {
+      echo "create_sentinel_conf invoked, arg1: $1"
+      > $sentinel_conf
+      echo "sentinel monitor {{ .Values.configmap.sentinel_group }} $1 {{ .Values.service.db_port }} 2" >> $sentinel_conf
+      echo "sentinel down-after-milliseconds {{ .Values.configmap.sentinel_group }} {{ .Values.configmap.down_after_milli_second }}" >> $sentinel_conf
+      echo "sentinel failover-timeout {{ .Values.configmap.sentinel_group }} {{ .Values.configmap.failover_milli_second }}" >> $sentinel_conf
+      echo "sentinel parallel-syncs {{ .Values.configmap.sentinel_group }} 2" >> $sentinel_conf
+      echo "SENTINEL resolve-hostnames yes" >> $sentinel_conf
+      echo "sentinel announce-hostnames yes" >> $sentinel_conf
+      echo "sentinel announce-ip $HOSTNAME.$sentinel_host.{{ .Release.Namespace }}.svc.cluster.local" >> $sentinel_conf
+      if [[ "$TLS_DISABLED" == "true" ]]; then
+        echo "port {{ .Values.service.sentinel_port }}" >> $sentinel_conf
+        echo "tls-port 0" >> $sentinel_conf
+        echo "tls-auth-clients no" >> $sentinel_conf
+      else
+        echo "port 0" >> $sentinel_conf
+        echo "tls-port {{ .Values.service.sentinel_port }}" >> $sentinel_conf
+        echo "tls-cert-file $tls_sentinel_cert_file" >> $sentinel_conf
+        echo "tls-key-file $tls_sentinel_key_file" >> $sentinel_conf
+        echo "tls-ca-cert-file $tls_sentinel_cacert_file" >> $sentinel_conf
+        echo "tls-replication yes" >> $sentinel_conf
+        echo "tls-cluster yes" >> $sentinel_conf
+        echo "tls-auth-clients yes" >> $sentinel_conf
+        echo 'tls-protocols "TLSv1.2"' >> $sentinel_conf
+        echo "tls-ciphers ECDHE-RSA-AES256-GCM-SHA384" >> $sentinel_conf
+        echo "tls-ciphersuites TLS_AES_256_GCM_SHA384" >> $sentinel_conf
+        echo "tls-prefer-server-ciphers yes" >> $sentinel_conf
+      fi
+    }
+    function create_redis_conf() {
+      echo "create_redis_conf invoked, arg1: $1"
+      > $redis_conf
+      echo "protected-mode no" >> $redis_conf
+      if [[ "$AOF_ENABLE" == "true" ]]; then
+        echo "appendonly yes" >> $redis_conf
+      else
+        echo "appendonly no" >> $redis_conf
+      fi
+      echo "appendfsync no" >> $redis_conf
+      echo "io-threads 4" >> $redis_conf
+      if [[ -n $1 ]]; then
+        echo "replicaof $1 {{ .Values.service.db_port }}" >> $redis_conf
+      fi
+      echo "replica-announce-ip $HOSTNAME.$db_host.{{ .Release.Namespace }}.svc.cluster.local" >> $redis_conf
+      echo "tcp-keepalive 20" >> $redis_conf
+      echo "notify-keyspace-events KEA" >> $redis_conf
+      if [[ "$TLS_DISABLED" == "true" ]]; then
+        echo "port {{ .Values.service.db_port }}" >> $redis_conf
+        echo "tls-port 0" >> $redis_conf
+        echo "tls-auth-clients no" >> $redis_conf
+      else
+        echo "port 0" >> $redis_conf
+        echo "tls-port {{ .Values.service.db_port }}" >> $redis_conf
+        echo "tls-cert-file $tls_db_cert_file" >> $redis_conf
+        echo "tls-key-file $tls_db_key_file" >> $redis_conf
+        echo "tls-ca-cert-file $tls_db_cacert_file" >> $redis_conf
+        echo "tls-replication yes" >> $redis_conf
+        echo "tls-cluster yes" >> $redis_conf
+        echo "tls-auth-clients yes" >> $redis_conf
+        echo 'tls-protocols "TLSv1.2"' >> $redis_conf
+        echo "tls-ciphers ECDHE-RSA-AES256-GCM-SHA384" >> $redis_conf
+        echo "tls-ciphersuites TLS_AES_256_GCM_SHA384" >> $redis_conf
+        echo "tls-prefer-server-ciphers yes" >> $redis_conf
+      fi
+    }
+    function start_sentinel() {
+      # Starting sentinel service with master configuration
+      f5log_info "start_sentinel invoked, arg1: $1"
+      create_sentinel_conf $1
+      cat $sentinel_conf
+      redis-server $sentinel_conf --sentinel
+      exit
+    }
+    function start_redis() {
+      # Starting Redis database service
+      f5log_info "start_redis invoked, arg1: $1"
+      # Redis configured as replica of specified master
+      f5log_info "Replica of $1"
+      create_redis_conf $1
+      cat $redis_conf
+      redis-server $redis_conf
+      exit
+    }
+    function redis_pod_bootup() {
+      # Initiating Redis pod bootup sequence
+      f5log_info "redis_pod_bootup invoked"
+      get_master_db
+      if [[ -z $master_db_svcname ]]; then
+        # Start this pod as master pod
+        # No master database service found in cluster
+        f5log_info "Empty master_db_svcname, Hostname: $HOSTNAME"
+        if [[ $HOSTNAME == "$db_host-0" ]]; then
+          # Starting first DB pod as initial master
+          f5log_info "Going to start the first db pod"
+          start_redis
+        fi
+      else
+        # Master database service identified in cluster
+        f5log_info "NonEmpty master_db_svcname: $master_db_svcname, $HOSTNAME.$db_host.{{ .Release.Namespace }}.svc.cluster.local"
+        if [[ "$HOSTNAME.$db_host.{{ .Release.Namespace }}.svc.cluster.local" == "$master_db_svcname" ]]; then
+          # Current pod is designated master
+          f5log_info "Hostname matched with master db service name, starting pod as Master"
+          start_redis
+        else
+          # start the redis replica
+          # Current pod will start as replica of master
+          f5log_info "Hostname didn't match master_db_svcname, starting pod as Replica"
+          if [[ "$AOF_ENABLE" == "true" ]]; then
+            for aof_instance in $(find /data/appendonlydir/ -name "appendonly.aof.*.incr.aof"); do
+              if [ -s $aof_instance ]; then
+                redis-check-aof $aof_instance > output_file
+                corrupted=`grep "is not valid" $output_file`
+                if [[ -z $corrupted ]]; then
+                  # AOF file validation failed
+                  ## Attempting automatic repair, backup recommended
+                  f5log_warning "$aof_instance is corrupted"
+                  redis-check-aof --fix $aof_instance <<< "yes"
+                else
+                  # AOF file is valid
+                  f5log_debug "$aof_instance is not corrupted"
+                fi
+              fi
+            done
+          fi
+          start_redis $master_db_svcname
+        fi
+      fi
+      f5log_info "Will check again"
+    }
+    function sentinel_pod_bootup() {
+      # Initiating Sentinel pod bootup sequence
+      f5log_info "sentinel_pod_bootup invoked"
+      while [[ "$ping_output" != "PONG" ]]; do
+        ping_output=`timeout -s SIGKILL 1s redis-cli -h $db_host.{{ .Release.Namespace }}.svc.cluster.local $tlscert_string ping`
+      done
+      get_master_db
+      # Master database service name retrieved
+      f5log_debug "Got master_db_svcname: $master_db_svcname"
+      if [[ -z $master_db_svcname ]]; then
+        # No master database service found
+        f5log_debug "Got empty master_db_svcname"
+        # Start the first sentinel pod
+        if [[ $HOSTNAME == "$sentinel_host-0" ]]; then
+          # Starting first sentinel pod with default DB-0 as master
+          f5log_info "Going to start the first sentinel pod"
+          start_sentinel $db_host-0.$db_host.{{ .Release.Namespace }}.svc.cluster.local
+        fi
+      else
+        # start another sentinel
+        # Starting additional sentinel pod with identified master
+        f5log_info "Going to start other sentinel pods"
+        start_sentinel $master_db_svcname
+      fi
+      f5log_info "Will check again"
+    }
+    if [[ "$IS_DB_POD" == "true" ]]; then
+      # Starting probe process for DB pod
+      f5log_debug "calling probe"
+      probe &
+    fi
+    while [[ 1 ]]
+    do
+      date
+      sleep 2
+      if [[ "$IS_DB_POD" == "true" ]]; then
+        # DB pod detected, initiating bootup process
+        f5log_info "IS_DB_POD is true: $IS_DB_POD, calling redis_pod_bootup()"
+        # Calculate sleep time: down_after_milli_second (in seconds) + 2 seconds
+        redis_startup_delay=$(( {{ .Values.configmap.down_after_milli_second }} / 1000 + 2 ))
+        # Delaying startup to allow proper failover detection
+        ## Reduce delay if faster restart is needed
+        f5log_info "delaying the redis process by $redis_startup_delay seconds to hit failover in case of restart"
+        sleep $redis_startup_delay
+        redis_pod_bootup
+      fi
+      if [[ "$IS_SENTINEL_POD" == "true" ]]; then
+        # Sentinel pod detected, initiating bootup process
+        f5log_info "IS_SENTINEL_POD is true: $IS_SENTINEL_POD, calling sentinel_pod_bootup()"
+        sentinel_pod_bootup
+      fi
+    done
+
+
+  f5log_lib.sh: |
+    #!/bin/bash
+
+    # Log level hierarchy (lower number = higher priority)
+    declare -A LOG_LEVELS=(
+        ["emergency"]=0
+        ["alert"]=1  
+        ["critical"]=2
+        ["error"]=3
+        ["warning"]=4
+        ["notice"]=5
+        ["info"]=6
+        ["debug"]=7
+        ["trace"]=8
+    )
+
+    # Get current log level from global variable (set by watcher or from file)
+    get_current_log_level() {
+        # Always read from config file for accurate filtering
+        local config_file="/logs/.minlevel.yaml"
+        local raw_container="${CONTAINER_NAME:-${HOSTNAME:-dssm}}"
+        
+        # Map dssm-db and dssm-sentinel containers to f5-dssm for config lookup
+        local container_identifier="$raw_container"
+        if [[ "$raw_container" == "dssmdb-qkview" ]] || [[ "$raw_container" == "dssmsentinel-qkview" ]]; then
+            container_identifier="f5-dssm"
+        fi
+        
+        if [[ ! -f "$config_file" ]]; then
+            echo "info"
+            return
+        fi
+        
+        # Look for line matching our container identifier
+        local level=$(grep -E "^[[:space:]]*${container_identifier}[[:space:]]*:[[:space:]]*" "$config_file" 2>/dev/null | \
+                        head -n1 | \
+                        sed -E "s/^[[:space:]]*${container_identifier}[[:space:]]*:[[:space:]]*([[:alpha:]]+).*/\1/" | \
+                        tr '[:upper:]' '[:lower:]')
+        
+        if [[ -z "$level" ]]; then
+            echo "info"
+            return
+        fi
+        
+        # Validate level
+        if [[ -n "${LOG_LEVELS[$level]}" ]]; then
+            echo "$level"
+        else
+            echo "info"
+        fi
+    }
+
+    # Check if message should be logged based on current level
+    should_log() {
+        local msg_level="$1"
+        local current_level=$(get_current_log_level)
+        
+        local msg_priority=${LOG_LEVELS[$msg_level]}
+        local current_priority=${LOG_LEVELS[$current_level]}
+        
+        # If priorities not found, default to logging
+        if [[ -z "$msg_priority" || -z "$current_priority" ]]; then
+            return 0
+        fi
+        
+        # Log if message priority is <= current level priority
+        [[ $msg_priority -le $current_priority ]]
+    }
+
+    # Simplified F5log wrapper with log level filtering
+    f5log() {
+        local severity="$1"
+        local message="$2"
+        
+        # Validate required parameters
+        if [[ -z "$severity" || -z "$message" ]]; then
+            echo "Usage: f5log <severity> <message>" >&2
+            return 1
+        fi
+        
+        # Check if this log level should be output
+        if ! should_log "$severity"; then
+            return 0  # Skip logging
+        fi
+        
+        # Get timestamp in F5log format
+        local timestamp=$(date '+%Y-%m-%d %H:%M:%S.%3N')
+        
+        # Default values from environment or fallbacks
+        local pod_name="${POD_NAME:-UNKNOWN_POD_NAME}"
+        local container_name="${CONTAINER_NAME:-UNKNOWN_CONTAINER_NAME}"
+        local service_name="${SERVICE_NAME:-}"
+        local container_version="${CONTAINER_IMAGE_VERSION:-}"
+        local k8s_namespace="${K8S_DEPLOYMENT_NAMESPACE:-}"
+        local module_type="${MODULE_TYPE:-ltm}"
+        local log_schema_version="1.0"
+        local log_type="A"  # Default to Application
+        
+        # Build log entry with defaults
+        local log_entry="\"ts\"=\"${timestamp}\""
+        
+        log_entry="${log_entry}|\"mt\"=\"${module_type}\""
+        log_entry="${log_entry}|\"l\"=\"${severity}\""
+        log_entry="${log_entry}|\"m\"=\"${message}\""
+        log_entry="${log_entry}|\"lt\"=\"${log_type}\""
+        
+        # Add F5 ID if enabled
+        if [[ "${TMOS:-false}" == "true" ]] || [[ "${ADD_F5ID:-false}" == "true" ]]; then
+            local f5_id=$(printf '%08x' $((RANDOM * RANDOM)))
+            log_entry="${log_entry}|\"id\"=\"${f5_id}\""
+        else
+            log_entry="${log_entry}|\"id\"=\"unknown\""
+        fi
+        
+        # Add container metadata
+        log_entry="${log_entry}|\"pod\"=\"${pod_name}\""
+        log_entry="${log_entry}|\"ct\"=\"${container_name}\""
+        
+        # Add optional fields if they exist
+        [[ -n "$service_name" ]] && log_entry="${log_entry}|\"sn\"=\"${service_name}\""
+        [[ -n "$container_version" ]] && log_entry="${log_entry}|\"cv\"=\"${container_version}\""
+        [[ -n "$k8s_namespace" ]] && log_entry="${log_entry}|\"ns\"=\"${k8s_namespace}\""
+        
+        # Add schema version
+        log_entry="${log_entry}|\"v\"=\"${log_schema_version}\""
+        
+        echo "$log_entry"
+    }
+
+    # Convenience functions for each log level
+    f5log_trace() { f5log "trace" "$1"; }
+    f5log_debug() { f5log "debug" "$1"; }
+    f5log_info() { f5log "info" "$1"; }
+    f5log_notice() { f5log "notice" "$1"; }
+    f5log_warn() { f5log "warning" "$1"; }
+    f5log_warning() { f5log "warning" "$1"; }
+    f5log_error() { f5log "error" "$1"; }
+    f5log_critical() { f5log "critical" "$1"; }
+    f5log_alert() { f5log "alert" "$1"; }
+    f5log_emergency() { f5log "emergency" "$1"; }
+    
+    # Export functions so they're available in subshells
+    export -f f5log
+    export -f f5log_trace
+    export -f f5log_debug
+    export -f f5log_info
+    export -f f5log_notice
+    export -f f5log_warn
+    export -f f5log_warning
+    export -f f5log_error
+    export -f f5log_critical
+    export -f f5log_alert
+    export -f f5log_emergency
+    export -f get_current_log_level
+    export -f should_log
+
+
+  loglevel_watcher.sh: |
+    #!/bin/bash
+    
+    # Watches /logs/.minlevel.yaml for changes and applies log level dynamically.
+    # Expected line format in the file: CONTAINER_NAME: <log-level>
+    # CONTAINER_NAME is taken from env var CONTAINER_NAME. If unset, fallback to HOSTNAME or 'dssm'.
+    
+    TARGET_FILE="/logs/.minlevel.yaml"
+    RAW_CONTAINER_NAME="${CONTAINER_NAME:-${HOSTNAME:-dssm}}"
+    # Map dssm-db and dssm-sentinel containers to f5-dssm for config lookup
+    if [[ "$RAW_CONTAINER_NAME" == "dssmdb-qkview" ]] || [[ "$RAW_CONTAINER_NAME" == "dssmsentinel-qkview" ]]; then
+        CONTAINER_IDENTIFIER="f5-dssm"
+    else
+        CONTAINER_IDENTIFIER="$RAW_CONTAINER_NAME"
+    fi
+    
+    # Valid log levels
+    VALID_LEVELS=("emergency" "alert" "critical" "error" "warning" "notice" "info" "debug" "trace")
+    
+    # Debug logging function
+    debug_log() {
+        echo "\"ts\"=\"$(date '+%Y-%m-%d %H:%M:%S.%3N')\"||\"mt\"=\"ltm\"||\"l\"=\"debug\"||\"m\"=\"[loglevel_watcher] $1\"||\"lt\"=\"A\"||\"id\"=\"watcher\"||\"pod\"=\"${POD_NAME:-UNKNOWN_POD_NAME}\"||\"ct\"=\"${CONTAINER_NAME:-UNKNOWN_CONTAINER_NAME}\"||\"v\"=\"1.0\"" >&2
+    }
+    
+    # Info logging function
+    info_log() {
+        echo "\"ts\"=\"$(date '+%Y-%m-%d %H:%M:%S.%3N')\"||\"mt\"=\"ltm\"||\"l\"=\"info\"||\"m\"=\"[loglevel_watcher] $1\"||\"lt\"=\"A\"||\"id\"=\"watcher\"||\"pod\"=\"${POD_NAME:-UNKNOWN_POD_NAME}\"||\"ct\"=\"${CONTAINER_NAME:-UNKNOWN_CONTAINER_NAME}\"||\"v\"=\"1.0\"" >&2
+    }
+    
+    # Function to validate log level
+    is_valid_level() {
+        local level="$1"
+        for valid in "${VALID_LEVELS[@]}"; do
+            if [[ "$level" == "$valid" ]]; then
+                return 0
+            fi
+        done
+        return 1
+    }
+    
+    # Function to extract log level from config file
+    get_log_level_from_file() {
+        debug_log "Checking for log level in $TARGET_FILE for container: $CONTAINER_IDENTIFIER"
+        
+        if [[ ! -f "$TARGET_FILE" ]]; then
+            debug_log "Config file $TARGET_FILE does not exist, using default level: info"
+            echo "info"  # Default level
+            return
+        fi
+        
+        debug_log "Config file exists, contents:"
+        cat "$TARGET_FILE" | while IFS= read -r line; do
+            debug_log "  Line: $line"
+        done >&2
+        
+        # Look for line matching our container identifier
+        # Format: CONTAINER_NAME: log-level
+        local level=$(grep -E "^[[:space:]]*${CONTAINER_IDENTIFIER}[[:space:]]*:[[:space:]]*" "$TARGET_FILE" 2>/dev/null | \
+                        head -n1 | \
+                        sed -E "s/^[[:space:]]*${CONTAINER_IDENTIFIER}[[:space:]]*:[[:space:]]*([[:alpha:]]+).*/\1/" | \
+                        tr '[:upper:]' '[:lower:]')
+        
+        if [[ -z "$level" ]]; then
+            debug_log "No matching entry found for container: $CONTAINER_IDENTIFIER, using default: info"
+            echo "info"
+            return
+        fi
+        
+        debug_log "Found level entry: $level"
+        
+        if is_valid_level "$level"; then
+            debug_log "Level $level is valid"
+            echo "$level"
+        else
+            debug_log "Level $level is invalid, using default: info"
+            echo "info"  # Default if not found or invalid
+        fi
+    }
+    
+    # Function to update global log level
+    update_log_level() {
+        local new_level=$(get_log_level_from_file)
+        debug_log "Current level: $CURRENT_LOG_LEVEL, New level: $new_level"
+        
+        if [[ "$CURRENT_LOG_LEVEL" != "$new_level" ]]; then
+            CURRENT_LOG_LEVEL="$new_level"
+            export CURRENT_LOG_LEVEL
+            info_log "Log level changed to: $new_level for container: $CONTAINER_IDENTIFIER"
+        else
+            debug_log "No log level change detected (staying at: $CURRENT_LOG_LEVEL)"
+        fi
+    }
+    
+    # Initial log level setup
+    info_log "Starting log level watcher for container: $CONTAINER_IDENTIFIER"
+    info_log "Monitoring file: $TARGET_FILE"
+    update_log_level
+    info_log "Initial log level set to: $CURRENT_LOG_LEVEL"
+    
+    # Create directory if it doesn't exist
+    mkdir -p "$(dirname "$TARGET_FILE")"
+    
+    # Check if inotifywait is available
+    if command -v inotifywait >/dev/null 2>&1; then
+        info_log "Using inotifywait for file monitoring"
+    else
+        info_log "inotifywait not available, falling back to polling every 5 seconds"
+    fi
+    
+    # Main monitoring loop
+    while true; do
+        if command -v inotifywait >/dev/null 2>&1; then
+            # Use inotifywait if available (more efficient)
+            debug_log "Waiting for file changes..."
+            inotifywait -e modify,create,delete,move "$TARGET_FILE" "$(dirname "$TARGET_FILE")" 2>/dev/null
+            debug_log "File change detected"
+            update_log_level
+        else
+            # Fallback to polling every 5 seconds
+            sleep 5
+            debug_log "Polling for changes..."
+            update_log_level
+        fi
+    done
+
+
+
+  del_volatilebin_keys.lua: |
+    local cursor = "0"
+    for i, pattern in ipairs(ARGV) do
+    repeat
+      local scanResult = redis.call('SCAN', cursor, 'MATCH', pattern)
+      local keys = scanResult[2]
+      for j = 1, #keys do
+        local key = keys[j]
+        redis.call('DEL', key)
+      end
+      cursor = scanResult[1]
+    until cursor == "0"
+    end
+
+  sentinel_startup_probe.sh: |
+    if [[ "$TLS_DISABLED" == "true" ]]; then
+      tls_output=$(timeout -s SIGKILL 3s redis-cli -p {{ .Values.service.sentinel_port }} ping 2>/dev/null)
+    else
+      cert_folder=/tls/sentinel/mds/svr
+      tls_cert_file=$cert_folder/tls.crt
+      tls_key_file=$cert_folder/tls.key
+      tls_cacert_file=$cert_folder/ca.crt
+
+      tls_output=$(timeout -s SIGKILL 3s redis-cli -p {{ .Values.service.sentinel_port }} --tls \
+        --cert $tls_cert_file \
+        --key $tls_key_file \
+        --cacert $tls_cacert_file \
+        ping 2>/dev/null)
+    fi
+ 
+    if [ -f "/data/debug" ]; then
+      echo $(date) : $tls_output >> /data/sentinel_startup_probe.debug 2>/dev/null || true
+    fi
+    
+    tls_output=$(echo "$tls_output" | tr -d '\r\n ')
+    
+    if [ "$tls_output" != "PONG" ]; then
+      timestamp=$(date '+%Y-%m-%d %H:%M:%S.%06N')
+      redis_info=$(ps -eo pid,ppid,cmd,%mem,%cpu --sort=-%mem | grep '[r]edis-server' | tr '\n' ';' | tr -s ' ' 2>/dev/null || echo "no_redis")
+      top_mem=$(ps -eo pid,ppid,cmd,%mem,%cpu --sort=-%mem | awk 'NR==2' | tr -s ' ' 2>/dev/null || echo "no_top_mem")
+      top_cpu=$(ps -eo pid,ppid,cmd,%cpu,%mem --sort=-%cpu | awk 'NR==2' | tr -s ' ' 2>/dev/null || echo "no_top_cpu")
+      disk_usage=$(timeout -s SIGKILL .2s df -h / | awk 'NR==2 {print $5}' 2>/dev/null || echo "timeout")
+      mem_stats=$(free -m | awk '/Mem:/ {printf "total:%s used:%s free:%s", $2, $3, $4}' 2>/dev/null || echo "no_mem_stats")
+      cert_expiry=$(openssl x509 -enddate -noout -in "$tls_cert_file" 2>/dev/null | cut -d= -f2 || echo "cert_check_failed")
+      
+      echo "$timestamp Sentinel startup probe failed. DiskUsage: $disk_usage MemStats: $mem_stats CertExpiry: $cert_expiry Redis: $redis_info TopMem: $top_mem TopCPU: $top_cpu"
+      exit 1
+    fi
+
+  sentinel_liveness_probe.sh: |
+    redis_startup_indicator_file=/data/redis_running
+
+    if [[ {{ .Values.interClusterDssm.enabled }} == true ]]; then
+      # If $redis_startup_indicator_file is not present then redis
+      # is yet to be started, declare a success until then
+      if [ ! -f $redis_startup_indicator_file ]; then
+        exit 0
+      fi
+    fi
+
+    if [[ "$TLS_DISABLED" == "true" ]]; then
+      tls_output=$(timeout -s SIGKILL 3s redis-cli -p {{ .Values.service.sentinel_port }} ping 2>/dev/null)
+    else
+      cert_folder=/tls/sentinel/mds/svr
+      tls_cert_file=$cert_folder/tls.crt
+      tls_key_file=$cert_folder/tls.key
+      tls_cacert_file=$cert_folder/ca.crt
+
+      tls_output=$(timeout -s SIGKILL 3s redis-cli -p {{ .Values.service.sentinel_port }} --tls \
+        --cert $tls_cert_file \
+        --key $tls_key_file \
+        --cacert $tls_cacert_file \
+        ping 2>/dev/null)
+    fi
+    
+    if [ -f "/data/debug" ]; then
+      echo $(date) : $tls_output >> /data/sentinel_liveness_probe.debug 2>/dev/null || true
+    fi
+    
+    tls_output=$(echo "$tls_output" | tr -d '\r\n ')
+    
+    if [ "$tls_output" != "PONG" ]; then
+      timestamp=$(date '+%Y-%m-%d %H:%M:%S.%06N')
+      redis_info=$(ps -eo pid,ppid,cmd,%mem,%cpu --sort=-%mem | grep '[r]edis-server' | tr '\n' ';' | tr -s ' ' 2>/dev/null || echo "no_redis")
+      top_mem=$(ps -eo pid,ppid,cmd,%mem,%cpu --sort=-%mem | awk 'NR==2' | tr -s ' ' 2>/dev/null || echo "no_top_mem")
+      top_cpu=$(ps -eo pid,ppid,cmd,%cpu,%mem --sort=-%cpu | awk 'NR==2' | tr -s ' ' 2>/dev/null || echo "no_top_cpu")
+      disk_usage=$(timeout -s SIGKILL .2s df -h / | awk 'NR==2 {print $5}' 2>/dev/null || echo "timeout")
+      mem_stats=$(free -m | awk '/Mem:/ {printf "total:%s used:%s free:%s", $2, $3, $4}' 2>/dev/null || echo "no_mem_stats")
+      cert_expiry=$(openssl x509 -enddate -noout -in "$tls_cert_file" 2>/dev/null | cut -d= -f2 || echo "cert_check_failed")
+      
+      echo "$timestamp Sentinel liveness probe failed. DiskUsage: $disk_usage MemStats: $mem_stats CertExpiry: $cert_expiry Redis: $redis_info TopMem: $top_mem TopCPU: $top_cpu"
+      exit 1
+    fi
+
+  sentinel_readiness_probe.sh: |
+    if [[ "$TLS_DISABLED" == "true" ]]; then
+      tls_output=$(timeout -s SIGKILL 3s redis-cli -p {{ .Values.service.sentinel_port }} ping 2>/dev/null)
+    else
+      cert_folder=/tls/sentinel/mds/svr
+      tls_cert_file=$cert_folder/tls.crt
+      tls_key_file=$cert_folder/tls.key
+      tls_cacert_file=$cert_folder/ca.crt
+
+      tls_output=$(timeout -s SIGKILL 3s redis-cli -p {{ .Values.service.sentinel_port }} --tls \
+        --cert $tls_cert_file \
+        --key $tls_key_file \
+        --cacert $tls_cacert_file \
+        ping 2>/dev/null)
+    fi
+
+    if [ -f "/data/debug" ]; then
+      echo $(date) : $tls_output >> /data/sentinel_readiness_probe.debug 2>/dev/null || true
+    fi
+    
+    tls_output=$(echo "$tls_output" | tr -d '\r\n ')
+    
+    if [ "$tls_output" != "PONG" ]; then
+      timestamp=$(date '+%Y-%m-%d %H:%M:%S.%06N')
+      redis_info=$(ps -eo pid,ppid,cmd,%mem,%cpu --sort=-%mem | grep '[r]edis-server' | tr '\n' ';' | tr -s ' ' 2>/dev/null || echo "no_redis")
+      top_mem=$(ps -eo pid,ppid,cmd,%mem,%cpu --sort=-%mem | awk 'NR==2' | tr -s ' ' 2>/dev/null || echo "no_top_mem")
+      top_cpu=$(ps -eo pid,ppid,cmd,%cpu,%mem --sort=-%cpu | awk 'NR==2' | tr -s ' ' 2>/dev/null || echo "no_top_cpu")
+      disk_usage=$(timeout -s SIGKILL .2s df -h / | awk 'NR==2 {print $5}' 2>/dev/null || echo "timeout")
+      mem_stats=$(free -m | awk '/Mem:/ {printf "total:%s used:%s free:%s", $2, $3, $4}' 2>/dev/null || echo "no_mem_stats")
+      cert_expiry=$(openssl x509 -enddate -noout -in "$tls_cert_file" 2>/dev/null | cut -d= -f2 || echo "cert_check_failed")
+      
+      echo "$timestamp Sentinel readiness probe failed. DiskUsage: $disk_usage MemStats: $mem_stats CertExpiry: $cert_expiry Redis: $redis_info TopMem: $top_mem TopCPU: $top_cpu"
+      exit 1
+    fi
+
+  readiness_probe.sh: |
+    test_file="/data/disk_check_for_write"
+    disk_write_status="OK"
+    timeout -s SIGKILL .2s bash -c 'echo test > "$1" && rm -f "$1"' _ "$test_file" 2>/dev/null || disk_write_status="FAIL"
+    
+    if [[ "$TLS_DISABLED" == "true" ]]; then
+      tls_output=$(timeout -s SIGKILL 3s redis-cli -p {{ .Values.service.db_port }} ping 2>/dev/null)
+    else
+      cert_folder=/tls/dssm/mds/svr
+      tls_cert_file=$cert_folder/tls.crt
+      tls_key_file=$cert_folder/tls.key
+      tls_cacert_file=$cert_folder/ca.crt
+    
+      tls_output=$(timeout -s SIGKILL 3s redis-cli -p {{ .Values.service.db_port }} --tls \
+        --cert $tls_cert_file \
+        --key $tls_key_file \
+        --cacert $tls_cacert_file \
+        ping 2>/dev/null)
+    fi 
+
+    tls_output=$(echo "$tls_output" | tr -d '\r\n ')
+    
+    if [ "$tls_output" != "PONG" ]; then
+      timestamp=$(date '+%Y-%m-%d %H:%M:%S.%06N')
+      redis_info=$(ps -eo pid,ppid,cmd,%mem,%cpu --sort=-%mem | grep '[r]edis-server' | tr '\n' ';' | tr -s ' ' 2>/dev/null || echo "no_redis")
+      top_mem=$(ps -eo pid,ppid,cmd,%mem,%cpu --sort=-%mem | awk 'NR==2' | tr -s ' ' 2>/dev/null || echo "no_top_mem")
+      top_cpu=$(ps -eo pid,ppid,cmd,%cpu,%mem --sort=-%cpu | awk 'NR==2' | tr -s ' ' 2>/dev/null || echo "no_top_cpu")
+      disk_usage=$(timeout -s SIGKILL .2s df -h / | awk 'NR==2 {print $5}' 2>/dev/null || echo "timeout")
+      mem_stats=$(free -m | awk '/Mem:/ {printf "total:%s used:%s free:%s", $2, $3, $4}' 2>/dev/null || echo "no_mem_stats")
+      cert_expiry=$(openssl x509 -enddate -noout -in "$tls_cert_file" 2>/dev/null | cut -d= -f2 || echo "cert_check_failed")
+      log_write_status="OK"
+      
+      HOSTNAME=$(hostname)
+      TIMESTAMP=$(date '+%Y-%m-%d_%H:%M:%S.%06N')
+      REDIS_PID=$(pgrep -f redis-server 2>/dev/null || echo "no_redis_running")
+      OUTPUT_FILE="/data/readiness_${HOSTNAME}.log"
+      OUTPUT_FILE_INTER="/data/readiness_${HOSTNAME}.log.tmp"
+      
+      timeout -s SIGKILL .8s bash -c '
+      OUTPUT_FILE="'"$OUTPUT_FILE"'"
+      OUTPUT_FILE_INTER="'"$OUTPUT_FILE_INTER"'"
+      TIMESTAMP="'"$TIMESTAMP"'"
+      tls_output="'"$tls_output"'"
+      REDIS_PID="'"$REDIS_PID"'"
+      disk_usage="'"$disk_usage"'"
+      mem_stats="'"$mem_stats"'"
+      cert_expiry="'"$cert_expiry"'"
+      redis_info="'"$redis_info"'"
+      top_mem="'"$top_mem"'"
+      top_cpu="'"$top_cpu"'"
+      touch "$OUTPUT_FILE" 2>/dev/null || { echo "ERROR: Failed to create log file $OUTPUT_FILE. DiskUsage: $disk_usage MemStats: $mem_stats CertExpiry: $cert_expiry Redis: $redis_info TopMem: $top_mem TopCPU: $top_cpu"; exit 1; }
+      cat "$OUTPUT_FILE" > "$OUTPUT_FILE_INTER" 2>/dev/null || { echo "ERROR: Failed to copy log file to $OUTPUT_FILE_INTER. DiskUsage: $disk_usage MemStats: $mem_stats CertExpiry: $cert_expiry Redis: $redis_info TopMem: $top_mem TopCPU: $top_cpu"; exit 1; }
+      {
+        echo "###### $TIMESTAMP Start of system info capture ######"
+        echo "## Redis cli response ##"
+        echo "$tls_output"
+        echo "## Disk Space Usage ##"
+        df -h 2>/dev/null || echo "df failed"
+        echo "## TOP Command Snapshot ##"
+        top -b -n 1 2>/dev/null || echo "top failed"
+        echo "## Memory Usage ##"
+        free -m 2>/dev/null || echo "free failed"
+        echo "## Running Processes (Top 20 by Memory) ##"
+        ps aux --sort=-%mem 2>/dev/null | head -20 || echo "ps failed"
+        echo "## Cmd procstat ##"
+        if [ "$REDIS_PID" != "no_redis_running" ]; then
+          cat /proc/$REDIS_PID/stat 2>/dev/null || echo "proc stat failed"
+        else
+          echo "Redis server not running"
+        fi
+        echo "###### $TIMESTAMP end of system info capture ######"
+      } >> "$OUTPUT_FILE_INTER" 2>/dev/null
+      ' 2>/dev/null || log_write_status="COMPLEX_LOG_FAIL"
+      
+      # Certificate logging
+      timeout -s SIGKILL .4s bash -c '
+      OUTPUT_FILE_INTER="'"$OUTPUT_FILE_INTER"'"
+      TIMESTAMP="'"$TIMESTAMP"'"
+      cert_expiry="'"$cert_expiry"'"
+      disk_usage="'"$disk_usage"'"
+      mem_stats="'"$mem_stats"'"
+      redis_info="'"$redis_info"'"
+      top_mem="'"$top_mem"'"
+      top_cpu="'"$top_cpu"'"
+      touch "$OUTPUT_FILE_INTER" 2>/dev/null || { echo "ERROR: Failed to append to cert log file $OUTPUT_FILE_INTER. DiskUsage: $disk_usage MemStats: $mem_stats CertExpiry: $cert_expiry Redis: $redis_info TopMem: $top_mem TopCPU: $top_cpu"; exit 1; }
+      {
+        echo "###### $TIMESTAMP Start of cert info capture ######"
+        echo "## Cert Expiry ##"
+        echo "$cert_expiry"
+        echo "###### $TIMESTAMP end of cert info capture ######"
+      } >> "$OUTPUT_FILE_INTER" 2>/dev/null
+      ' 2>/dev/null || log_write_status="CERT_LOG_FAIL"
+      
+      if [ -s "$OUTPUT_FILE_INTER" ]; then
+        tail -n10000 "$OUTPUT_FILE_INTER" > "$OUTPUT_FILE" 2>/dev/null || log_write_status="ROTATION_FAIL"
+      fi
+      rm -f "$OUTPUT_FILE_INTER" 2>/dev/null || true
+      
+      echo "$timestamp Readiness probe failed. DiskWritable: $disk_write_status LogWrite: $log_write_status DiskUsage: $disk_usage MemStats: $mem_stats CertExpiry: $cert_expiry Redis: $redis_info TopMem: $top_mem TopCPU: $top_cpu"
+      exit 1
+    fi
+
+  liveness_probe.sh: |
+    test_file="/data/disk_check_for_write"
+    redis_startup_indicator_file=/data/redis_running
+
+    if [[ {{ .Values.interClusterDssm.enabled }} == true ]]; then
+      # If $redis_startup_indicator_file is not present then redis
+      # is yet to be started, declare a success until then
+      if [ ! -f $redis_startup_indicator_file ]; then
+        exit 0
+      fi
+    fi
+
+    disk_write_status="OK"
+    timeout -s SIGKILL .2s bash -c 'echo test > "$1" && rm -f "$1"' _ "$test_file" 2>/dev/null || disk_write_status="FAIL"
+    
+    if [[ "$TLS_DISABLED" == "true" ]]; then
+      tls_output=$(timeout -s SIGKILL 3s redis-cli -p {{ .Values.service.db_port }} ping 2>/dev/null)
+    else
+      cert_folder=/tls/dssm/mds/svr
+      tls_cert_file=$cert_folder/tls.crt
+      tls_key_file=$cert_folder/tls.key
+      tls_cacert_file=$cert_folder/ca.crt
+    
+      tls_output=$(timeout -s SIGKILL 3s redis-cli -p {{ .Values.service.db_port }} --tls \
+        --cert $tls_cert_file \
+        --key $tls_key_file \
+        --cacert $tls_cacert_file \
+        ping 2>/dev/null)
+    fi 
+
+    tls_output=$(echo "$tls_output" | tr -d '\r\n ')
+    
+    if [ "$tls_output" != "PONG" ]; then
+      timestamp=$(date '+%Y-%m-%d %H:%M:%S.%06N')
+      redis_info=$(ps -eo pid,ppid,cmd,%mem,%cpu --sort=-%mem | grep '[r]edis-server' | tr '\n' ';' | tr -s ' ' 2>/dev/null || echo "no_redis")
+      top_mem=$(ps -eo pid,ppid,cmd,%mem,%cpu --sort=-%mem | awk 'NR==2' | tr -s ' ' 2>/dev/null || echo "no_top_mem")
+      top_cpu=$(ps -eo pid,ppid,cmd,%cpu,%mem --sort=-%cpu | awk 'NR==2' | tr -s ' ' 2>/dev/null || echo "no_top_cpu")
+      disk_usage=$(timeout -s SIGKILL .2s df -h / | awk 'NR==2 {print $5}' 2>/dev/null || echo "timeout")
+      mem_stats=$(free -m | awk '/Mem:/ {printf "total:%s used:%s free:%s", $2, $3, $4}' 2>/dev/null || echo "no_mem_stats")
+      cert_expiry=$(openssl x509 -enddate -noout -in "$tls_cert_file" 2>/dev/null | cut -d= -f2 || echo "cert_check_failed")
+      log_write_status="OK"
+      
+      HOSTNAME=$(hostname)
+      TIMESTAMP=$(date '+%Y-%m-%d_%H:%M:%S.%06N')
+      REDIS_PID=$(pgrep -f redis-server 2>/dev/null || echo "no_redis_running")
+      OUTPUT_FILE="/data/liveness_${HOSTNAME}.log"
+      OUTPUT_FILE_INTER="/data/liveness_${HOSTNAME}.log.tmp"
+      
+      timeout -s SIGKILL .8s bash -c '
+      OUTPUT_FILE="'"$OUTPUT_FILE"'"
+      OUTPUT_FILE_INTER="'"$OUTPUT_FILE_INTER"'"
+      TIMESTAMP="'"$TIMESTAMP"'"
+      tls_output="'"$tls_output"'"
+      REDIS_PID="'"$REDIS_PID"'"
+      disk_usage="'"$disk_usage"'"
+      mem_stats="'"$mem_stats"'"
+      cert_expiry="'"$cert_expiry"'"
+      redis_info="'"$redis_info"'"
+      top_mem="'"$top_mem"'"
+      top_cpu="'"$top_cpu"'"
+      touch "$OUTPUT_FILE" 2>/dev/null || { echo "ERROR: Failed to create log file $OUTPUT_FILE. DiskUsage: $disk_usage MemStats: $mem_stats CertExpiry: $cert_expiry Redis: $redis_info TopMem: $top_mem TopCPU: $top_cpu"; exit 1; }
+      cat "$OUTPUT_FILE" > "$OUTPUT_FILE_INTER" 2>/dev/null || { echo "ERROR: Failed to copy log file to $OUTPUT_FILE_INTER. DiskUsage: $disk_usage MemStats: $mem_stats CertExpiry: $cert_expiry Redis: $redis_info TopMem: $top_mem TopCPU: $top_cpu"; exit 1; }
+      {
+        echo "###### $TIMESTAMP Start of system info capture ######"
+        echo "## Redis cli response ##"
+        echo "$tls_output"
+        echo "## Disk Space Usage ##"
+        df -h 2>/dev/null || echo "df failed"
+        echo "## TOP Command Snapshot ##"
+        top -b -n 1 2>/dev/null || echo "top failed"
+        echo "## Memory Usage ##"
+        free -m 2>/dev/null || echo "free failed"
+        echo "## Running Processes (Top 20 by Memory) ##"
+        ps aux --sort=-%mem 2>/dev/null | head -20 || echo "ps failed"
+        echo "## Cmd procstat ##"
+        if [ "$REDIS_PID" != "no_redis_running" ]; then
+          cat /proc/$REDIS_PID/stat 2>/dev/null || echo "proc stat failed"
+        else
+          echo "Redis server not running"
+        fi
+        echo "###### $TIMESTAMP end of system info capture ######"
+      } >> "$OUTPUT_FILE_INTER" 2>/dev/null
+      ' 2>/dev/null || log_write_status="COMPLEX_LOG_FAIL"
+      
+      # Certificate logging
+      timeout -s SIGKILL .4s bash -c '
+      OUTPUT_FILE_INTER="'"$OUTPUT_FILE_INTER"'"
+      TIMESTAMP="'"$TIMESTAMP"'"
+      cert_expiry="'"$cert_expiry"'"
+      disk_usage="'"$disk_usage"'"
+      mem_stats="'"$mem_stats"'"
+      redis_info="'"$redis_info"'"
+      top_mem="'"$top_mem"'"
+      top_cpu="'"$top_cpu"'"
+      touch "$OUTPUT_FILE_INTER" 2>/dev/null || { echo "ERROR: Failed to append to cert log file $OUTPUT_FILE_INTER. DiskUsage: $disk_usage MemStats: $mem_stats CertExpiry: $cert_expiry Redis: $redis_info TopMem: $top_mem TopCPU: $top_cpu"; exit 1; }
+      {
+        echo "###### $TIMESTAMP Start of cert info capture ######"
+        echo "## Cert Expiry ##"
+        echo "$cert_expiry"
+        echo "###### $TIMESTAMP end of cert info capture ######"
+      } >> "$OUTPUT_FILE_INTER" 2>/dev/null
+      ' 2>/dev/null || log_write_status="CERT_LOG_FAIL"
+      
+      if [ -s "$OUTPUT_FILE_INTER" ]; then
+        tail -n10000 "$OUTPUT_FILE_INTER" > "$OUTPUT_FILE" 2>/dev/null || log_write_status="ROTATION_FAIL"
+      fi
+      rm -f "$OUTPUT_FILE_INTER" 2>/dev/null || true
+      
+      echo "$timestamp Liveness probe failed. DiskWritable: $disk_write_status LogWrite: $log_write_status DiskUsage: $disk_usage MemStats: $mem_stats CertExpiry: $cert_expiry Redis: $redis_info TopMem: $top_mem TopCPU: $top_cpu"
+      exit 1
+    fi
+
+  startup_probe.sh: |
+    test_file="/data/disk_check_for_write"
+    disk_write_status="OK"
+    timeout -s SIGKILL .2s bash -c 'echo test > "$1" && rm -f "$1"' _ "$test_file" 2>/dev/null || disk_write_status="FAIL"
+    
+    if [[ "$TLS_DISABLED" == "true" ]]; then
+      tls_output=$(timeout -s SIGKILL 3s redis-cli -p {{ .Values.service.db_port }} ping 2>/dev/null)
+    else
+      cert_folder=/tls/dssm/mds/svr
+      tls_cert_file=$cert_folder/tls.crt
+      tls_key_file=$cert_folder/tls.key
+      tls_cacert_file=$cert_folder/ca.crt
+    
+      tls_output=$(timeout -s SIGKILL 3s redis-cli -p {{ .Values.service.db_port }} --tls \
+        --cert $tls_cert_file \
+        --key $tls_key_file \
+        --cacert $tls_cacert_file \
+        ping 2>/dev/null)
+    fi 
+
+    tls_output=$(echo "$tls_output" | tr -d '\r\n ')
+    
+    if [ "$tls_output" != "PONG" ]; then
+      timestamp=$(date '+%Y-%m-%d %H:%M:%S.%06N')
+      redis_info=$(ps -eo pid,ppid,cmd,%mem,%cpu --sort=-%mem | grep '[r]edis-server' | tr '\n' ';' | tr -s ' ' 2>/dev/null || echo "no_redis")
+      top_mem=$(ps -eo pid,ppid,cmd,%mem,%cpu --sort=-%mem | awk 'NR==2' | tr -s ' ' 2>/dev/null || echo "no_top_mem")
+      top_cpu=$(ps -eo pid,ppid,cmd,%cpu,%mem --sort=-%cpu | awk 'NR==2' | tr -s ' ' 2>/dev/null || echo "no_top_cpu")
+      disk_usage=$(timeout -s SIGKILL .2s df -h / | awk 'NR==2 {print $5}' 2>/dev/null || echo "timeout")
+      mem_stats=$(free -m | awk '/Mem:/ {printf "total:%s used:%s free:%s", $2, $3, $4}' 2>/dev/null || echo "no_mem_stats")
+      cert_expiry=$(openssl x509 -enddate -noout -in "$tls_cert_file" 2>/dev/null | cut -d= -f2 || echo "cert_check_failed")
+      log_write_status="OK"
+      
+      HOSTNAME=$(hostname)
+      TIMESTAMP=$(date '+%Y-%m-%d_%H:%M:%S.%06N')
+      REDIS_PID=$(pgrep -f redis-server 2>/dev/null || echo "no_redis_running")
+      OUTPUT_FILE="/data/startup_${HOSTNAME}.log"
+      OUTPUT_FILE_INTER="/data/startup_${HOSTNAME}.log.tmp"
+      
+      # Complex logging like original (with error handling)
+      timeout -s SIGKILL .8s bash -c '
+      OUTPUT_FILE="'"$OUTPUT_FILE"'"
+      OUTPUT_FILE_INTER="'"$OUTPUT_FILE_INTER"'"
+      TIMESTAMP="'"$TIMESTAMP"'"
+      tls_output="'"$tls_output"'"
+      REDIS_PID="'"$REDIS_PID"'"
+      disk_usage="'"$disk_usage"'"
+      mem_stats="'"$mem_stats"'"
+      cert_expiry="'"$cert_expiry"'"
+      redis_info="'"$redis_info"'"
+      top_mem="'"$top_mem"'"
+      top_cpu="'"$top_cpu"'"
+      touch "$OUTPUT_FILE" 2>/dev/null || { echo "ERROR: Failed to create log file $OUTPUT_FILE. DiskUsage: $disk_usage MemStats: $mem_stats CertExpiry: $cert_expiry Redis: $redis_info TopMem: $top_mem TopCPU: $top_cpu"; exit 1; }
+      cat "$OUTPUT_FILE" > "$OUTPUT_FILE_INTER" 2>/dev/null || { echo "ERROR: Failed to copy log file to $OUTPUT_FILE_INTER. DiskUsage: $disk_usage MemStats: $mem_stats CertExpiry: $cert_expiry Redis: $redis_info TopMem: $top_mem TopCPU: $top_cpu"; exit 1; }
+      {
+        echo "###### $TIMESTAMP Start of system info capture ######"
+        echo "## Redis cli response ##"
+        echo "$tls_output"
+        echo "## Disk Space Usage ##"
+        df -h 2>/dev/null || echo "df failed"
+        echo "## TOP Command Snapshot ##"
+        top -b -n 1 2>/dev/null || echo "top failed"
+        echo "## Memory Usage ##"
+        free -m 2>/dev/null || echo "free failed"
+        echo "## Running Processes (Top 20 by Memory) ##"
+        ps aux --sort=-%mem 2>/dev/null | head -20 || echo "ps failed"
+        echo "## Cmd procstat ##"
+        if [ "$REDIS_PID" != "no_redis_running" ]; then
+          cat /proc/$REDIS_PID/stat 2>/dev/null || echo "proc stat failed"
+        else
+          echo "Redis server not running"
+        fi
+        echo "###### $TIMESTAMP end of system info capture ######"
+      } >> "$OUTPUT_FILE_INTER" 2>/dev/null
+      ' 2>/dev/null || log_write_status="COMPLEX_LOG_FAIL"
+      
+      # Certificate logging
+      timeout -s SIGKILL .4s bash -c '
+      OUTPUT_FILE_INTER="'"$OUTPUT_FILE_INTER"'"
+      TIMESTAMP="'"$TIMESTAMP"'"
+      cert_expiry="'"$cert_expiry"'"
+      disk_usage="'"$disk_usage"'"
+      mem_stats="'"$mem_stats"'"
+      redis_info="'"$redis_info"'"
+      top_mem="'"$top_mem"'"
+      top_cpu="'"$top_cpu"'"
+      touch "$OUTPUT_FILE_INTER" 2>/dev/null || { echo "ERROR: Failed to append to cert log file $OUTPUT_FILE_INTER. DiskUsage: $disk_usage MemStats: $mem_stats CertExpiry: $cert_expiry Redis: $redis_info TopMem: $top_mem TopCPU: $top_cpu"; exit 1; }
+      {
+        echo "###### $TIMESTAMP Start of cert info capture ######"
+        echo "## Cert Expiry ##"
+        echo "$cert_expiry"
+        echo "###### $TIMESTAMP end of cert info capture ######"
+      } >> "$OUTPUT_FILE_INTER" 2>/dev/null
+      ' 2>/dev/null || log_write_status="CERT_LOG_FAIL"
+      
+      if [ -s "$OUTPUT_FILE_INTER" ]; then
+        tail -n10000 "$OUTPUT_FILE_INTER" > "$OUTPUT_FILE" 2>/dev/null || log_write_status="ROTATION_FAIL"
+      fi
+      rm -f "$OUTPUT_FILE_INTER" 2>/dev/null || true
+      echo "$timestamp Startup probe failed. DiskWritable: $disk_write_status LogWrite: $log_write_status DiskUsage: $disk_usage MemStats: $mem_stats CertExpiry: $cert_expiry Redis: $redis_info TopMem: $top_mem TopCPU: $top_cpu"
+      exit 1
+    fi

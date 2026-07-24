@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "cwc.logsConfigName" . }}
+  labels:
+    logging.f5.com/loglevel-name: f5-{{ include "cwc.name" . }}
+  annotations:
+    logging.f5.com/containers: {{ .Values.orch.image.name }},spkcwc,{{ .Values.kal.image.name }}
+data:
+  .minlevel.yaml: |
+{{- $cm := (lookup "v1" "ConfigMap" .Release.Namespace (include "cwc.logsConfigName" .)) }}
+{{- $existing := "" }}
+{{- if $cm }}
+  {{- if hasKey $cm.data ".minlevel.yaml" }}
+    {{- $existing = index $cm.data ".minlevel.yaml" }}
+  {{- end }}
+{{- end }}
+{{ $existing | trim | indent 4 }}

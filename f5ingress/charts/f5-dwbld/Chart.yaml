@@ -1,0 +1,10 @@
+apiVersion: v2
+appVersion: v1.181.5+0.0.5
+dependencies:
+- name: spk-common
+  repository: ""
+  version: 1.6.5
+description: A Helm chart for Kubernetes
+name: f5-dwbld
+type: application
+version: 1.181.5+0.0.5

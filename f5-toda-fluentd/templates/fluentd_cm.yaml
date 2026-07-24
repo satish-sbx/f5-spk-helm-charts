@@ -1,0 +1,193 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: f5-toda-fluentd
+data:
+  # Configuration files: server, input, filters and output
+  # ======================================================
+  fluent.conf: |
+    @include source.conf
+    {{- if .Values.logThrottle.enabled }}
+    @include log_throttle.conf
+    {{- end }}
+    {{- if .Values.fluentdCustomConf }}
+    @include custom.conf
+    {{- end }}
+    {{- if .Values.syslogInputPlugin.flattenExtraData }}
+    @include syslog_filter.conf
+    {{- end }}
+    @include match.conf
+
+  # Include custom configuration file if provided
+  {{- if .Values.fluentdCustomConf }}
+  custom.conf: |
+      {{- .Values.fluentdCustomConf | nindent 4 }}
+  {{- end }}
+
+  source.conf: |
+    <system>
+      log_level {{ .Values.system.logLevel }}
+      workers {{ .Values.system.workers }}
+    </system>
+    {{- if or (eq .Values.serviceIpFamily "ipv4") (eq .Values.serviceIpFamily "ipv4andipv6") }}
+    <source>
+      @type forward
+      port 24224
+      bind 0.0.0.0
+      chunk_size_limit {{ .Values.system.chunkSizeLimit }}
+      chunk_size_warn_limit {{ .Values.system.chunkSizeWarnLimit }}
+      {{- if .Values.tls.enabled }}
+      <security>
+        self_hostname fluentd
+        shared_key {{ .Values.tls.shared_key }}
+      </security>
+      <transport tls>
+        version                {{ .Values.tls.version }}
+        ca_path                /tls/fluentd/grpc/svr/ca.crt
+        cert_path              /tls/fluentd/grpc/svr/tls.crt
+        private_key_path       /tls/fluentd/grpc/svr/tls.key
+        client_cert_auth       {{ .Values.tls.cert_auth }}
+      </transport>
+      {{- end }}
+    </source>
+    {{- end }}
+    {{- if or (eq .Values.serviceIpFamily "ipv6") (eq .Values.serviceIpFamily "ipv4andipv6") }}
+    <source>
+      @type forward
+      port 24224
+      bind ::
+      chunk_size_limit {{ .Values.system.chunkSizeLimit }}
+      chunk_size_warn_limit {{ .Values.system.chunkSizeWarnLimit }}
+      {{- if .Values.tls.enabled }}
+      <security>
+        self_hostname fluentd
+        shared_key {{ .Values.tls.shared_key }}
+      </security>
+      <transport tls>
+        version                {{ .Values.tls.version }}
+        ca_path                /tls/fluentd/grpc/svr/ca.crt
+        cert_path              /tls/fluentd/grpc/svr/tls.crt
+        private_key_path       /tls/fluentd/grpc/svr/tls.key
+        client_cert_auth       {{ .Values.tls.cert_auth }}
+      </transport>
+      {{- end }}
+    </source>
+    {{- end }}
+
+    {{- if or .Values.syslogInputPlugin.enabled }}
+      {{- if or (eq .Values.serviceIpFamily "ipv4") (eq .Values.serviceIpFamily "ipv4andipv6") }}
+      <source>
+        @type syslog
+        port 5140
+        bind 0.0.0.0
+        tag kube.f5.syslog
+        <parse>
+          message_format rfc5424
+          time_format %Y-%m-%dT%H:%M:%S.%N%:z
+        </parse>
+      </source>
+      {{- end }}
+      {{- if or (eq .Values.serviceIpFamily "ipv6") (eq .Values.serviceIpFamily "ipv4andipv6") }}
+      <source>
+        @type syslog
+        port 5140
+        bind ::
+        tag kube.f5.syslog
+        <parse>
+          message_format rfc5424
+          time_format %Y-%m-%dT%H:%M:%S.%N%:z
+        </parse>
+      </source>
+      {{- end }}
+    {{- end }}
+
+  log_throttle.conf: |
+    <filter **>
+      @type throttle
+      group_bucket_period_s   {{ .Values.logThrottle.period }}
+      group_bucket_limit    {{ .Values.logThrottle.limit }}
+      group_reset_rate_s     {{ .Values.logThrottle.rate }}
+    </filter>
+
+  {{- if .Values.syslogInputPlugin.flattenExtraData }}
+  syslog_filter.conf: |
+    <filter kube.f5.syslog.**>
+      @type syslog_extradata_parser
+    </filter>
+  {{- end }}
+
+  match.conf: |
+    {{- if or .Values.stdout .Values.persistence.enabled .Values.elasticSearchPlugin.enabled .Values.kafkaPlugin.enabled }}
+    <match kube.f5.**>
+      @type copy
+      {{- if .Values.stdout }}
+      @include dst_stdout.conf
+      {{- end }}
+      {{- if .Values.persistence.enabled }}
+      @include dst_volume.conf
+      {{- end }}
+      {{- if .Values.elasticSearchPlugin.enabled }}
+      @include dst_elastic_search_logs.conf
+      {{- end }}
+      {{- if .Values.kafkaPlugin.enabled }}
+      @include dst_kafka.conf
+      {{- end }}
+    </match>
+    {{- end }}
+
+  dst_stdout.conf: |
+    <store>
+      @type stdout
+    </store>
+
+  dst_volume.conf: |
+    <store>
+      @type file
+      append true
+      format json
+      path /var/log/f5/${namespace}/${pod}/${service}
+      <buffer namespace,pod,service>
+        @type file
+        path /tmp/log_buffer
+        flush_mode interval
+        flush_interval 5s
+        chunk_limit_size 5MB
+      </buffer>
+    </store>
+
+  dst_elastic_search_logs.conf: |
+    <store>
+      @type elasticsearch
+      host {{ .Values.elasticSearchPlugin.serviceName }}
+      port {{ .Values.elasticSearchPlugin.servicePort }}
+      {{- if .Values.elasticSearchPlugin.ssl_enabled }}
+      ssl_version {{ .Values.elasticSearchPlugin.ssl_version }}
+      user {{ .Values.elasticSearchPlugin.user }}
+      password {{ .Values.elasticSearchPlugin.password }}
+      scheme {{ .Values.elasticSearchPlugin.scheme }}
+      ssl_verify true
+      ca_file {{ .Values.elasticSearchPlugin.ca_file }}
+      {{- end }}
+      with_transporter_log {{ .Values.elasticSearchPlugin.with_transporter_log }}
+      logstash_format {{ .Values.elasticSearchPlugin.logstash_format }}
+      logstash_prefix {{ .Values.elasticSearchPlugin.logstash_prefix }}
+    </store>
+
+  dst_kafka.conf: |
+    <store>
+      @type kafka2
+      brokers {{ .Values.kafkaPlugin.serviceName }}:{{ .Values.kafkaPlugin.servicePort}}
+      default_topic {{ .Values.kafkaPlugin.fmTopic }}
+      <format>
+          @type json
+      </format>
+      <buffer pod_name,service>
+        @type file
+        path /tmp/kafka
+        flush_mode immediate
+        chunk_limit_size 200KB
+      </buffer>
+      {{- if .Values.kafkaPlugin.compression_codec }}
+      compression_codec {{ .Values.kafkaPlugin.compression_codec }}
+      {{- end }}
+    </store>

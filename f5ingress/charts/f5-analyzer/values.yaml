@@ -1,0 +1,135 @@
+
+
+logLevel: "info"
+securityContext:
+  runAsUser: 2000  # Non-root user ID (matches Dockerfile)
+  runAsGroup: 3000 # Non-root group ID (matches Dockerfile)
+  fsGroup: 3000
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+
+image:
+  name: f5-analyzer
+  pullPolicy: IfNotPresent
+  # Overrides the image tag whose default is the chart appVersion.
+  tag: v0.12.4-0.0.2
+
+# defined here assuming this will be common for all images under f5ingress
+imageCredentials:
+  name: f5ingress-regsecret
+
+nameOverride: ""
+fullnameOverride: ""
+
+pod:
+  annotations: {}
+
+resources:
+  # We usually recommend not to specify default resources and to leave this as a conscious choice for the user.
+  # Resource limits are intentionally omitted to encourage conscious resource planning.
+  # Requirements vary based on:
+  # - Service interaction frequency and patterns
+  # - Memory consumption during execution
+  # - Custom Resource (CR) configuration complexity
+  # Default values below support minimal CR deployments.
+  # Scale resources dynamically when adding more services or complex configurations.
+
+  limits:
+    cpu: 200m
+    memory: 256Mi
+  requests:
+    cpu: 200m
+    memory: 256Mi
+
+nodeSelector: {}
+
+tolerations: []
+
+affinity: {}
+
+global:
+  core:
+    streaming: true
+    mountPath: /var/crash
+    coremonAddr: f5-coremond.f5-utils:8088
+  certmgr:
+    external: false
+    ## If using an external cert-manager installation, the issuerRef must be populated with the required fields. Please refer to cert-manager CRD schema.
+    # issuerRef:
+    #   name: cert-issuer
+    #   kind: Issuer
+    #   group: cert-manager.io
+
+analyzer:
+  name: f5-analyzer
+  enabled: false
+  grpc:
+    port: 8751
+  f5_csm_qkview:
+    grpc_port: 19891
+  serviceAccount:
+    create: true
+
+  ## Fluentbit sidecar values
+  fluentbit_sidecar:
+    # Enable/Disable sidecar
+    enabled: true
+    name: fluentbit
+    # Image container definition
+    image:
+        repository: ""
+        name: f5-fluentbit
+        tag: v1.5.2-0.0.6
+        pullPolicy: IfNotPresent
+    resources:
+      limits:
+        cpu: "500m"
+        memory: "512Mi"
+      requests:
+        cpu: "250m"
+        memory: "256Mi"
+    # Environment variables used in config file for fluentbit
+    env:
+      - name: NODE
+        valueFrom:
+          fieldRef:
+            fieldPath: spec.nodeName
+      - name: POD_ID
+        valueFrom:
+          fieldRef:
+            fieldPath: metadata.uid
+      - name: POD
+        valueFrom:
+          fieldRef:
+            fieldPath: metadata.name
+      - name: NAMESPACE
+        valueFrom:
+          fieldRef:
+            fieldPath: metadata.namespace
+    fluentbit:
+      # Interval to flush output (seconds)
+      flush_interval: 1
+      # Error/warning/info/debug/trace
+      logLevel: info
+      # Pipe reading parameters
+      input:
+        pipes:
+          bufSize: 8096
+          intervalSec: 1
+          intervalNsec: 0
+      tls:
+        enabled: false
+        # TLS debug verbosity level, values: 0 (No debug), 1 (Error), 2 (State change), 3 (Informational) and 4 (Verbose)
+        debug: 1
+        # Force certificate validation
+        verify: Off
+        # key string known by the remote Fluentd used for authorization.
+        shared_key: f5-toda-shared-key
+
+    fluentd:
+      host: '127.0.0.1'
+      port: 54321
+

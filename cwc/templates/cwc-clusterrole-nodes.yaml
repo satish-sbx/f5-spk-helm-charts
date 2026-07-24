@@ -1,0 +1,20 @@
+{{- if and (eq .Values.rbac.multiNSDeployment false) .Values.rbac.nodes (gt (len .Values.rbac.nodes) 0) }}
+{{- $seen := dict }}
+{{- $final := list }}
+{{- range .Values.rbac.nodes }}
+  {{- $n := trim . }}
+  {{- if and $n (not (hasKey $seen $n)) }}
+    {{- $_ := set $seen $n true }}
+    {{- $final = append $final $n }}
+  {{- end }}
+{{- end }}
+{{- if gt (len $final) 0 }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cwc-allowed-nodes
+  namespace: {{ .Release.Namespace }}
+data:
+  node-list.csv: {{ $final | join ", " | quote }}
+{{- end }}
+{{- end }}

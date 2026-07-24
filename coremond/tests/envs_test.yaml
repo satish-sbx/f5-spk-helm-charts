@@ -1,0 +1,84 @@
+suite: Test environment variables for container
+
+templates:
+  - templates/deployment.yaml
+
+documentSelector:
+  path: metadata.name
+  value: f5-coremond
+
+tests:
+  - it: should have required environment variables
+    set:
+      image:
+        name: test-coremond
+        tag: 1.1.1
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].env[?(@.name=="K8S_DEPLOYMENT_NAMESPACE")].name
+          value: K8S_DEPLOYMENT_NAMESPACE
+      - equal:
+          path: spec.template.spec.containers[0].env[?(@.name=="POD_NAME")].name
+          value: POD_NAME
+      - equal:
+          path: spec.template.spec.containers[0].env[?(@.name=="CONTAINER_NAME")].value
+          value: test-coremond
+      - equal:
+          path: spec.template.spec.containers[0].env[?(@.name=="CONTAINER_IMAGE_VERSION")].value
+          value: 1.1.1
+
+  - it: "should have crashagent environment variables when enabled"
+    template: templates/deployment.yaml
+    set:
+      global:
+        core:
+          coremonAddr: 1.1.1.1:9090
+          streaming: true
+    asserts:
+      - contains:
+          path: "spec.template.spec.containers[0].env"
+          content:
+            name: CRASHAGENT_STREAMING
+            value: "false"            
+      - contains:
+          path: "spec.template.spec.containers[0].env"
+          content:
+            name: TLS_COREMON_CA_BUNDLE
+            value: "/etc/coremon/certs/ca.crt"
+      - contains:
+          path: "spec.template.spec.containers[0].env"
+          content:
+            name: TLS_COREMON_CERT_FILE
+            value: "/etc/coremon/certs/tls.crt"
+      - contains:
+          path: "spec.template.spec.containers[0].env"
+          content:
+            name: TLS_COREMON_KEY_FILE
+            value: "/etc/coremon/certs/tls.key"
+      - contains:
+          path: "spec.template.spec.containers[0].env"
+          content:
+            name: COREMON_CORES_SRC
+            value: "/var/crashagent/cores"
+      - contains:
+          path: "spec.template.spec.containers[0].env"
+          content:
+            name: CRASHAGENT_DEST_DIR
+            value: "/var/crashagent/cores"            
+
+  - it: should set CORES_DIR to /var/cores/$(NODE) for DaemonSet
+    set:
+      kind: DaemonSet
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].env[?(@.name=="CORES_DIR")].value
+          value: /var/cores/$(NODE)
+
+  - it: should set CORES_DIR to /var/cores/* for Deployment
+    set:
+      kind: Deployment
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].env[?(@.name=="CORES_DIR")].value
+          value: /var/cores/*
+

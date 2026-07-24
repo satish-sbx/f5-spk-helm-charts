@@ -1,0 +1,22 @@
+{
+  "apiVersion": "v1",
+  "kind": "Schema",
+  "type": "object",
+  "properties": {
+    "containerPlatform": {
+      "type": "string",
+      "enum": ["Generic", "OCP", "Robin", "AON", "AWS", "IBM"]
+    },
+    "serviceAccount": {
+      "type": "object",
+      "properties": {
+        "create": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

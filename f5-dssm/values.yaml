@@ -1,0 +1,451 @@
+# Default values for dssm.
+# RBAC flag to control installation of RBAC resources
+rbac:
+  create: true # Set to false to disable RBAC resources
+# This is a YAML-formatted file.
+# Declare variables to be passed into your templates.
+
+replicaCount: 3
+
+global:
+  certmgr:
+    external: false
+    ## If using an external cert-manager installation, the issuerRef must be populated with the required fields. Please refer to cert-manager CRD schema.
+    # issuerRef:
+    #   name: cert-issuer
+    #   kind: Issuer
+    #   group: cert-manager.io
+  core:
+    streaming: true
+    mountPath: /var/crash
+    coremonAddr: f5-coremond.f5-utils:8088
+
+image:
+  ## The image repository, tag information for the f5-dssm
+  name: f5-dssm-store
+  tag: v5.1.49-0.0.9 
+  pullPolicy: Always
+
+## enum for identifying platform type. By default it is set to none. User need to define the platform type (ocp,robin,tanzu) while deployment.
+platformType: none
+
+interClusterDssm:
+  enabled: false
+
+clustering:
+  enabled: false
+
+cert_client_sidecar:
+  name: cert-client
+  resources: {}
+  image:
+    name: f5-cert-client
+    pullPolicy: Always
+    tag: v3.6.6-0.0.2
+  f5_csm_qkview:
+    grpc_port: 19895
+
+  resources:
+    # We usually recommend not to specify default resources and to leave this as a conscious
+    # choice for the user. This also increases chances charts run on environments with little
+    # resources, such as Minikube. If you do want to specify resources, uncomment the following
+    # lines, adjust them as necessary, and remove the curly braces.
+    limits: {}
+    #  cpu: 100m
+    #  memory: 128Mi
+    requests: {}
+    #  cpu: 100m
+    #  memory: 128Mi
+    
+customer:
+  customFile: |
+    [FILTER]
+         Name          parser
+         Match         kube.f5.log
+         Key_Name      path
+         Parser        logtype
+         Reserve_Data  True
+
+    @INCLUDE custom1.conf
+
+  customAddFiles: |
+    custom1.conf: |-
+      [[FILTER]
+         Name          parser
+         Match         kube.f5.log
+         Key_Name      pod
+         Parser        podname
+         Preserve_Key  True
+         Reserve_Data  True
+
+
+sentinel:
+  annotations: {}
+  startup_delay: 30
+  startup_probe_freq: 10
+  startup_threshold: 60
+  startup_probe_timeout: 10
+  liveness_delay: 90
+  liveness_probe_freq: 10
+  liveness_threshod: 10
+  liveness_probe_timeout: 10
+  readiness_delay: 60
+  readiness_probe_freq: 10
+  readiness_threshold: 10
+  readiness_probe_timeout: 10
+  # Allowed values for "affinity-type" are required, preferred, custom
+  # If the value is custom then "affinity" field defined in values.yaml file will be used
+  affinity_type: "required"
+  # Example
+  # affinity:
+  #   podAntiAffinity:
+  #     preferredDuringSchedulingIgnoredDuringExecution:
+  #     - weight: 100
+  #       podAffinityTerm:
+  #         labelSelector:
+  #           matchExpressions:
+  #           - key: app
+  #             operator: In
+  #             values: 
+  #               - f5-dssm-sentinel
+  #         topologyKey: "kubernetes.io/hostname"
+  affinity: {}
+  fluentbit_sidecar:
+    # Enable/Disable sidecar
+    enabled: true
+    name: fluentbit
+    # Redirect logs to stdout
+    debug: true
+    # Image container definition
+    image:
+      name: f5-fluentbit
+      tag: v1.5.2-0.0.6
+      pullPolicy: IfNotPresent
+      resources: {}
+    fluentbit:
+      # Interval to flush output (seconds)
+      flush_interval: 1
+      # Error/warning/info/debug/trace
+      logLevel: info
+      # Pipe reading parameters
+      input:
+        pipes:
+          bufSize: 8096
+          intervalSec: 0
+          intervalNsec: 200000000
+    fluentd:
+      host: 127.0.0.1
+    securityContext:
+      privileged: false
+      allowPrivilegeEscalation: false
+      runAsNonRoot: true
+      runAsUser: 7053
+      runAsGroup: 7053
+      readOnlyRootFilesystem: true
+    resources:
+      # We usually recommend not to specify default resources and to leave this as a conscious
+      # choice for the user. This also increases chances charts run on environments with little
+      # resources, such as Minikube. If you do want to specify resources, uncomment the following
+      # lines, adjust them as necessary, and remove the curly braces'.
+      limits: {}
+      #  cpu: 100m
+      #  memory: 128Mi
+      requests: {}
+      #  cpu: 100m
+      #  memory: 128Mi
+
+    f5_csm_qkview:
+      grpc_port: 19893
+  pod_disruption_budget:
+    min_available: 2
+  resources:
+    requests:
+      cpu: 0.5
+      memory: 128Mi
+
+db:
+  annotations: {}
+  startup_delay: 30
+  startup_probe_freq: 10
+  startup_threshold: 150
+  startup_probe_timeout: 10
+  liveness_delay: 90
+  liveness_probe_freq: 10
+  liveness_threshod: 10
+  liveness_probe_timeout: 10
+  readiness_delay: 60
+  readiness_probe_freq: 10
+  readiness_threshold: 10
+  readiness_probe_timeout: 10
+  # To enable persistent storage, set it to 'enable'
+  # To disable, set it to 'disable'
+  persistent_storage: enable
+  # How much of persistent storage space is required per dSSM db pod
+  # if persistent is enabled
+  persistent_storage_gb: 1
+  accessMode: ReadWriteOnce
+  aof_enabled: "false"
+  # Allowed values for "affinity-type" are required, preferred, custom
+  # If the value is custom then "affinity" field defined in values.yaml file will be used
+  affinity_type: "required"
+  affinity: {}
+  fluentbit_sidecar:
+    # Enable/Disable sidecar
+    enabled: true
+    name: fluentbit
+    # Redirect logs to stdout
+    debug: true
+    # Image container definition
+    image:
+      name: f5-fluentbit
+      tag: v1.5.2-0.0.6
+      pullPolicy: IfNotPresent
+    fluentbit:
+      # Interval to flush output (seconds)
+      flush_interval: 1
+      # Error/warning/info/debug/trace
+      logLevel: info
+      # Pipe reading parameters
+      input:
+        pipes:
+          bufSize: 8096
+          intervalSec: 0
+          intervalNsec: 200000000
+      tls:
+        enabled: false
+        debug: 1
+        verify: off
+        shared_key: f5-toda-shared-key
+    fluentd:
+      host: 127.0.0.1
+      port: 54321
+    securityContext:
+      privileged: false
+      allowPrivilegeEscalation: false
+      runAsNonRoot: true
+      runAsUser: 7053
+      runAsGroup: 7053
+      readOnlyRootFilesystem: true
+    resources:
+      # We usually recommend not to specify default resources and to leave this as a conscious
+      # choice for the user. This also increases chances charts run on environments with little
+      # resources, such as Minikube. If you do want to specify resources, uncomment the following
+      # lines, adjust them as necessary, and remove the curly braces.
+      limits: {}
+      #  cpu: 100m
+      #  memory: 128Mi
+      requests: {}
+      #  cpu: 100m
+      #  memory: 128Mi
+
+    f5_csm_qkview:
+      grpc_port: 19894
+  pod_disruption_budget:
+    min_available: 2
+  resources:
+    requests:
+      cpu: 1
+      memory: 512Mi
+
+configmap:
+  sentinel_group: dssmmaster
+  down_after_milli_second: 5000
+  failover_milli_second: 5000
+  tls_enabled: true
+
+service:
+  type: ClusterIP
+  sentinel_port: 26379
+  db_port: 6379
+  grpc_port: 19891
+
+imageCredentials: []
+nameOverride: ""
+fullnameOverride: ""
+
+serviceAccount:
+  # Specifies whether a service account should be created
+  create: true
+  # The name of the service account to use.
+  # If not set and create is true, a name is generated using the fullname template
+  name:
+
+podSecurityContext: {}
+  # fsGroup: 2000
+
+securityContext:
+  readOnlyRootFilesystem: true
+  runAsUser: 7053
+
+resources: {}
+  # We usually recommend not to specify default resources and to leave this as a conscious
+  # choice for the user. This also increases chances charts run on environments with little
+  # resources, such as Minikube. If you do want to specify resources, uncomment the following
+  # lines, adjust them as necessary, and remove the curly braces.
+  # limits:
+  #   cpu: 100m
+  #   memory: 128Mi
+  # requests:
+  #   cpu: 100m
+  #   memory: 128Mi
+
+nodeSelector: {}
+
+tolerations: []
+
+dssmUpgrader:
+  image:
+    ## The image repository, tag information for the f5-dssm
+    name: f5-dssm-upgrader
+    tag: v2.1.2-0.0.6
+    pullPolicy: Always
+  resources:
+    # We usually recommend not to specify default resources and to leave this as a conscious
+    # choice for the user. This also increases chances charts run on environments with little
+    # resources, such as Minikube. If you do want to specify resources, uncomment the following
+    # lines, adjust them as necessary, and remove the curly braces.
+    limits: {}
+    #  cpu: 100m
+    #  memory: 128Mi
+    requests: {}
+    #  cpu: 100m
+    #  memory: 128Mi
+
+  fluentbit_sidecar:
+    enabled: false
+    name: fluentbit
+    debug: true
+    image:
+      name: f5-fluentbit
+      tag: v1.5.2-0.0.6
+      pullPolicy: IfNotPresent
+    fluentbit:
+      flush_interval: 1
+      logLevel: info
+      input:
+        pipes:
+          bufSize: 8096
+          intervalSec: 0
+          intervalNsec: 200000000
+      tls:
+        enabled: false
+        debug: 1
+        verify: off
+        shared_key: f5-toda-shared-key
+    fluentd:
+      host: 127.0.0.1
+      port: 54321
+    resources:
+      limits: {}
+      requests: {}
+    f5_csm_qkview:
+      grpc_port: 19892
+
+fluentbit:
+  mainFile: |
+    [SERVICE]
+        Flush         {{ .Values.db.fluentbit_sidecar.fluentbit.flush_interval }}
+        Log_Level     {{ .Values.db.fluentbit_sidecar.fluentbit.logLevel }}
+        Daemon        off
+        Parsers_File  parsers.conf
+        HTTP_Server   off
+        HTTP_Listen   0.0.0.0
+        HTTP_Port     2020
+ 
+    @INCLUDE input.conf
+    @INCLUDE filter-k8s.conf
+    @INCLUDE output-fluentd.conf
+    {{- if .Values.db.fluentbit_sidecar.debug }}
+    @INCLUDE output-stdout.conf
+    {{- end }}
+ 
+  mainAddFiles: |
+    input.conf: |-
+      [INPUT]
+          Name              named_pipe
+          Tag               kube.f5.log
+          Path              /var/run/f5/*.pipe
+          Path_Key          path
+          # Parser            docker
+          buf_size          {{ .Values.db.fluentbit_sidecar.fluentbit.input.pipes.bufSize | int }}
+          interval_sec      {{ .Values.db.fluentbit_sidecar.fluentbit.input.pipes.intervalSec | int }}
+          interval_nsec     {{ .Values.db.fluentbit_sidecar.fluentbit.input.pipes.intervalNsec | int }}
+
+    filter-k8s.conf: |
+      [FILTER]
+          Name    record_modifier
+          Match   kube.f5.log
+          Record  namespace ${NAMESPACE}
+          Record  node ${NODE}
+          Record  pod ${POD}
+          Record  pod_id ${POD_ID}
+
+      [FILTER]
+          Name          parser
+          Match         kube.f5.log
+          Key_Name      pod
+          Parser        podname
+          Preserve_Key  True
+          Reserve_Data  True
+
+      [FILTER]
+          Name          parser
+          Match         kube.f5.log
+          Key_Name      path
+          Parser        filename
+          Reserve_Data  True
+
+      [FILTER]
+          Name          parser
+          Match         kube.f5.log
+          Key_Name      path
+          Parser        logtype
+          Reserve_Data  True
+
+    output-stdout.conf: |
+      [OUTPUT]
+          Name            stdout
+          Match           kube.f5.log
+
+    output-fluentd.conf: |
+      [OUTPUT]
+          Name          forward
+          Match         kube.f5.log
+          Host          {{ .Values.db.fluentbit_sidecar.fluentd.host }}
+          Port          {{ .Values.db.fluentbit_sidecar.fluentd.port | default 54321 | int }}
+          {{- if .Values.db.fluentbit_sidecar.fluentbit.tls.enabled }}
+          tls               On
+          tls.debug         {{ .Values.db.fluentbit_sidecar.fluentbit.tls.debug }}
+          tls.verify        {{ .Values.db.fluentbit_sidecar.fluentbit.tls.verify }}
+          tls.ca_file       /tls/dssm/fluentbit/clt/ca.crt
+          tls.crt_file      /tls/dssm/fluentbit/clt/tls.crt
+          tls.key_file      /tls/dssm/fluentbit/clt/tls.key
+          Shared_Key        {{ .Values.db.fluentbit_sidecar.fluentbit.tls.shared_key }}
+          {{- end }}
+
+    parsers.conf: |
+      [PARSER]
+          Name        docker
+          Format      json
+          Time_Key    time
+          Time_Format %Y-%m-%dT%H:%M:%S.%L
+          Time_Keep   On
+
+      [PARSER]
+          # Add new field 'type'(stdout or stderr) to logs
+          # To parse '/var/run/f5/dssm_(stdout|stderr).pipe'
+          Name logtype
+          Format regex
+          Regex _(?<logtype>(stdout|stderr)).pipe$
+ 
+      [PARSER]
+          # Add new field 'pod_name' to logs
+          # To parse 'tmp-tmm-example-75cc78f9c6-tgr5b'
+          Name podname
+          Format regex
+          Regex (?<pod_name>.+)-[a-z0-9]{9,10}-[a-z0-9]{5}$
+
+      [PARSER]
+          Name filename
+          Format regex
+          Regex \/(?<service>[^\/]+?)(?:_(stdout|stderr))?\.pipe$

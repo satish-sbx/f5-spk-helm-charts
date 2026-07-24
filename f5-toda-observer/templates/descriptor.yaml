@@ -1,0 +1,4225 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: observer-descriptor
+  namespace: {{ .Release.Namespace }}
+data:
+  config.yaml: |-
+    tables:
+        bdos_udp_dns_parser:
+            defaultKind: Int64MonoSum
+            group: tmm
+            metrics:
+                err_bounds:
+                    alias: f5.bdos_udp_dns_parser.error.bounds
+                    unit: '{packet}'
+                err_dns_header:
+                    alias: f5.bdos_udp_dns_parser.error.dns_header
+                    unit: '{packet}'
+                err_dns_invalid_packet_size:
+                    alias: f5.bdos_udp_dns_parser.error.dns_invalid_packet_size
+                    unit: '{packet}'
+                err_dns_qclass_qtype_missing:
+                    alias: f5.bdos_udp_dns_parser.error.dns_qclass_qtype_missing
+                    unit: '{packet}'
+                err_dns_qdcount_zero:
+                    alias: f5.bdos_udp_dns_parser.error.dns_qdcount_zero
+                    unit: '{packet}'
+                err_dns_udp_frag_no_l4:
+                    alias: f5.bdos_udp_dns_parser.error.dns_udp_frag_no_l4
+                    unit: '{packet}'
+                err_dns_udp_incomplete_first_ip_frag:
+                    alias: f5.bdos_udp_dns_parser.error.dns_udp_incomplete_first_ip_frag
+                    unit: '{packet}'
+                err_first_qname_compressed:
+                    alias: f5.bdos_udp_dns_parser.error.first_qname_compressed
+                    unit: '{packet}'
+                err_max_qname_len_excd:
+                    alias: f5.bdos_udp_dns_parser.error.max_qname_len_excd
+                    unit: '{packet}'
+                err_min_udp_dns_size:
+                    alias: f5.bdos_udp_dns_parser.error.min_udp_dns_size
+                    unit: '{packet}'
+                err_non_dns_udp:
+                    alias: f5.bdos_udp_dns_parser.error.non_dns_udp
+                    unit: '{packet}'
+                success:
+                    alias: f5.bdos_udp_dns_parser.success
+                    unit: '{packet}'
+        dns_cache_resolver_stat:
+            defaultKind: Int64MonoSum
+            group: tmm
+            labels:
+                name:
+                    alias: f5.dns_cache_resolver.name
+                    kind: String
+            metrics:
+                async:
+                    alias: f5.dns_cache_resolver.async
+                    unit: '{response}'
+                cb_ctx_cnt:
+                    kind: Int64Sum
+                    alias: f5.dns_cache_resolver.callback_context
+                    unit: '{count}'
+                failure_cf:
+                    alias: f5.dns_cache_resolver.connection_failure
+                    unit: '{count}'
+                failure_resolv:
+                    alias: f5.dns_cache_resolver.resolution_failure
+                    unit: '{count}'
+                failure_send:
+                    alias: f5.dns_cache_resolver.send_failure
+                    unit: '{count}'
+                failure_server:
+                    alias: f5.dns_cache_resolver.server_failure
+                    unit: '{count}'
+                fwd.queries:
+                    alias: f5.dns_cache_resolver.fwd.queries
+                    unit: '{query}'
+                fwd.responses:
+                    alias: f5.dns_cache_resolver.fwd.responses
+                    unit: '{response}'
+                key.bytes_allocated:
+                    alias: f5.dns_cache_resolver.key.memory
+                    unit: By
+                key.evictions:
+                    alias: f5.dns_cache_resolver.key.evictions
+                    unit: '{count}'
+                key.evictions_mempressure:
+                    alias: f5.dns_cache_resolver.key.evictions_mempressure
+                    unit: '{count}'
+                key.evictions_rate:
+                    alias: f5.dns_cache_resolver.key.evictions_rate
+                    unit: '{count}/s'
+                key.hits:
+                    alias: f5.dns_cache_resolver.key.hits
+                    unit: '{count}'
+                key.inserts:
+                    alias: f5.dns_cache_resolver.key.inserts
+                    unit: '{count}'
+                key.misses:
+                    alias: f5.dns_cache_resolver.key.misses
+                    unit: '{count}'
+                key.modifications_rate:
+                    alias: f5.dns_cache_resolver.key.modifications_rate
+                    unit: '{count}/s'
+                key.updates:
+                    alias: f5.dns_cache_resolver.key.updates
+                    unit: '{count}'
+                local.drops:
+                    alias: f5.dns_cache_resolver.local.dropped
+                    unit: '{count}'
+                local.queries:
+                    alias: f5.dns_cache_resolver.local.queries
+                    unit: '{query}'
+                local.responses:
+                    alias: f5.dns_cache_resolver.local.responses
+                    unit: '{response}'
+                mesh.client_wait_response:
+                    alias: f5.dns_cache_resolver.mesh.client_wait_response
+                    unit: '{query}'
+                mesh.dns64nodata:
+                    alias: f5.dns_cache_resolver.mesh.dns64nodata
+                    unit: '{response}'
+                mesh.dns64reqs:
+                    alias: f5.dns_cache_resolver.mesh.dns64reqs
+                    unit: '{query}'
+                mesh.dns64xlated:
+                    alias: f5.dns_cache_resolver.mesh.dns64xlated
+                    unit: '{response}'
+                mesh.forever_states:
+                    alias: f5.dns_cache_resolver.mesh.forever_states
+                    unit: '{count}'
+                mesh.hits:
+                    alias: f5.dns_cache_resolver.mesh.hits
+                    unit: '{query}'
+                mesh.misses:
+                    alias: f5.dns_cache_resolver.mesh.misses
+                    unit: '{query}'
+                mesh.num_reply_states:
+                    alias: f5.dns_cache_resolver.mesh.reply_states
+                    unit: '{count}'
+                mesh.prefetch_queries:
+                    alias: f5.dns_cache_resolver.mesh.prefetch_queries
+                    unit: '{query}'
+                mesh.queries_rate:
+                    kind: Int64
+                    alias: f5.dns_cache_resolver.mesh.queries_rate
+                    unit: '{query}/s'
+                mesh.replies_sent:
+                    alias: f5.dns_cache_resolver.mesh.replies_sent
+                    unit: '{response}'
+                mesh.responses:
+                    alias: f5.dns_cache_resolver.mesh.responses
+                    unit: '{response}'
+                mesh.serve_expired_answers:
+                    alias: f5.dns_cache_resolver.mesh.serve_expired_answers
+                    unit: '{response}'
+                mesh.stats_dropped:
+                    alias: f5.dns_cache_resolver.mesh.dropped
+                    unit: '{query}'
+                mesh.stats_jostled:
+                    alias: f5.dns_cache_resolver.mesh.jostled
+                    unit: '{query}'
+                mesh.tcp_queries:
+                    alias: f5.dns_cache_resolver.mesh.tcp_queries
+                    unit: '{query}'
+                mesh.tcp_wait_send:
+                    alias: f5.dns_cache_resolver.mesh.tcp_wait_send
+                    unit: '{query}'
+                mesh.total_callbacks:
+                    alias: f5.dns_cache_resolver.mesh.callbacks
+                    unit: '{count}'
+                mesh.udp_queries:
+                    alias: f5.dns_cache_resolver.mesh.udp_queries
+                    unit: '{query}'
+                mesh.udp_wait_send:
+                    alias: f5.dns_cache_resolver.mesh.udp_wait_send
+                    unit: '{query}'
+                mesh.unwanted_replies:
+                    alias: f5.dns_cache_resolver.mesh.unwanted_replies
+                    unit: '{response}'
+                mesh.wait_response:
+                    alias: f5.dns_cache_resolver.mesh.wait_response
+                    unit: '{query}'
+                msg.bytes_allocated:
+                    alias: f5.dns_cache_resolver.msg.memory
+                    unit: By
+                msg.evictions:
+                    alias: f5.dns_cache_resolver.msg.evictions
+                    unit: '{count}'
+                msg.evictions_mempressure:
+                    alias: f5.dns_cache_resolver.msg.evictions_mempressure
+                    unit: '{count}'
+                msg.evictions_rate:
+                    alias: f5.dns_cache_resolver.msg.evictions_rate
+                    unit: '{count}/s'
+                msg.hits:
+                    alias: f5.dns_cache_resolver.msg.hits
+                    unit: '{count}'
+                msg.inserts:
+                    alias: f5.dns_cache_resolver.msg.inserts
+                    unit: '{count}'
+                msg.misses:
+                    alias: f5.dns_cache_resolver.msg.misses
+                    unit: '{count}'
+                msg.modifications_rate:
+                    alias: f5.dns_cache_resolver.msg.modifications_rate
+                    unit: '{count}/s'
+                msg.updates:
+                    alias: f5.dns_cache_resolver.msg.updates
+                    unit: '{count}'
+                nameserver.bytes_allocated:
+                    alias: f5.dns_cache_resolver.nameserver.memory
+                    unit: By
+                nameserver.evictions:
+                    alias: f5.dns_cache_resolver.nameserver.evictions
+                    unit: '{count}'
+                nameserver.evictions_mempressure:
+                    alias: f5.dns_cache_resolver.nameserver.evictions_mempressure
+                    unit: '{count}'
+                nameserver.evictions_rate:
+                    alias: f5.dns_cache_resolver.nameserver.evictions_rate
+                    unit: '{count}/s'
+                nameserver.hits:
+                    alias: f5.dns_cache_resolver.nameserver.hits
+                    unit: '{count}'
+                nameserver.inserts:
+                    alias: f5.dns_cache_resolver.nameserver.inserts
+                    unit: '{count}'
+                nameserver.misses:
+                    alias: f5.dns_cache_resolver.nameserver.misses
+                    unit: '{count}'
+                nameserver.modifications_rate:
+                    alias: f5.dns_cache_resolver.nameserver.modifications_rate
+                    unit: '{count}/s'
+                nameserver.updates:
+                    alias: f5.dns_cache_resolver.nameserver.updates
+                    unit: '{count}'
+                ns_resp_err.formerr:
+                    alias: f5.dns_cache_resolver.nameserver_response_error.formerr
+                    unit: '{response}'
+                ns_resp_err.memory:
+                    alias: f5.dns_cache_resolver.nameserver_response_error.memory
+                    unit: '{response}'
+                ns_resp_err.other:
+                    alias: f5.dns_cache_resolver.nameserver_response_error.other
+                    unit: '{response}'
+                ns_resp_err.port_v4:
+                    alias: f5.dns_cache_resolver.nameserver_response_error.port_v4
+                    unit: '{response}'
+                ns_resp_err.port_v6:
+                    alias: f5.dns_cache_resolver.nameserver_response_error.port_v6
+                    unit: '{response}'
+                ns_resp_err.route_v4:
+                    alias: f5.dns_cache_resolver.nameserver_response_error.route_v4
+                    unit: '{response}'
+                ns_resp_err.route_v6:
+                    alias: f5.dns_cache_resolver.nameserver_response_error.route_v6
+                    unit: '{response}'
+                ns_resp_err.servfail:
+                    alias: f5.dns_cache_resolver.nameserver_response_error.servfail
+                    unit: '{response}'
+                ns_resp_err.timeout:
+                    alias: f5.dns_cache_resolver.nameserver_response_error.timeout
+                    unit: '{response}'
+                queries:
+                    alias: f5.dns_cache_resolver.queries
+                    unit: '{query}'
+                response_time_async:
+                    alias: f5.dns_cache_resolver.response.time_async
+                    unit: us
+                    algorithm: maximum
+                response_time_sync:
+                    alias: f5.dns_cache_resolver.response.time_sync
+                    unit: us
+                    algorithm: maximum
+                responses:
+                    alias: f5.dns_cache_resolver.response.count
+                    unit: '{response}'
+                responses_rate:
+                    alias: f5.dns_cache_resolver.response.rate
+                    unit: '{response}/s'
+                rpz_rewrites:
+                    alias: f5.dns_cache_resolver.response_policy_rewrites
+                    unit: '{query}'
+                rrset.bytes_allocated:
+                    alias: f5.dns_cache_resolver.rrset.memory
+                    unit: By
+                rrset.evictions:
+                    alias: f5.dns_cache_resolver.rrset.evictions
+                    unit: '{count}'
+                rrset.evictions_mempressure:
+                    alias: f5.dns_cache_resolver.rrset.evictions_mempressure
+                    unit: '{count}'
+                rrset.evictions_rate:
+                    alias: f5.dns_cache_resolver.rrset.evictions_rate
+                    unit: '{count}/s'
+                rrset.hits:
+                    alias: f5.dns_cache_resolver.rrset.hits
+                    unit: '{count}'
+                rrset.inserts:
+                    alias: f5.dns_cache_resolver.rrset.inserts
+                    unit: '{count}'
+                rrset.misses:
+                    alias: f5.dns_cache_resolver.rrset.misses
+                    unit: '{count}'
+                rrset.modifications_rate:
+                    alias: f5.dns_cache_resolver.rrset.modifications_rate
+                    unit: '{count}/s'
+                rrset.updates:
+                    alias: f5.dns_cache_resolver.rrset.updates
+                    unit: '{count}'
+                sec_bogus:
+                    alias: f5.dns_cache_resolver.sec.bogus
+                    unit: '{response}'
+                sec_indeterminate:
+                    alias: f5.dns_cache_resolver.sec.indeterminate
+                    unit: '{response}'
+                sec_insecure:
+                    alias: f5.dns_cache_resolver.sec.insecure
+                    unit: '{response}'
+                sec_secure:
+                    alias: f5.dns_cache_resolver.sec.secure
+                    unit: '{response}'
+                sec_unchecked:
+                    alias: f5.dns_cache_resolver.sec.unchecked
+                    unit: '{response}'
+                sync:
+                    alias: f5.dns_cache_resolver.sync
+                    unit: '{response}'
+                tcp.bytes_in:
+                    alias: f5.dns_cache_resolver.tcp.bytes.received
+                    unit: By
+                tcp.bytes_out:
+                    alias: f5.dns_cache_resolver.tcp.bytes.transmitted
+                    unit: By
+                tcp.cur_conns:
+                    kind: Int64Sum
+                    alias: f5.dns_cache_resolver.tcp.connections.current
+                    unit: '{connection}'
+                    algorithm: instance
+                tcp.max_conns:
+                    kind: Int64Sum
+                    alias: f5.dns_cache_resolver.tcp.connections.max
+                    unit: '{connection}'
+                tcp.pkts_in:
+                    alias: f5.dns_cache_resolver.tcp.packets.received
+                    unit: '{packet}'
+                tcp.pkts_out:
+                    alias: f5.dns_cache_resolver.tcp.packets.transmitted
+                    unit: '{packet}'
+                tcp.tot_conns:
+                    alias: f5.dns_cache_resolver.tcp.connections.count
+                    unit: '{connection}'
+                udp.bytes_in:
+                    alias: f5.dns_cache_resolver.udp.bytes.received
+                    unit: By
+                udp.bytes_out:
+                    alias: f5.dns_cache_resolver.udp.bytes.transmitted
+                    unit: By
+                udp.cur_conns:
+                    kind: Int64Sum
+                    alias: f5.dns_cache_resolver.udp.connections.current
+                    unit: '{connection}'
+                    algorithm: instance
+                udp.max_conns:
+                    kind: Int64Sum
+                    alias: f5.dns_cache_resolver.udp.connections.max
+                    unit: '{connection}'
+                udp.pkts_in:
+                    alias: f5.dns_cache_resolver.udp.packets.received
+                    unit: '{packet}'
+                udp.pkts_out:
+                    alias: f5.dns_cache_resolver.udp.packets.transmitted
+                    unit: '{packet}'
+                udp.tot_conns:
+                    alias: f5.dns_cache_resolver.udp.connections.count
+                    unit: '{connection}'
+        dns_resolver_stat:
+            defaultKind: Int64MonoSum
+            group: tmm
+            labels:
+                name:
+                    alias: f5.dns_resolver.name
+                    kind: String
+            metrics:
+                async:
+                    alias: f5.dns_resolver.async
+                    unit: '{response}'
+                cb_ctx_cnt:
+                    kind: Int64Sum
+                    alias: f5.dns_resolver.callback_context
+                    unit: '{count}'
+                failure_cf:
+                    alias: f5.dns_resolver.connection_failure
+                    unit: '{count}'
+                failure_resolv:
+                    alias: f5.dns_resolver.resolution_failure
+                    unit: '{count}'
+                failure_send:
+                    alias: f5.dns_resolver.send_failure
+                    unit: '{count}'
+                failure_server:
+                    alias: f5.dns_resolver.server_failure
+                    unit: '{count}'
+                fwd.queries:
+                    alias: f5.dns_resolver.fwd.queries
+                    unit: '{query}'
+                fwd.responses:
+                    alias: f5.dns_resolver.fwd.responses
+                    unit: '{response}'
+                key.bytes_allocated:
+                    alias: f5.dns_resolver.key.memory
+                    unit: By
+                key.evictions:
+                    alias: f5.dns_resolver.key.evictions
+                    unit: '{count}'
+                key.evictions_mempressure:
+                    alias: f5.dns_resolver.key.evictions_mempressure
+                    unit: '{count}'
+                key.evictions_rate:
+                    alias: f5.dns_resolver.key.evictions_rate
+                    unit: '{count}/s'
+                key.hits:
+                    alias: f5.dns_resolver.key.hits
+                    unit: '{count}'
+                key.inserts:
+                    alias: f5.dns_resolver.key.inserts
+                    unit: '{count}'
+                key.misses:
+                    alias: f5.dns_resolver.key.misses
+                    unit: '{count}'
+                key.modifications_rate:
+                    alias: f5.dns_resolver.key.modifications_rate
+                    unit: '{count}/s'
+                key.updates:
+                    alias: f5.dns_resolver.key.updates
+                    unit: '{count}'
+                local.drops:
+                    alias: f5.dns_resolver.local.dropped
+                    unit: '{packet}'
+                local.queries:
+                    alias: f5.dns_resolver.local.queries
+                    unit: '{query}'
+                local.responses:
+                    alias: f5.dns_resolver.local.responses
+                    unit: '{response}'
+                mesh.client_wait_response:
+                    alias: f5.dns_resolver.mesh.client_wait_response
+                    unit: '{query}'
+                mesh.detached_states:
+                    alias: f5.dns_resolver.mesh.detached_states
+                    unit: '{query}'
+                mesh.dns64nodata:
+                    alias: f5.dns_resolver.mesh.dns64nodata
+                    unit: '{response}'
+                mesh.dns64reqs:
+                    alias: f5.dns_resolver.mesh.dns64reqs
+                    unit: '{query}'
+                mesh.dns64xlated:
+                    alias: f5.dns_resolver.mesh.dns64xlated
+                    unit: '{response}'
+                mesh.forever_states:
+                    alias: f5.dns_resolver.mesh.forever_states
+                    unit: '{response}'
+                mesh.hits:
+                    alias: f5.dns_resolver.mesh.hits
+                    unit: '{query}'
+                mesh.misses:
+                    alias: f5.dns_resolver.mesh.misses
+                    unit: '{query}'
+                mesh.num_reply_states:
+                    alias: f5.dns_resolver.mesh.reply_states
+                    unit: '{count}'
+                mesh.prefetch_queries:
+                    alias: f5.dns_resolver.mesh.prefetch_queries
+                    unit: '{query}'
+                mesh.queries_rate:
+                    kind: Int64
+                    alias: f5.dns_resolver.mesh.queries_rate
+                    unit: '{query}/s'
+                mesh.replies_sent:
+                    alias: f5.dns_resolver.mesh.replies_sent
+                    unit: '{response}'
+                mesh.responses:
+                    alias: f5.dns_resolver.mesh.responses
+                    unit: '{response}'
+                mesh.serve_expired_answers:
+                    alias: f5.dns_resolver.mesh.serve_expired_answers
+                    unit: '{response}'
+                mesh.stats_dropped:
+                    alias: f5.dns_resolver.mesh.dropped
+                    unit: '{query}'
+                mesh.stats_jostled:
+                    alias: f5.dns_resolver.mesh.jostled
+                    unit: '{query}'
+                mesh.tcp_queries:
+                    alias: f5.dns_resolver.mesh.tcp_queries
+                    unit: '{query}'
+                mesh.tcp_wait_send:
+                    alias: f5.dns_resolver.mesh.tcp_wait_send
+                    unit: '{query}'
+                mesh.total_callbacks:
+                    alias: f5.dns_resolver.mesh.callbacks
+                    unit: '{count}'
+                mesh.udp_queries:
+                    alias: f5.dns_resolver.mesh.udp_queries
+                    unit: '{query}'
+                mesh.udp_wait_send:
+                    alias: f5.dns_resolver.mesh.udp_wait_send
+                    unit: '{query}'
+                mesh.unwanted_replies:
+                    alias: f5.dns_resolver.mesh.unwanted_replies
+                    unit: '{response}'
+                mesh.wait_response:
+                    alias: f5.dns_resolver.mesh.wait_response
+                    unit: '{query}'
+                msg.bytes_allocated:
+                    alias: f5.dns_resolver.msg.memory
+                    unit: By
+                msg.evictions:
+                    alias: f5.dns_resolver.msg.evictions
+                    unit: '{count}'
+                msg.evictions_mempressure:
+                    alias: f5.dns_resolver.msg.evictions_mempressure
+                    unit: '{count}'
+                msg.evictions_rate:
+                    kind: Int64
+                    alias: f5.dns_resolver.msg.evictions_rate
+                    unit: '{count}/s'
+                msg.hits:
+                    alias: f5.dns_resolver.msg.hits
+                    unit: '{count}'
+                msg.inserts:
+                    alias: f5.dns_resolver.msg.inserts
+                    unit: '{count}'
+                msg.misses:
+                    alias: f5.dns_resolver.msg.misses
+                    unit: '{count}'
+                msg.modifications_rate:
+                    kind: Int64
+                    alias: f5.dns_resolver.msg.modifications_rate
+                    unit: '{count}/s'
+                msg.updates:
+                    alias: f5.dns_resolver.msg.updates
+                    unit: '{count}'
+                nameserver.bytes_allocated:
+                    alias: f5.dns_resolver.nameserver.memory
+                    unit: By
+                nameserver.evictions:
+                    alias: f5.dns_resolver.nameserver.evictions
+                    unit: '{count}'
+                nameserver.evictions_mempressure:
+                    alias: f5.dns_resolver.nameserver.evictions_mempressure
+                    unit: '{count}'
+                nameserver.evictions_rate:
+                    kind: Int64
+                    alias: f5.dns_resolver.nameserver.evictions_rate
+                    unit: '{count}/s'
+                nameserver.hits:
+                    alias: f5.dns_resolver.nameserver.hits
+                    unit: '{count}'
+                nameserver.inserts:
+                    alias: f5.dns_resolver.nameserver.inserts
+                    unit: '{count}'
+                nameserver.misses:
+                    alias: f5.dns_resolver.nameserver.misses
+                    unit: '{count}'
+                nameserver.modifications_rate:
+                    kind: Int64Sum
+                    alias: f5.dns_resolver.nameserver.modifications_rate
+                    unit: '{count}/s'
+                nameserver.updates:
+                    alias: f5.dns_resolver.nameserver.updates
+                    unit: '{count}'
+                ns_resp_err.formerr:
+                    alias: f5.dns_resolver.nameserver_response_error.formerr
+                    unit: '{response}'
+                ns_resp_err.memory:
+                    alias: f5.dns_resolver.nameserver_response_error.memory
+                    unit: '{response}'
+                ns_resp_err.other:
+                    alias: f5.dns_resolver.nameserver_response_error.other
+                    unit: '{response}'
+                ns_resp_err.port_v4:
+                    alias: f5.dns_resolver.nameserver_response_error.port_v4
+                    unit: '{response}'
+                ns_resp_err.port_v6:
+                    alias: f5.dns_resolver.nameserver_response_error.port_v6
+                    unit: '{response}'
+                ns_resp_err.route_v4:
+                    alias: f5.dns_resolver.nameserver_response_error.route_v4
+                    unit: '{response}'
+                ns_resp_err.route_v6:
+                    alias: f5.dns_resolver.nameserver_response_error.route_v6
+                    unit: '{response}'
+                ns_resp_err.servfail:
+                    alias: f5.dns_resolver.nameserver_response_error.servfail
+                    unit: '{response}'
+                ns_resp_err.timeout:
+                    alias: f5.dns_resolver.nameserver_response_error.timeout
+                    unit: '{response}'
+                queries:
+                    alias: f5.dns_resolver.queries
+                    unit: '{query}'
+                response_time_async:
+                    alias: f5.dns_resolver.response.time_async
+                    unit: us
+                    algorithm: maximum
+                response_time_sync:
+                    alias: f5.dns_resolver.response.time_sync
+                    unit: us
+                    algorithm: maximum
+                responses:
+                    alias: f5.dns_resolver.response.count
+                    unit: '{response}'
+                responses_rate:
+                    alias: f5.dns_resolver.response.rate
+                    unit: '{response}/s'
+                rpz_rewrites:
+                    alias: f5.dns_resolver.response_policy_rewrites
+                    unit: '{query}'
+                rrset.bytes_allocated:
+                    alias: f5.dns_resolver.rrset.memory
+                    unit: By
+                rrset.evictions:
+                    alias: f5.dns_resolver.rrset.evictions
+                    unit: '{count}'
+                rrset.evictions_mempressure:
+                    alias: f5.dns_resolver.rrset.evictions_mempressure
+                    unit: '{count}'
+                rrset.evictions_rate:
+                    alias: f5.dns_resolver.rrset.evictions_rate
+                    unit: '{count}/s'
+                rrset.hits:
+                    alias: f5.dns_resolver.rrset.hits
+                    unit: '{count}'
+                rrset.inserts:
+                    alias: f5.dns_resolver.rrset.inserts
+                    unit: '{count}'
+                rrset.misses:
+                    alias: f5.dns_resolver.rrset.misses
+                    unit: '{count}'
+                rrset.modifications_rate:
+                    alias: f5.dns_resolver.rrset.modifications_rate
+                    unit: '{count}/s'
+                rrset.updates:
+                    alias: f5.dns_resolver.rrset.updates
+                    unit: '{count}'
+                sec_bogus:
+                    alias: f5.dns_resolver.sec.bogus
+                    unit: '{response}'
+                sec_indeterminate:
+                    alias: f5.dns_resolver.sec.indeterminate
+                    unit: '{response}'
+                sec_insecure:
+                    alias: f5.dns_resolver.sec.insecure
+                    unit: '{response}'
+                sec_secure:
+                    alias: f5.dns_resolver.sec.secure
+                    unit: '{response}'
+                sec_unchecked:
+                    alias: f5.dns_resolver.sec.unchecked
+                    unit: '{response}'
+                sync:
+                    alias: f5.dns_resolver.sync
+                    unit: '{response}'
+                tcp.bytes_in:
+                    alias: f5.dns_resolver.tcp.bytes.received
+                    unit: By
+                tcp.bytes_out:
+                    alias: f5.dns_resolver.tcp.bytes.transmitted
+                    unit: By
+                tcp.cur_conns:
+                    kind: Int64Sum
+                    alias: f5.dns_resolver.tcp.connections.current
+                    unit: '{connection}'
+                    algorithm: instance
+                tcp.max_conns:
+                    kind: Int64Sum
+                    alias: f5.dns_resolver.tcp.connections.max
+                    unit: '{connection}'
+                tcp.pkts_in:
+                    alias: f5.dns_resolver.tcp.packets.received
+                    unit: '{packet}'
+                tcp.pkts_out:
+                    alias: f5.dns_resolver.tcp.packets.transmitted
+                    unit: '{packet}'
+                tcp.tot_conns:
+                    alias: f5.dns_resolver.tcp.connections.count
+                    unit: '{connection}'
+                udp.bytes_in:
+                    alias: f5.dns_resolver.udp.bytes.received
+                    unit: By
+                udp.bytes_out:
+                    alias: f5.dns_resolver.udp.bytes.transmitted
+                    unit: By
+                udp.cur_conns:
+                    kind: Int64Sum
+                    alias: f5.dns_resolver.udp.connections.current
+                    unit: '{connection}'
+                    algorithm: instance
+                udp.max_conns:
+                    kind: Int64Sum
+                    alias: f5.dns_resolver.udp.connections.max
+                    unit: '{connection}'
+                udp.pkts_in:
+                    alias: f5.dns_resolver.udp.packets.received
+                    unit: '{packet}'
+                udp.pkts_out:
+                    alias: f5.dns_resolver.udp.packets.transmitted
+                    unit: '{packet}'
+                udp.tot_conns:
+                    alias: f5.dns_resolver.udp.connections.count
+                    unit: '{connection}'
+        dnsservice_stat:
+            defaultKind: Int64MonoSum
+            group: tmm
+            labels:
+                name:
+                    alias: f5.dns_service.name
+                    kind: String
+            metrics:
+                backlogs:
+                    alias: f5.dns_service.backlogs
+                    unit: '{count}'
+                delay_depth:
+                    kind: Int64Sum
+                    alias: f5.dns_service.delay_depth
+                    unit: '{count}'
+                drops:
+                    alias: f5.dns_service.dropped
+                    unit: '{query}'
+                fails:
+                    alias: f5.dns_service.failed
+                    unit: '{response}'
+                referrals:
+                    alias: f5.dns_service.referrals
+                    unit: '{count}'
+                refused:
+                    alias: f5.dns_service.refused
+                    unit: '{packet}'
+                reqs_a:
+                    alias: f5.dns_service.requests.a
+                    unit: '{packet}'
+                reqs_aaaa:
+                    alias: f5.dns_service.requests.aaaa
+                    unit: '{packet}'
+                reqs_ns:
+                    alias: f5.dns_service.requests.ns
+                    unit: '{packet}'
+                reqs_other:
+                    alias: f5.dns_service.requests.other
+                    unit: '{packet}'
+                reqs_soa:
+                    alias: f5.dns_service.requests.soa
+                    unit: '{packet}'
+                requests:
+                    alias: f5.dns_service.requests.count
+                    unit: '{request}'
+                responses:
+                    alias: f5.dns_service.responses.count
+                    unit: '{response}'
+                truncs:
+                    alias: f5.dns_service.truncated
+                    unit: '{count}'
+        dos_dnsnxdomain_stat:
+            defaultKind: Int64MonoSum
+            group: tmm
+            labels:
+                context_name:
+                    alias: f5.dos_dnsnxdomain.context_name
+                    kind: String
+            metrics:
+                nxdomaintable_entries:
+                    alias: f5.dos_dnsnxdomain.nxdomaintable.entry
+                    unit: '{count}'
+                nxdomaintable_lookup:
+                    alias: f5.dos_dnsnxdomain.nxdomaintable.lookup
+                    unit: '{count}'
+                nxdomaintable_lookupsuccess:
+                    alias: f5.dos_dnsnxdomain.nxdomaintable.lookup_success
+                    unit: '{count}'
+        dos_stat:
+            defaultKind: Int64MonoSum
+            group: tmm
+            labels:
+                attack_type:
+                    alias: f5.dos.attack_type
+                    kind: Int64
+                dos_context_type:
+                    alias: f5.dos.context_type
+                    kind: String
+                context_name:
+                    alias: f5.dos.context_name
+                    kind: String
+                vector_name:
+                    alias: f5.dos.vector_name
+                    kind: String
+                profile_name:
+                    alias: f5.dos.profile_name
+                    kind: String
+                protocol_type:
+                    alias: f5.dos.protocol_type
+                    kind: String
+            metrics:
+                agg_detected:
+                    kind: Int64
+                    alias: f5.dos.agg_detected
+                    unit: '{count}'
+                attack_count:
+                    alias: f5.dos.attack_count
+                    unit: '{count}'
+                attack_detected:
+                    kind: Int64
+                    alias: f5.dos.attack_detected
+                    unit: '{count}'
+                    algorithm: maximum
+                ba_detected:
+                    kind: Int64
+                    alias: f5.dos.bad_actor.detected
+                    unit: '{count}'
+                    algorithm: maximum
+                ba_drops:
+                    alias: f5.dos.bad_actor.dropped.count
+                    unit: '{packet}'
+                ba_drops_1h:
+                    kind: Int64
+                    alias: f5.dos.bad_actor.dropped.1h
+                    unit: '{packet}'
+                ba_drops_1m:
+                    kind: Int64
+                    alias: f5.dos.bad_actor.dropped.1m
+                    unit: '{packet}'
+                ba_drops_rate:
+                    kind: Int64
+                    alias: f5.dos.bad_actor.dropped.rate
+                    unit: '{packet}'
+                ba_stats:
+                    alias: f5.dos.bad_actor.count
+                    unit: '{packet}'
+                ba_stats_rate:
+                    kind: Int64
+                    alias: f5.dos.bad_actor.rate
+                    unit: '{packet}'
+                bd_detected:
+                    kind: Int64
+                    alias: f5.dos.bad_destination.detected
+                    unit: '{count}'
+                    algorithm: maximum
+                bd_drops:
+                    alias: f5.dos.bad_destination.dropped.count
+                    unit: '{packet}'
+                bd_drops_1h:
+                    kind: Int64
+                    alias: f5.dos.bad_destination.dropped.1h
+                    unit: '{packet}'
+                bd_drops_1m:
+                    kind: Int64
+                    alias: f5.dos.bad_destination.dropped.1m
+                    unit: '{packet}'
+                bd_drops_rate:
+                    kind: Int64
+                    alias: f5.dos.bad_destination.dropped.rate
+                    unit: '{packet}'
+                bd_stats:
+                    alias: f5.dos.bad_destination.count
+                    unit: '{packet}'
+                bd_stats_rate:
+                    kind: Int64
+                    alias: f5.dos.bad_destination.rate
+                    unit: '{packet}'
+                bypass_count:
+                    kind: Int64Sum
+                    alias: f5.dos.bypass.count
+                    unit: '{count}'
+                bytes:
+                    alias: f5.dos.bytes.count
+                    unit: By
+                bytes_rate:
+                    alias: f5.dos.bytes.rate
+                    unit: By/s
+                detection:
+                    kind: Int64Sum
+                    alias: f5.dos.detection.threshold
+                    unit: '{count}'
+                detection_ba:
+                    kind: Int64Sum
+                    alias: f5.dos.detection.bad_actor_threshold
+                    unit: '{count}'
+                detection_bd:
+                    kind: Int64Sum
+                    alias: f5.dos.detection.bad_destination_threshold
+                    unit: '{count}'
+                dropped_bytes:
+                    alias: f5.dos.dropped.bytes.count
+                    unit: By
+                dropped_bytes_rate:
+                    alias: f5.dos.dropped.bytes.rate
+                    unit: By
+                drops:
+                    alias: f5.dos.dropped.count
+                    unit: '{packet}'
+                drops_1h:
+                    kind: Int64
+                    alias: f5.dos.dropped.1h
+                    unit: '{packet}'
+                drops_1m:
+                    kind: Int64
+                    alias: f5.dos.dropped.1m
+                    unit: '{packet}'
+                drops_rate:
+                    kind: Int64
+                    alias: f5.dos.dropped.rate
+                    unit: '{packet}'
+                mitigation_ba:
+                    kind: Int64
+                    alias: f5.dos.mitigation.bad_actor
+                    unit: '{count}'
+                mitigation_ba_high:
+                    kind: Int64Sum
+                    alias: f5.dos.mitigation.bad_actor_high
+                    unit: '{count}'
+                mitigation_ba_low:
+                    kind: Int64Sum
+                    alias: f5.dos.mitigation.bad_actor_low
+                    unit: '{count}'
+                    algorithm: minimum
+                mitigation_bd:
+                    kind: Int64Sum
+                    alias: f5.dos.mitigation.bad_destination
+                    unit: '{count}'
+                mitigation_bd_high:
+                    kind: Int64Sum
+                    alias: f5.dos.mitigation.bad_destination_high
+                    unit: '{count}'
+                mitigation_bd_low:
+                    kind: Int64Sum
+                    alias: f5.dos.mitigation.bad_destination_low
+                    unit: '{count}'
+                    algorithm: minimum
+                mitigation_curr:
+                    kind: Int64Sum
+                    alias: f5.dos.mitigation.current
+                    unit: '{count}'
+                mitigation_high:
+                    kind: Int64Sum
+                    alias: f5.dos.mitigation.high
+                    unit: '{count}'
+                    algorithm: minimum
+                mitigation_low:
+                    kind: Int64Sum
+                    alias: f5.dos.mitigation.low
+                    unit: '{count}'
+                    algorithm: minimum
+                most_recent_agg_applied_time:
+                    kind: Int64
+                    alias: f5.dos.most_recent_agg_applied_time
+                    unit: '{epoch}'
+                most_recent_applied_time:
+                    kind: Int64
+                    alias: f5.dos.most_recent_applied_time
+                    unit: '{epoch_s}'
+                most_recent_ba_applied_time:
+                    kind: Int64
+                    alias: f5.dos.most_recent_bad_actor_applied_time
+                    unit: '{epoch_s}'
+                most_recent_bd_applied_time:
+                    kind: Int64
+                    alias: f5.dos.most_recent_bad_destination_applied_time
+                    unit: '{epoch_s}'
+                signature_accuracy:
+                    kind: Int64
+                    alias: f5.dos.signature_accuracy
+                    unit: '1'
+                stats:
+                    alias: f5.dos.stats.count
+                    unit: '{packet}'
+                stats_1h:
+                    kind: Int64
+                    alias: f5.dos.stats.1h
+                    unit: '{packet}'
+                stats_1h_samples:
+                    alias: f5.dos.stats.1h_samples
+                    unit: '{packet}'
+                stats_1m:
+                    kind: Int64
+                    alias: f5.dos.stats.1m
+                    unit: '{packet}'
+                stats_rate:
+                    kind: Int64
+                    alias: f5.dos.stats.rate
+                    unit: '{packet}'
+                wl_count:
+                    alias: f5.dos.whitelist.count
+                    unit: '{connection}'
+        fw_container_stat:
+            defaultKind: Int64MonoSum
+            group: tmm
+            labels:
+                slot_id:
+                    alias: f5.firewall.container.slot_id
+                    kind: Int64
+                form:
+                    alias: f5.firewall.container.form
+                    kind: String
+                context_type:
+                    alias: f5.firewall.container.context_type
+                    kind: String
+                context_name:
+                    alias: f5.firewall.container.context_name
+                    kind: String
+                policy_type:
+                    alias: f5.firewall.container.policy_type
+                    kind: Int64
+                policy_name:
+                    alias: f5.firewall.container.policy_name
+                    kind: String
+            metrics:
+                activation_time:
+                    kind: Int64
+                    alias: f5.firewall.container.activation_time
+                    unit: '{epoch_s}'
+                    algorithm: minimum
+                commit_duration:
+                    kind: Int64
+                    alias: f5.firewall.container.commit_duration
+                    unit: ms
+                    algorithm: minimum
+                commit_time:
+                    kind: Int64
+                    alias: f5.firewall.container.commit_time
+                    unit: '{epoch_s}'
+                    algorithm: minimum
+                container_size_kb:
+                    kind: Int64Sum
+                    alias: f5.firewall.container.size
+                    unit: kBy
+                    algorithm: maximum
+                insert_duration:
+                    kind: Int64
+                    alias: f5.firewall.container.insert_duration
+                    unit: ms
+                    algorithm: minimum
+                overlap_check_duration:
+                    kind: Int64
+                    alias: f5.firewall.container.overlap_check_duration
+                    unit: ms
+                    algorithm: minimum
+                process_mem_kb:
+                    kind: Int64Sum
+                    alias: f5.firewall.container.process_memory
+                    unit: kBy
+                    algorithm: maximum
+                remove_duration:
+                    kind: Int64
+                    alias: f5.firewall.container.remove_duration
+                    unit: ms
+                    algorithm: minimum
+                rule_count:
+                    kind: Int64Sum
+                    alias: f5.firewall.container.rule_count
+                    unit: '{rule}'
+                    algorithm: minimum
+                start_time:
+                    kind: Int64
+                    alias: f5.firewall.container.start_time
+                    unit: '{epoch_s}'
+                    algorithm: minimum
+                total_compile_time:
+                    kind: Int64
+                    alias: f5.firewall.container.compile_time
+                    unit: ms
+                    algorithm: minimum
+        fw_context_stat:
+            defaultKind: Int64MonoSum
+            group: tmm
+            labels:
+                context_type:
+                    alias: f5.firewall.context.context_type
+                    kind: String
+                context_name:
+                    alias: f5.firewall.context.context_name
+                    kind: String
+                policy_type:
+                    alias: f5.firewall.context.policy_type
+                    kind: Int64
+            metrics:
+                packets_accept:
+                    alias: f5.firewall.context.packets_accept
+                    unit: '{packet}'
+                packets_accept_decisively:
+                    alias: f5.firewall.context.packets_accept_decisively
+                    unit: '{packet}'
+                packets_drop:
+                    alias: f5.firewall.context.packets_drop
+                    unit: '{packet}'
+                packets_reject:
+                    alias: f5.firewall.context.packets_reject
+                    unit: '{packet}' 
+        fw_logthrottle_stat:
+            defaultKind: Int64MonoSum
+            group: tmm
+            labels:
+                name:
+                    alias: f5.firewall.logthrottle.name
+                    kind: String
+                vs_name:
+                    alias: f5.firewall.logthrottle.vs_name
+                    kind: String
+                category:
+                    alias: f5.firewall.current_state.category
+                    kind: Int64
+                logtype:
+                    alias: f5.firewall.logthrottle.log_type
+                    kind: Int64
+            metrics:
+                cum_dropped:
+                    alias: f5.firewall.logthrottle.cumulative_dropped
+                    unit: '{message}'
+                cum_msgs:
+                    alias: f5.firewall.logthrottle.cumulative_messages
+                    unit: '{message}'
+                dropped:
+                    alias: f5.firewall.logthrottle.dropped
+                    unit: '{message}'
+                msgs:
+                    alias: f5.firewall.logthrottle.messages
+                    unit: '{message}'
+        fw_lsn_pool_stat:
+            defaultKind: Int64MonoSum
+            group: tmm
+            labels:
+                name:
+                    alias: f5.firewall.lsn_pool.name
+                    kind: String
+            metrics:
+                active_end_points:
+                    kind: Int64Sum
+                    alias: f5.firewall.lsn_pool.active_end_points
+                    unit: '{count}'
+                active_hairpin_connections:
+                    kind: Int64Sum
+                    alias: f5.firewall.lsn_pool.active_hairpin_connections
+                    unit: '{count}'
+                active_translations:
+                    kind: Int64Sum
+                    alias: f5.firewall.lsn_pool.active_translations
+                    unit: '{count}'
+                backup_pool_translations:
+                    alias: f5.firewall.lsn_pool.backup_pool_translations
+                    unit: '{count}'
+                dnat_num_excl_addrs:
+                    alias: f5.firewall.lsn_pool.dnat_excl_addrs
+                    unit: '{count}'
+                end_points:
+                    alias: f5.firewall.lsn_pool.end_points
+                    unit: '{count}'
+                    algorithm: maximum
+                end_points_high_value:
+                    kind: Float64
+                    alias: f5.firewall.lsn_pool.end_points_high_value
+                    unit: '{count}'
+                    algorithm: maximum
+                hairpin_connection_failures:
+                    alias: f5.firewall.lsn_pool.hairpin_connection_failures
+                    unit: '{connection}'
+                hairpin_connection_requests:
+                    alias: f5.firewall.lsn_pool.hairpin_connection_requests
+                    unit: '{request}'
+                persistence_mapping_failures:
+                    alias: f5.firewall.lsn_pool.persistence_mapping_failures
+                    unit: '{count}'
+                translation_ip_attempts:
+                    alias: f5.firewall.lsn_pool.translation_ip_attempts
+                    unit: '{count}'
+                translation_port_attempts:
+                    alias: f5.firewall.lsn_pool.translation_port_attempts
+                    unit: '{count}'
+                translation_request_failures:
+                    alias: f5.firewall.lsn_pool.translation_request_failures
+                    unit: '{count}'
+                translation_requests:
+                    alias: f5.firewall.lsn_pool.translation_requests
+                    unit: '{count}'
+        fw_nat_rule_stat:
+            defaultKind: Int64MonoSum
+            group: tmm
+            labels:
+                context_name:
+                    alias: f5.firewall.nat_rule.context_name
+                    kind: String
+                context_type:
+                    alias: f5.firewall.nat_rule.context_type
+                    kind: String
+                rule_name:
+                    alias: f5.firewall.nat_rule.rule_name
+                    kind: String
+            metrics:
+                action:
+                    alias: f5.firewall.nat_rule.action
+                    kind: Int64
+                    algorithm: maximum
+                counter:
+                    alias: f5.firewall.nat_rule.count
+                    unit: '{event}'
+                last_hit_time:
+                    kind: Int64
+                    alias: f5.firewall.nat_rule.last_hit_time
+                    unit: '{epoch_s}'
+                    algorithm: maximum
+                micro_rules:
+                    kind: Int64Sum
+                    alias: f5.firewall.nat_rule.micro_rules
+                    unit: '{count}'
+                    algorithm: maximum
+        fw_nat_trans_stat:
+            defaultKind: Int64MonoSum
+            group: tmm
+            labels:
+                name:
+                    alias: f5.firewall.nat_translation.name
+                    kind: String
+                type:
+                    alias: f5.firewall.nat_translation.type
+                    kind: String
+            metrics:
+                bidirectional_request_failures:
+                    alias: f5.firewall.nat_translation.bidirectional_request_failures
+                    unit: '{request}'
+                bidirectional_requests:
+                    alias: f5.firewall.nat_translation.bidirectional_requests
+                    unit: '{request}'
+                err_address_translation:
+                    alias: f5.firewall.nat_translation.error.address_translation
+                    unit: '{event}'
+                err_config_mismatch:
+                    alias: f5.firewall.nat_translation.error.config_mismatch
+                    unit: '{event}'
+                err_flow_collision:
+                    alias: f5.firewall.nat_translation.error.flow_collision
+                    unit: '{event}'
+                err_memory:
+                    alias: f5.firewall.nat_translation.error.memory
+                    unit: '{event}'
+                err_port_translation:
+                    alias: f5.firewall.nat_translation.error.port_translation
+                    unit: '{event}'
+                subscriber_id_errors:
+                    alias: f5.firewall.nat_translation.subscriber_id.errors
+                    unit: '{event}'
+                subscriber_id_lookups:
+                    alias: f5.firewall.nat_translation.subscriber_id.lookups
+                    unit: '{event}'
+                subscriber_id_not_found:
+                    alias: f5.firewall.nat_translation.subscriber_id.not_found
+                    unit: '{event}'
+                translation_request_failures:
+                    alias: f5.firewall.nat_translation.translation_request.failures
+                    unit: '{request}'
+                translation_requests:
+                    alias: f5.firewall.nat_translation.translation_requests.count
+                    unit: '{request}'
+        fw_rule_stat:
+            defaultKind: Int64MonoSum
+            group: tmm
+            labels:
+                context_name:
+                    alias: f5.firewall.rule.context_name
+                    kind: String
+                context_type:
+                    alias: f5.firewall.rule.context_type
+                    kind: String
+                rule_name:
+                    alias: f5.firewall.rule.rule_name
+                    kind: String
+            metrics:
+                action:
+                    alias: f5.firewall.rule.action
+                    kind: Int64
+                    algorithm: maximum
+                counter:
+                    alias: f5.firewall.rule.count
+                    unit: '{packet}'
+                last_hit_time:
+                    kind: Int64
+                    alias: f5.firewall.rule.last_hit_time
+                    unit: '{epoch_s}'
+                    algorithm: maximum
+                micro_rules:
+                    kind: Int64
+                    alias: f5.firewall.rule.micro_rules
+                    unit: '{count}'
+                    algorithm: maximum
+        icmp_stat:
+            defaultKind: Int64MonoSum
+            group: tmm
+            metrics:
+                drop:
+                    alias: f5.icmp.dropped.count
+                    unit: '{message}'
+                drop_limit:
+                    alias: f5.icmp.dropped.limit
+                    unit: '{message}'
+                drop_mcast:
+                    alias: f5.icmp.dropped.mcast
+                    unit: '{message}'
+                drop_notactive:
+                    alias: f5.icmp.dropped.notactive
+                    unit: '{message}'
+                drop_route:
+                    alias: f5.icmp.dropped.route
+                    unit: '{message}'
+                drop_ttl:
+                    alias: f5.icmp.dropped.ttl
+                    unit: '{message}'
+                err:
+                    alias: f5.icmp.error.count
+                    unit: '{error}'
+                err_cksum:
+                    alias: f5.icmp.error.checksum
+                    unit: '{message}'
+                err_len:
+                    alias: f5.icmp.error.length
+                    unit: '{message}'
+                err_mem:
+                    alias: f5.icmp.error.memory
+                    unit: '{message}'
+                err_opt:
+                    alias: f5.icmp.error.options
+                    unit: '{message}'
+                err_proto:
+                    alias: f5.icmp.error.protocol
+                    unit: '{message}'
+                err_rtx:
+                    alias: f5.icmp.error.rtx
+                    unit: '{error}'
+                forward:
+                    alias: f5.icmp.forwarded
+                    unit: '{message}'
+                rtx:
+                    alias: f5.icmp.rtx
+                    unit: '{message}'
+                rx:
+                    alias: f5.icmp.received
+                    unit: '{message}'
+                rxsummismatch:
+                    alias: f5.icmp.rxsummismatch
+                    unit: '{message}'
+                tx:
+                    alias: f5.icmp.transmitted
+                    unit: '{message}'
+        icmp6_stat:
+            defaultKind: Int64MonoSum
+            group: tmm
+            metrics:
+                drop:
+                    alias: f5.icmp6.dropped.count
+                    unit: '{message}'
+                drop_hlim:
+                    alias: f5.icmp6.dropped.hop_limit
+                    unit: '{message}'
+                drop_limit:
+                    alias: f5.icmp6.dropped.limit
+                    unit: '{message}'
+                drop_mcast:
+                    alias: f5.icmp6.dropped.mcast
+                    unit: '{message}'
+                drop_notactive:
+                    alias: f5.icmp6.dropped.notactive
+                    unit: '{message}'
+                drop_redirect:
+                    alias: f5.icmp6.dropped.redirect
+                    unit: '{message}'
+                drop_route:
+                    alias: f5.icmp6.dropped.route
+                    unit: '{message}'
+                drop_source:
+                    alias: f5.icmp6.dropped.source
+                    unit: '{message}'
+                err:
+                    alias: f5.icmp6.error.count
+                    unit: '{error}'
+                err_cksum:
+                    alias: f5.icmp6.error.checksum
+                    unit: '{message}'
+                err_len:
+                    alias: f5.icmp6.error.length
+                    unit: '{message}'
+                err_mem:
+                    alias: f5.icmp6.error.memory
+                    unit: '{message}'
+                err_opt:
+                    alias: f5.icmp6.error.options
+                    unit: '{message}'
+                err_proto:
+                    alias: f5.icmp6.error.protocol
+                    unit: '{message}'
+                err_rtx:
+                    alias: f5.icmp6.error.rtx
+                    unit: '{error}'
+                forward:
+                    alias: f5.icmp6.forwarded
+                    unit: '{message}'
+                rtx:
+                    alias: f5.icmp6.rtx
+                    unit: '{message}'
+                rx:
+                    alias: f5.icmp6.received
+                    unit: '{message}'
+                rxsummismatch:
+                    alias: f5.icmp6.rxsummismatch
+                    unit: '{message}'
+                tx:
+                    alias: f5.icmp6.transmitted
+                    unit: '{message}'
+        ifc_stats:
+            defaultKind: Int64MonoSum
+            group: tmm
+            labels:
+                if_index:
+                    alias: f5.l3_interface.index
+                    kind: Int64
+                name:
+                    alias: f5.l3_interface.name
+                    kind: String
+                type:
+                    alias: f5.l3_interface.type
+                    kind: String
+            metrics:
+                hc_in_broadcast_pkts:
+                    alias: f5.l3_interface.received.broadcast
+                    unit: '{packet}'
+                hc_in_multicast_pkts:
+                    alias: f5.l3_interface.received.mcast
+                    unit: '{packet}'
+                hc_in_octets:
+                    alias: f5.l3_interface.received.octets
+                    unit: '{octet}'
+                hc_in_ucast_pkts:
+                    alias: f5.l3_interface.received.ucast
+                    unit: '{packet}'
+                hc_out_broadcast_pkts:
+                    alias: f5.l3_interface.transmitted.broadcast
+                    unit: '{packet}'
+                hc_out_multicast_pkts:
+                    alias: f5.l3_interface.transmitted.mcast
+                    unit: '{packet}'
+                hc_out_octets:
+                    alias: f5.l3_interface.transmitted.octets
+                    unit: '{octet}'
+                hc_out_ucast_pkts:
+                    alias: f5.l3_interface.transmitted.ucast
+                    unit: '{packet}'
+                in_discards:
+                    alias: f5.l3_interface.received.discards
+                    unit: '{packet}'
+                in_errors:
+                    alias: f5.l3_interface.received.errors
+                    unit: '{packet}'
+                in_unknown_protos:
+                    alias: f5.l3_interface.received.unknown_protos
+                    unit: '{packet}'
+                out_discards:
+                    alias: f5.l3_interface.transmitted.discards
+                    unit: '{packet}'
+                out_errors:
+                    alias: f5.l3_interface.transmitted.errors
+                    unit: '{packet}'
+                syncookie_tmm_cnt:
+                    alias: f5.l3_interface.syncookie_tmm_cnt
+                    unit: '{cookie}'
+        interface_stat:
+            defaultKind: Int64MonoSum
+            group: tmm
+            labels:
+                if_index:
+                    alias: f5.interface.index
+                    kind: Int64
+                name:
+                    alias: f5.interface.name
+                    kind: String
+            metrics:
+                counters.bytes_in:
+                    alias: system.network.bytes
+                    unit: By
+                    labels:
+                        network.io.direction:
+                            value: receive
+                            kind: String
+                counters.bytes_out:
+                    alias: system.network.bytes
+                    unit: By
+                    labels:
+                        network.io.direction:
+                            value: transmit
+                            kind: String
+                counters.collisions:
+                    alias: system.network.collisions
+                    unit: '{collision}'
+                counters.drops_in:
+                    alias: system.network.dropped
+                    unit: '{packet}'
+                    labels:
+                        network.io.direction:
+                            value: receive
+                            kind: String
+                counters.drops_out:
+                    alias: system.network.dropped
+                    unit: '{packet}'
+                    labels:
+                        network.io.direction:
+                            value: transmit
+                            kind: String
+                counters.errors_in:
+                    alias: system.network.errors
+                    unit: '{packet}'
+                    labels:
+                        network.io.direction:
+                            value: receive
+                            kind: String
+                counters.errors_out:
+                    alias: system.network.errors
+                    unit: '{packet}'
+                    labels:
+                        network.io.direction:
+                            value: transmit
+                            kind: String
+                counters.pkts_in:
+                    alias: system.network.packets
+                    unit: '{packet}'
+                    labels:
+                        network.io.direction:
+                            value: receive
+                            kind: String
+                counters.pkts_out:
+                    alias: system.network.packets
+                    unit: '{packet}'
+                    labels:
+                        network.io.direction:
+                            value: transmit
+                            kind: String
+                rx_pkts:
+                    alias: f5.interface.received.count
+                    unit: '{packet}'
+                tx_lost_carrier:
+                    alias: f5.interface.transmitted.lost_carrier
+                    unit: '{count}'
+                tx_pkts:
+                    alias: f5.interface.transmitted.count
+                    unit: '{packet}'
+        ip_intelligence_stat:
+            defaultKind: Int64MonoSum
+            group: tmm
+            labels:
+                context_type:
+                    alias: f5.ip.intelligence.context_type
+                    kind: String
+                context_name:
+                    alias: f5.ip.intelligence.context_name
+                    kind: String
+                category:
+                    alias: f5.ip.intelligence.category
+                    kind: String         
+            metrics:
+                src_ip_blacklist:
+                    alias: f5.ip.intelligence.src_ip_blacklist
+                    unit: '{packet}'
+                dst_ip_blacklist:
+                    alias: f5.ip.intelligence.dst_ip_blacklist
+                    unit: '{packet}'
+        ip_stat:
+            defaultKind: Int64MonoSum
+            group: tmm
+            metrics:
+                dropped:
+                    alias: f5.ip.dropped
+                    unit: '{datagram}'
+                err_cksum:
+                    alias: f5.ip.error.checksum
+                    unit: '{datagram}'
+                err_frag_mem_limit_reached:
+                    alias: f5.ip.error.frag_mem_limit_reached
+                    unit: '{count}'
+                err_len:
+                    alias: f5.ip.error.length
+                    unit: '{datagram}'
+                err_mcast_max_pending_packets:
+                    alias: f5.ip.error.mcast_max_pending_packets
+                    unit: '{packet}'
+                err_mcast_max_pending_routes:
+                    alias: f5.ip.error.mcast_max_pending_routes
+                    unit: '{packet}'
+                err_mcast_no_route:
+                    alias: f5.ip.error.mcast_no_route
+                    unit: '{packet}'
+                err_mcast_route_lookup_timeout:
+                    alias: f5.ip.error.mcast_route_lookup_timeout
+                    unit: '{packet}'
+                err_mcast_rpf:
+                    alias: f5.ip.error.mcast_rpf
+                    unit: '{packet}'
+                err_mcast_wrong_if:
+                    alias: f5.ip.error.mcast_wrong_if
+                    unit: '{packet}'
+                err_mem:
+                    alias: f5.ip.error.memory
+                    unit: By
+                err_opt:
+                    alias: f5.ip.error.options
+                    unit: '{error}'
+                err_proto:
+                    alias: f5.ip.error.protocol
+                    unit: '{datagram}'
+                err_reassembled_too_long:
+                    alias: f5.ip.error.reassembled_too_long
+                    unit: '{datagram}'
+                err_rtx:
+                    alias: f5.ip.error.rtx
+                    unit: '{error}'
+                frag_bytes_limit:
+                    alias: f5.ip.frag_bytes.limit
+                    unit: By
+                    algorithm: maximum
+                frag_bytes_used:
+                    alias: f5.ip.frag_bytes.usage
+                    unit: By
+                    algorithm: maximum
+                mcast_rx:
+                    alias: f5.ip.received.mcast
+                    unit: '{packet}'
+                mcast_tx:
+                    alias: f5.ip.transmitted.mcast
+                    unit: '{packet}'
+                nbr_pbq_full_dropped:
+                    alias: f5.ip.nbr_pbq_full_dropped
+                    unit: '{packet}'
+                nbr_unreachable_dropped:
+                    alias: f5.ip.nbr_unreachable_dropped
+                    unit: '{packet}'
+                pending_frag_pkts:
+                    alias: f5.ip.pending_frag_pkts
+                    unit: '{packet}'
+                pending_frags:
+                    alias: f5.ip.pending_frags
+                    unit: '{fragment}'
+                reassembled:
+                    alias: f5.ip.reassembled
+                    unit: '{packet}'
+                rx:
+                    alias: f5.ip.received.count
+                    unit: '{packet}'
+                rx_frag:
+                    alias: f5.ip.received.fragmented
+                    unit: '{fragment}'
+                rx_frag_dropped:
+                    alias: f5.ip.received.frag_dropped
+                    unit: '{fragment}'
+                tx:
+                    alias: f5.ip.transmitted.count
+                    unit: '{packet}'
+                tx_frag:
+                    alias: f5.ip.transmitted.fragmented
+                    unit: '{packet}'
+                tx_frag_dropped:
+                    alias: f5.ip.transmitted.frag_dropped
+                    unit: '{packet}'
+        ip6_stat:
+            defaultKind: Int64MonoSum
+            group: tmm
+            metrics:
+                dropped:
+                    alias: f5.ip6.dropped
+                    unit: '{datagram}'
+                err_cksum:
+                    alias: f5.ip6.error.checksum
+                    unit: '{datagram}'
+                err_len:
+                    alias: f5.ip6.error.length
+                    unit: '{datagram}'
+                err_mcast_max_pending_packets:
+                    alias: f5.ip6.error.mcast_max_pending_packets
+                    unit: '{packet}'
+                err_mcast_max_pending_routes:
+                    alias: f5.ip6.error.mcast_max_pending_routes
+                    unit: '{packet}'
+                err_mcast_no_route:
+                    alias: f5.ip6.error.mcast_no_route
+                    unit: '{packet}'
+                err_mcast_route_lookup_timeout:
+                    alias: f5.ip6.error.mcast_route_lookup_timeout
+                    unit: '{packet}'
+                err_mcast_rpf:
+                    alias: f5.ip6.error.mcast_rpf
+                    unit: '{packet}'
+                err_mcast_wrong_if:
+                    alias: f5.ip6.error.mcast_wrong_if
+                    unit: '{packet}'
+                err_mem:
+                    alias: f5.ip6.error.memory
+                    unit: By
+                err_opt:
+                    alias: f5.ip6.error.options
+                    unit: '{error}'
+                err_proto:
+                    alias: f5.ip6.error.protocol
+                    unit: '{datagram}'
+                err_reassembled_too_long:
+                    alias: f5.ip6.error.reassembled_too_long
+                    unit: '{datagram}'
+                err_rtx:
+                    alias: f5.ip6.error.rtx
+                    unit: '{error}'
+                mcast_rx:
+                    alias: f5.ip6.received.mcast
+                    unit: '{packet}'
+                mcast_tx:
+                    alias: f5.ip6.transmitted.mcast
+                    unit: '{packet}'
+                nbr_pbq_full_dropped:
+                    alias: f5.ip6.nbr_pbq_full_dropped
+                    unit: '{packet}'
+                nbr_unreachable_dropped:
+                    alias: f5.ip6.nbr_unreachable_dropped
+                    unit: '{packet}'
+                pending_frag_pkts:
+                    alias: f5.ip6.pending_frag_pkts
+                    unit: '{packet}'
+                pending_frags:
+                    alias: f5.ip6.pending_frags
+                    unit: '{fragment}'
+                reassembled:
+                    alias: f5.ip6.reassembled
+                    unit: '{packet}'
+                rx:
+                    alias: f5.ip6.received.count
+                    unit: '{packet}'
+                rx_frag:
+                    alias: f5.ip6.received.fragmented
+                    unit: '{fragment}'
+                rx_frag_dropped:
+                    alias: f5.ip6.received.frag_dropped
+                    unit: '{fragment}'
+                tx:
+                    alias: f5.ip6.transmitted.count
+                    unit: '{packet}'
+                tx_frag:
+                    alias: f5.ip6.transmitted.fragmented
+                    unit: '{packet}'
+                tx_frag_dropped:
+                    alias: f5.ip6.transmitted.frag_dropped
+                    unit: '{packet}'
+        lsn_global_stat:
+            defaultKind: Int64MonoSum
+            group: tmm
+            metrics:
+                active_inbound_reservations:
+                    alias: f5.lsn_global.active_inbound_reservations
+                    unit: '{count}'
+                active_persistence_mappings:
+                    alias: f5.lsn_global.active_persistence_mappings
+                    unit: '{count}'
+                biglsn_fail_early_accepts:
+                    alias: f5.lsn_global.biglsn_fail_early_accepts
+                    unit: '{count}'
+                biglsn_fail_early_rejects:
+                    alias: f5.lsn_global.biglsn_fail_early_rejects
+                    unit: '{count}'
+                biglsn_inbound_entry_not_found:
+                    alias: f5.lsn_global.biglsn_inbound_entry_not_found
+                    unit: '{count}'
+                end_points:
+                    alias: f5.lsn_global.end_points
+                    unit: '{count}'
+        page_stats:
+            defaultKind: Int64MonoSum
+            group: tmm
+            labels:
+                tmid:
+                    alias: f5.page.tmm
+                    kind: Int64
+                slot:
+                    alias: f5.page.slot
+                    kind: Int64
+            metrics:
+                pages_avail:
+                    kind: Int64Sum
+                    alias: f5.page.limit
+                    unit: '{page}'
+                pages_used:
+                    kind: Int64Sum
+                    alias: f5.page.usage
+                    unit: '{page}'
+        pool_member_stat:
+            defaultKind: Int64MonoSum
+            group: tmm
+            labels:
+                pool_name:
+                    alias: f5.pool_member.pool_name
+                    kind: String
+                addr:
+                    alias: f5.pool_member.ip_address
+                    kind: NetIP
+                port:
+                    alias: f5.pool_member.port
+                    kind: Int64
+            metrics:
+                connq.age_edm:
+                    alias: f5.pool_member.connq.age_edm
+                    unit: '{millisecond}'
+                    algorithm: maximum
+                connq.age_ema:
+                    alias: f5.pool_member.connq.age_ema
+                    unit: '{millisecond}'
+                    algorithm: maximum
+                connq.age_head:
+                    kind: Int64
+                    alias: f5.pool_member.connq.age_head
+                    unit: '{millisecond}'
+                    algorithm: maximum
+                connq.age_max:
+                    alias: f5.pool_member.connq.age_max
+                    unit: '{millisecond}'
+                    algorithm: maximum
+                connq.depth:
+                    alias: f5.pool_member.connq.depth
+                    unit: '{connection}'
+                connq.serviced:
+                    alias: f5.pool_member.connq.serviced
+                    unit: '{connection}'
+                cur_sessions:
+                    alias: f5.pool_member.sessions.current
+                    unit: '{session}'
+                    algorithm: instance
+                msg.msg_in:
+                    alias: f5.pool_member.msg.received.messages
+                    unit: '{message}'
+                msg.msg_out:
+                    alias: f5.pool_member.msg.transmitted.messages
+                    unit: '{message}'
+                msg.req_in:
+                    alias: f5.pool_member.msg.received.requests
+                    unit: '{request}'
+                msg.req_out:
+                    alias: f5.pool_member.msg.transmitted.requests
+                    unit: '{request}'
+                msg.resp_in:
+                    alias: f5.pool_member.msg.received.responses
+                    unit: '{response}'
+                msg.resp_out:
+                    alias: f5.pool_member.msg.transmitted.responses
+                    unit: '{response}'
+                serverside.bytes_in:
+                    alias: f5.pool_member.serverside.received.bytes
+                    unit: By
+                serverside.bytes_out:
+                    alias: f5.pool_member.serverside.transmitted.bytes
+                    unit: By
+                serverside.cur_conns:
+                    kind: Int64Sum
+                    alias: f5.pool_member.serverside.connections.current
+                    unit: '{connection}'
+                    algorithm: instance
+                serverside.cur_load:
+                    alias: f5.pool_member.serverside.connections.load
+                    unit: '{connection}/s'
+                    algorithm: instance
+                serverside.max_conns:
+                    kind: Int64Sum
+                    alias: f5.pool_member.serverside.connections.max
+                    unit: '{connection}'
+                serverside.pkts_in:
+                    alias: f5.pool_member.serverside.received.packets
+                    unit: '{packet}'
+                serverside.pkts_out:
+                    alias: f5.pool_member.serverside.transmitted.packets
+                    unit: '{packet}'
+                serverside.tot_conns:
+                    alias: f5.pool_member.serverside.connections.count
+                    unit: '{connection}'
+                tot_requests:
+                    alias: f5.pool_member.requests.count
+                    unit: '{request}'
+        profile_dns_stat:
+            defaultKind: Int64MonoSum
+            group: tmm
+            labels:
+                name:
+                    alias: f5.profile_dns.name
+                    kind: String
+                vs_name:
+                    alias: f5.profile_dns.vs_name
+                    kind: String
+            metrics:
+                a_reqs:
+                    alias: f5.profile_dns.a_reqs
+                    unit: '{request}'
+                aaaa_reqs:
+                    alias: f5.profile_dns.aaaa_reqs
+                    unit: '{request}'
+                any_reqs:
+                    alias: f5.profile_dns.any_reqs
+                    unit: '{request}'
+                cname_reqs:
+                    alias: f5.profile_dns.cname_reqs
+                    unit: '{request}'
+                dns64fails:
+                    alias: f5.profile_dns.dns64fails
+                    unit: '{request}'
+                dns64reqs:
+                    alias: f5.profile_dns.dns64reqs
+                    unit: '{request}'
+                dns64trans:
+                    alias: f5.profile_dns.dns64trans
+                    unit: '{response}'
+                drops:
+                    alias: f5.profile_dns.dropped
+                    unit: '{packet}'
+                edns0_cc_inserted:
+                    alias: f5.profile_dns.edns0_cc_inserted
+                    unit: '{request}'
+                edns0_cc_responses:
+                    alias: f5.profile_dns.edns0_cc_responses
+                    unit: '{response}'
+                edns0_cs_inserted:
+                    alias: f5.profile_dns.edns0_cs_inserted
+                    unit: '{request}'
+                edns0_cs_queries:
+                    alias: f5.profile_dns.edns0_cs_queries
+                    unit: '{request}'
+                edns0_cs_responses:
+                    alias: f5.profile_dns.edns0_cs_responses
+                    unit: '{response}'
+                fast_dns_allowed:
+                    alias: f5.profile_dns.fast_dns_allowed
+                    unit: '{request}'
+                fast_dns_drops:
+                    alias: f5.profile_dns.fast_dns_dropped
+                    unit: '{request}'
+                fast_dns_queries:
+                    alias: f5.profile_dns.fast_dns_queries
+                    unit: '{request}'
+                fast_dns_resp_bvers:
+                    alias: f5.profile_dns.fast_dns_resp_bvers
+                    unit: '{request}'
+                fast_dns_resp_ne:
+                    alias: f5.profile_dns.fast_dns_resp_ne
+                    unit: '{request}'
+                fast_dns_resp_nx:
+                    alias: f5.profile_dns.fast_dns_resp_nx
+                    unit: '{request}'
+                fast_dns_resp_rf:
+                    alias: f5.profile_dns.fast_dns_resp_rf
+                    unit: '{request}'
+                fast_dns_resp_tc:
+                    alias: f5.profile_dns.fast_dns_resp_tc
+                    unit: '{request}'
+                fast_dns_responses:
+                    alias: f5.profile_dns.fast_dns_responses
+                    unit: '{response}'
+                gtm_rewrites:
+                    alias: f5.profile_dns.gtm_rewrites
+                    unit: '{response}'
+                hdr_aa:
+                    alias: f5.profile_dns.hdr_aa
+                    unit: '{response}'
+                hdr_ad:
+                    alias: f5.profile_dns.hdr_ad
+                    unit: '{response}'
+                hdr_cd:
+                    alias: f5.profile_dns.hdr_cd
+                    unit: '{request}'
+                hdr_edns0:
+                    alias: f5.profile_dns.hdr_edns0
+                    unit: '{request}'
+                hdr_ra:
+                    alias: f5.profile_dns.hdr_ra
+                    unit: '{response}'
+                hdr_rd:
+                    alias: f5.profile_dns.hdr_rd
+                    unit: '{request}'
+                hdr_tc:
+                    alias: f5.profile_dns.hdr_tc
+                    unit: '{response}'
+                hints:
+                    alias: f5.profile_dns.hints
+                    unit: '{response}'
+                lic_dns_rate_rejects:
+                    alias: f5.profile_dns.lic_dns_rate_rejects
+                    unit: '{request}'
+                malformed:
+                    alias: f5.profile_dns.malformed
+                    unit: '{packet}'
+                malicious:
+                    alias: f5.profile_dns.malicious
+                    unit: '{packet}'
+                mx_reqs:
+                    alias: f5.profile_dns.mx_reqs
+                    unit: '{request}'
+                naptr_reqs:
+                    alias: f5.profile_dns.naptr_reqs
+                    unit: '{request}'
+                noerrors:
+                    alias: f5.profile_dns.noerrors
+                    unit: '{error}'
+                ns_reqs:
+                    alias: f5.profile_dns.ns_reqs
+                    unit: '{request}'
+                nxdomain_override:
+                    alias: f5.profile_dns.nxdomain_override
+                    unit: '{response}'
+                op_notify:
+                    alias: f5.profile_dns.op_notify
+                    unit: '{query}'
+                op_other:
+                    alias: f5.profile_dns.op_other
+                    unit: '{query}'
+                op_query:
+                    alias: f5.profile_dns.op_query
+                    unit: '{query}'
+                op_update:
+                    alias: f5.profile_dns.op_update
+                    unit: '{query}'
+                other_reqs:
+                    alias: f5.profile_dns.other_reqs
+                    unit: '{request}'
+                ptr_reqs:
+                    alias: f5.profile_dns.ptr_reqs
+                    unit: '{request}'
+                queries:
+                    alias: f5.profile_dns.queries
+                    unit: '{query}'
+                r_badvers:
+                    alias: f5.profile_dns.r_badvers
+                    unit: '{response}'
+                r_noerror:
+                    alias: f5.profile_dns.r_noerror
+                    unit: '{response}'
+                r_nxdomain:
+                    alias: f5.profile_dns.r_nxdomain
+                    unit: '{response}'
+                r_refused:
+                    alias: f5.profile_dns.r_refused
+                    unit: '{response}'
+                r_servfail:
+                    alias: f5.profile_dns.r_servfail
+                    unit: '{response}'
+                rejects:
+                    alias: f5.profile_dns.rejects
+                    unit: '{response}'
+                responses:
+                    alias: f5.profile_dns.responses
+                    unit: '{response}'
+                rps:
+                    kind: Int64
+                    alias: f5.profile_dns.rps
+                    unit: '{response}/s'
+                    
+                soa_reqs:
+                    alias: f5.profile_dns.soa_reqs
+                    unit: '{request}'
+                srv_reqs:
+                    alias: f5.profile_dns.srv_reqs
+                    unit: '{request}'
+                suspends:
+                    alias: f5.profile_dns.suspends
+                    unit: '{request}'
+                tocache:
+                    alias: f5.profile_dns.tocache
+                    unit: '{request}'
+                todns:
+                    alias: f5.profile_dns.todns
+                    unit: '{request}'
+                todnsx:
+                    alias: f5.profile_dns.todnsx
+                    unit: '{request}'
+                togtm:
+                    alias: f5.profile_dns.togtm
+                    unit: '{request}'
+                tozxfrd:
+                    alias: f5.profile_dns.tozxfrd
+                    unit: '{request}'
+                txt_reqs:
+                    alias: f5.profile_dns.txt_reqs
+                    unit: '{request}'
+                zone_axfr:
+                    alias: f5.profile_dns.zone_axfr
+                    unit: '{query}'
+                zone_ixfr:
+                    alias: f5.profile_dns.zone_ixfr
+                    unit: '{query}'
+        profile_ftp_stat:
+            defaultKind: Int64MonoSum
+            group: tmm
+            labels:
+                name:
+                    alias: f5.profile_ftp.name
+                    kind: String
+                vs_name:
+                    alias: f5.profile_ftp.vs_name
+                    kind: String
+            metrics:
+                active_requests:
+                    alias: f5.profile_ftp.active_requests
+                    unit: '{request}'
+                download_requests:
+                    alias: f5.profile_ftp.download_requests
+                    unit: '{request}'
+                ftps_bypasses:
+                    alias: f5.profile_ftp.ftps_bypasses
+                    unit: '{connection}'
+                ftps_intercepts:
+                    alias: f5.profile_ftp.ftps_intercepts
+                    unit: '{connection}'
+                ftps_resets:
+                    alias: f5.profile_ftp.ftps_resets
+                    unit: '{connection}'
+                ftps_sessions:
+                    alias: f5.profile_ftp.ftps_sessions
+                    unit: '{connection}'
+                login_requests:
+                    alias: f5.profile_ftp.login_requests
+                    unit: '{request}'
+                passive_requests:
+                    alias: f5.profile_ftp.passive_requests
+                    unit: '{request}'
+                passthru_transitions:
+                    alias: f5.profile_ftp.passthru_transitions
+                    unit: '{session}'
+                upload_requests:
+                    alias: f5.profile_ftp.upload_requests
+                    unit: '{request}'
+        profile_pptp_stat:
+            defaultKind: Int64MonoSum
+            group: tmm
+            labels:
+                name:
+                    alias: f5.profile_pptp.name
+                    kind: String
+                vs_name:
+                    alias: f5.profile_pptp.vs_name
+                    kind: String
+            metrics:
+                common.active_calls:
+                    alias: f5.profile_pptp.active_calls
+                    unit: '{call}'
+                common.call_clear_requests:
+                    alias: f5.profile_pptp.call_clear_requests
+                    unit: '{request}'
+                common.call_disconnect_notifies:
+                    alias: f5.profile_pptp.call_disconnect_notifies
+                    unit: '{message}'
+                common.echo_replies:
+                    alias: f5.profile_pptp.echo_replies
+                    unit: '{message}'
+                common.echo_requests:
+                    alias: f5.profile_pptp.echo_requests
+                    unit: '{message}'
+                common.failed_calls:
+                    alias: f5.profile_pptp.failed_calls
+                    unit: '{call}'
+                common.outgoing_call_replies:
+                    alias: f5.profile_pptp.outgoing_call_replies
+                    unit: '{message}'
+                common.outgoing_call_requests:
+                    alias: f5.profile_pptp.outgoing_call_requests
+                    unit: '{message}'
+                common.set_link_info:
+                    alias: f5.profile_pptp.set_link_info
+                    unit: '{message}'
+                common.start_replies:
+                    alias: f5.profile_pptp.start_replies
+                    unit: '{message}'
+                common.start_requests:
+                    alias: f5.profile_pptp.start_requests
+                    unit: '{message}'
+                common.stop_replies:
+                    alias: f5.profile_pptp.stop_replies
+                    unit: '{message}'
+                common.stop_requests:
+                    alias: f5.profile_pptp.stop_requests
+                    unit: '{message}'
+                common.total_calls:
+                    alias: f5.profile_pptp.total_calls
+                    unit: '{call}'
+                common.wan_error_notifies:
+                    alias: f5.profile_pptp.wan_error_notifies
+                    unit: '{message}'
+        profile_rtsp_stat:
+            defaultKind: Int64MonoSum
+            group: tmm
+            labels:
+                name:
+                    alias: f5.profile_rtsp.name
+                    kind: String
+                vs_name:
+                    alias: f5.profile_rtsp.vs_name
+                    kind: String
+            metrics:
+                num_errors:
+                    alias: f5.profile_rtsp.errors
+                    unit: '{error}'
+                num_interleaved_data:
+                    alias: f5.profile_rtsp.interleaved_data
+                    unit: '{packet}'
+                num_requests:
+                    alias: f5.profile_rtsp.requests
+                    unit: '{request}'
+                num_responses:
+                    alias: f5.profile_rtsp.responses
+                    unit: '{response}'
+        profile_sbi_ratelimit_stat:
+            defaultKind: Int64MonoSum
+            group: tmm
+            labels:
+                vs_name:
+                    alias: f5.profile_sbi_ratelimit.vs_name
+                    kind: String
+                name:
+                    alias: f5.profile_sbi_ratelimit.name
+                    kind: String
+            metrics:
+                cur_acceptance_rate:
+                    kind: Int64
+                    alias: f5.profile_sbi_ratelimit.acceptance.rate
+                    unit: '1'
+                    algorithm: instance
+                cur_accepted_responses_per_sec:
+                    kind: Int64
+                    alias: f5.profile_sbi_ratelimit.acceptance.response_rate
+                    unit: '{request}/s'
+                    algorithm: instance
+                cur_bytes_per_sec_egress:
+                    kind: Int64
+                    alias: f5.profile_sbi_ratelimit.egress.rate
+                    unit: By/s
+                    algorithm: instance
+                cur_bytes_per_sec_ingress:
+                    kind: Int64
+                    alias: f5.profile_sbi_ratelimit.ingress.rate
+                    unit: By/s
+                    algorithm: instance
+                cur_conns_at_50_pct_threshold_egress:
+                    kind: Int64
+                    alias: f5.profile_sbi_ratelimit.egress.conns_at_50_pct_threshold
+                    unit: '{connection}'
+                    algorithm: instance
+                cur_conns_at_50_pct_threshold_ingress:
+                    kind: Int64
+                    alias: f5.profile_sbi_ratelimit.ingress.conns_at_50_pct_threshold
+                    unit: '{connection}'
+                    algorithm: instance
+                cur_conns_at_75_pct_threshold_egress:
+                    kind: Int64
+                    alias: f5.profile_sbi_ratelimit.egress.conns_at_75_pct_threshold
+                    unit: '{connection}'
+                    algorithm: instance
+                cur_conns_at_75_pct_threshold_ingress:
+                    kind: Int64
+                    alias: f5.profile_sbi_ratelimit.ingress.conns_at_75_pct_threshold
+                    unit: '{connection}'
+                    algorithm: instance
+                cur_conns_at_90_pct_threshold_egress:
+                    kind: Int64
+                    alias: f5.profile_sbi_ratelimit.egress.conns_at_90_pct_threshold
+                    unit: '{connection}'
+                    algorithm: instance
+                cur_conns_at_90_pct_threshold_ingress:
+                    kind: Int64
+                    alias: f5.profile_sbi_ratelimit.ingress.conns_at_90_pct_threshold
+                    unit: '{connection}'
+                    algorithm: instance
+        profile_tcp_stat:
+            defaultKind: Int64MonoSum
+            group: tmm
+            labels:
+                name:
+                    alias: f5.profile_tcp.name
+                    kind: String
+                vs_name:
+                    alias: f5.profile_tcp.vs_name
+                    kind: String
+            metrics:
+                accepts:
+                    kind: Int64Sum
+                    alias: f5.profile_tcp.accepts
+                    unit: '{count}'
+                closed:
+                    kind: Int64Sum
+                    alias: f5.profile_tcp.closed
+                    unit: '{count}'
+                open:
+                    kind: Int64Sum
+                    alias: f5.profile_tcp.open
+                    unit: '{count}'
+                rttsum:
+                    kind: Int64Sum
+                    alias: f5.profile_tcp.rttsum
+                    unit: 'ms'
+                rttvarsum:
+                    kind: Int64Sum
+                    alias: f5.profile_tcp.rttvarsum
+                    unit: 'ms'
+                rttcount:
+                    kind: Int64Sum
+                    alias: f5.profile_tcp.rttcount
+                    unit: '{count}'
+                delay_state_3whs:
+                    kind: Int64Sum
+                    alias: f5.profile_tcp.delay_state_3whs
+                    unit: 'ms'
+                delay_state_rwnd:
+                    kind: Int64Sum
+                    alias: f5.profile_tcp.delay_state_rwnd
+                    unit: 'ms'
+                delay_state_retx:
+                    kind: Int64Sum
+                    alias: f5.profile_tcp.delay_state_retx
+                    unit: 'ms'
+                delay_state_waitforack:
+                    kind: Int64Sum
+                    alias: f5.profile_tcp.delay_state_waitforack
+                    unit: 'ms'
+                delay_state_closing:
+                    kind: Int64Sum
+                    alias: f5.profile_tcp.delay_state_closing
+                    unit: 'ms'
+                delay_state_cwnd:
+                    kind: Int64Sum
+                    alias: f5.profile_tcp.delay_state_cwnd
+                    unit: 'ms'
+                delay_state_nagle:
+                    kind: Int64Sum
+                    alias: f5.profile_tcp.delay_state_nagle
+                    unit: 'ms'
+                delay_state_sndbuf:
+                    kind: Int64Sum
+                    alias: f5.profile_tcp.delay_state_sndbuf
+                    unit: 'ms'
+                delay_state_app:
+                    kind: Int64Sum
+                    alias: f5.profile_tcp.delay_state_app
+                    unit: 'ms'
+                delay_state_ratepace:
+                    kind: Int64Sum
+                    alias: f5.profile_tcp.delay_state_ratepace
+                    unit: 'ms'
+                close_wait:
+                    kind: Int64Sum
+                    alias: f5.profile_tcp.close_wait
+                    unit: '{count}'
+                fin_wait:
+                    kind: Int64Sum
+                    alias: f5.profile_tcp.fin_wait
+                    unit: '{count}'
+                fin_wait_2:
+                    kind: Int64Sum
+                    alias: f5.profile_tcp.fin_wait_2
+                    unit: '{count}'
+                time_wait:
+                    kind: Int64Sum
+                    alias: f5.profile_tcp.time_wait
+                    unit: '{count}'
+        protocol_inspection_libs_state:
+            defaultKind: Int64MonoSum
+            group: tmm
+            labels:
+                blade:
+                    alias: f5.protocol_inspection_libs_state.blade
+                    kind: Int64
+                tmm:
+                    alias: f5.protocol_inspection_libs_state.tmm
+                    kind: Int64
+                filename:
+                    alias: f5.protocol_inspection_libs_state.filename
+                    kind: String
+                state:
+                    alias: f5.protocol_inspection_libs_state.state
+                    kind: String
+            metrics:
+                flows_active:
+                    kind: Int64Sum
+                    alias: f5.protocol_inspection_libs_state.flows.active
+                    unit: '{count}'
+                flows_processed:
+                    alias: f5.protocol_inspection_libs_state.flows.processed
+                    unit: '{count}'
+        protocol_inspection_stats:
+            defaultKind: Int64MonoSum
+            group: tmm
+            labels:
+                insp_id:
+                    alias: f5.protocol_inspection.insp_id
+                    kind: Int64
+                vs_name:
+                    alias: f5.protocol_inspection.vs_name
+                    kind: String
+                prof_name:
+                    alias: f5.protocol_inspection.prof_name
+                    kind: String
+            metrics:
+                hit_count:
+                    alias: f5.protocol_inspection.hit_count
+                    unit: '{count}'
+                last_hit_time:
+                    kind: Int64
+                    alias: f5.protocol_inspection.last_hit_time
+                    unit: '{epoch_s}'
+                    algorithm: maximum
+        rst_cause_stat:
+            defaultKind: Int64MonoSum
+            group: tmm
+            labels:
+                rst_cause:
+                    alias: f5.rst_cause.cause
+                    kind: String
+            metrics:
+                count:
+                    alias: f5.rst_cause.count
+                    unit: '{count}'
+        tmm/physmem:
+            defaultKind: Int64MonoSum
+            group: tmm
+            labels:
+                name:
+                    alias: f5.tmm_physmem.name
+                    kind: String
+                observer.job.mode:
+                    kind: String
+                    value: diagnostic
+            metrics:
+                avail:
+                    kind: Int64Sum
+                    alias: f5.tmm_physmem.limit
+                    unit: By
+                    algorithm: instance
+                used:
+                    kind: Int64Sum
+                    alias: f5.tmm_physmem.usage
+                    unit: By
+                    algorithm: instance
+        tmm_stat:
+            defaultKind: Int64MonoSum
+            group: tmm
+            labels:
+                pid:
+                    alias: f5.tmm.pid
+                    kind: Int64
+                cpu:
+                    alias: f5.tmm.cpu
+                    kind: Int64
+                slot_id:
+                    alias: f5.tmm.slot_id
+                    kind: Int64
+                observer.job.mode:
+                    kind: String
+                    value: diagnostic
+            metrics:
+                tot_tmms:
+                    alias: f5.tmm.limit
+                    kind: Int64
+                    algorithm: instance
+                client_side_traffic.bytes_in:
+                    alias: f5.tmm.clientside.received.bytes
+                    unit: By
+                    algorithm: instance
+                client_side_traffic.bytes_out:
+                    alias: f5.tmm.clientside.transmitted.bytes
+                    unit: By
+                    algorithm: instance
+                client_side_traffic.cur_conns:
+                    kind: Int64Sum
+                    alias: f5.tmm.clientside.connections.current
+                    unit: '{connection}'
+                    algorithm: instance
+                client_side_traffic.max_conns:
+                    alias: f5.tmm.clientside.connections.max
+                    unit: '{connection}'
+                    algorithm: instance
+                client_side_traffic.pkts_in:
+                    alias: f5.tmm.clientside.received.packets
+                    unit: '{packet}'
+                    algorithm: instance
+                client_side_traffic.pkts_out:
+                    alias: f5.tmm.clientside.transmitted.packets
+                    unit: '{packet}'
+                    algorithm: instance
+                cpu_usage_1min:
+                    kind: Int64
+                    alias: f5.tmm.cpu_utilization.1min
+                    unit: /10*2
+                    algorithm: instance
+                cpu_usage_1sec:
+                    kind: Int64
+                    alias: f5.tmm.cpu_utilization.1sec
+                    unit: /10*2
+                    algorithm: instance
+                cpu_usage_5mins:
+                    kind: Int64
+                    alias: f5.tmm.cpu_utilization.5mins
+                    unit: /10*2
+                    algorithm: instance
+                cpu_usage_5secs:
+                    kind: Int64
+                    alias: f5.tmm.cpu_utilization.5secs
+                    unit: /10*2
+                    algorithm: instance
+                cpu_usage_15mins:
+                    kind: Int64
+                    alias: f5.tmm.cpu_utilization.15mins
+                    unit: /10*2
+                    algorithm: instance
+                cpu_usage_15secs:
+                    kind: Int64
+                    alias: f5.tmm.cpu_utilization.15secs
+                    unit: /10*2
+                    algorithm: instance
+                dropped_packets:
+                    alias: f5.tmm.dropped
+                    unit: '{packet}'
+                    algorithm: instance
+                memory_total:
+                    kind: Int64Sum
+                    alias: f5.tmm.memory.limit   
+                    unit: By
+                    algorithm: instance
+                memory_used:
+                    kind: Int64Sum
+                    alias: f5.tmm.memory.usage
+                    unit: By
+                    algorithm: instance
+                server_side_traffic.bytes_in:
+                    alias: f5.tmm.serverside.received.bytes
+                    unit: By
+                    algorithm: instance
+                server_side_traffic.bytes_out:
+                    alias: f5.tmm.serverside.transmitted.bytes
+                    unit: By
+                    algorithm: instance
+                server_side_traffic.cur_conns:
+                    kind: Int64Sum
+                    alias: f5.tmm.serverside.connections.current
+                    unit: '{connection}'
+                    algorithm: instance
+                server_side_traffic.max_conns:
+                    alias: f5.tmm.serverside.connections.max
+                    unit: '{connection}'
+                    algorithm: instance
+                server_side_traffic.pkts_in:
+                    alias: f5.tmm.serverside.received.packets
+                    unit: '{packet}'
+                    algorithm: instance
+                server_side_traffic.pkts_out:
+                    alias: f5.tmm.serverside.transmitted.packets
+                    unit: '{packet}'
+                    algorithm: instance
+        route_domain_stat:
+            defaultKind: Int64MonoSum
+            group: tmm
+            labels:
+                name:
+                    alias: f5.route_domain.name
+                    kind: String
+            metrics:
+                connection_flow_miss:
+                    alias: f5.route_domain.connections.flow_miss
+                    unit: '{connection}'
+                clientside.pkts_in:
+                    alias: f5.route_domain.clientside.received.packets
+                    unit: '{packet}'
+                clientside.bytes_in:
+                    alias: f5.route_domain.clientside.received.bytes
+                    unit: By
+                clientside.pkts_out:
+                    alias: f5.route_domain.clientside.transmitted.packets
+                    unit: '{packet}'
+                clientside.bytes_out:
+                    alias: f5.route_domain.clientside.transmitted.bytes
+                    unit: By
+                clientside.max_conns:
+                    alias: f5.route_domain.clientside.connections.max
+                    unit: '{connection}'
+                clientside.tot_conns:
+                    alias: f5.route_domain.clientside.connections.count
+                    unit: '{connection}'
+                clientside.cur_conns:
+                    kind: Int64Sum
+                    alias: f5.route_domain.clientside.connections.current
+                    unit: '{connection}'
+                    algorithm: instance
+                clientside.slow_conns:
+                    alias: f5.route_domain.clientside.connections.slow
+                    unit: '{connection}'
+                clientside.expired_conns:
+                    alias: f5.route_domain.clientside.connections.expired
+                    unit: '{connection}'
+                clientside.slow_killed:
+                    alias: f5.route_domain.clientside.connections.slow_killed
+                    unit: '{connection}'
+                clientside.evicted_conns:
+                    alias: f5.route_domain.clientside.connections.evicted
+                    unit: '{connection}'
+                clientside.other_killed:
+                    alias: f5.route_domain.clientside.connections.other_killed
+                    unit: '{connection}'
+                serverside.pkts_in:
+                    alias: f5.route_domain.serverside.received.packets
+                    unit: '{packet}'
+                serverside.bytes_in:
+                    alias: f5.route_domain.serverside.received.bytes
+                    unit: By
+                serverside.pkts_out:
+                    alias: f5.route_domain.serverside.transmitted.packets
+                    unit: '{packet}'
+                serverside.bytes_out:
+                    alias: f5.route_domain.serverside.transmitted.bytes
+                    unit: By
+                serverside.max_conns:
+                    alias: f5.route_domain.serverside.connections.max
+                    unit: '{connection}'
+                serverside.tot_conns:
+                    alias: f5.route_domain.serverside.connections.total
+                    unit: '{connection}'
+                serverside.cur_conns:
+                    kind: Int64Sum
+                    alias: f5.route_domain.serverside.connections.current
+                    unit: '{connection}'
+                    algorithm: instance
+                serverside.slow_conns:
+                    alias: f5.route_domain.serverside.connections.slow
+                    unit: '{connection}'
+                serverside.expired_conns:
+                    alias: f5.route_domain.serverside.connections.expired
+                    unit: '{connection}'
+                serverside.slow_killed:
+                    alias: f5.route_domain.serverside.connections.slow_killed
+                    unit: '{connection}'
+                serverside.evicted_conns:
+                    alias: f5.route_domain.serverside.connections.evicted
+                    unit: '{connection}'
+                serverside.other_killed:
+                    alias: f5.route_domain.serverside.connections.other_killed
+                    unit: '{connection}'
+        virtual_server_stat:
+            defaultKind: Int64MonoSum
+            group: tmm
+            labels:
+                name:
+                    alias: f5.virtual_server.name
+                    kind: String
+                destination:
+                    alias: f5.virtual_server.destination
+                    kind: NetIP
+                source:
+                    alias: f5.virtual_server.source
+                    kind: NetIP
+            metrics:
+                clientside.bytes_in:
+                    alias: f5.virtual_server.clientside.received.bytes
+                    unit: By
+                clientside.bytes_out:
+                    alias: f5.virtual_server.clientside.transmitted.bytes
+                    unit: By
+                clientside.cur_conns:
+                    kind: Int64Sum
+                    alias: f5.virtual_server.clientside.connections.current
+                    unit: '{connection}'
+                    algorithm: instance
+                clientside.max_conns:
+                    alias: f5.virtual_server.clientside.connections.max
+                    unit: '{connection}'
+                clientside.pkts_in:
+                    alias: f5.virtual_server.clientside.received.packets
+                    unit: '{packet}'
+                clientside.pkts_out:
+                    alias: f5.virtual_server.clientside.transmitted.packets
+                    unit: '{packet}'
+                clientside.tot_conns:
+                    alias: f5.virtual_server.clientside.connections.count
+                    unit: '{connection}'
+                msg.req_in:
+                    alias: f5.virtual_server.msg.received.requests
+                    unit: '{request}'
+                msg.req_out:
+                    alias: f5.virtual_server.msg.transmitted.requests
+                    unit: '{request}'
+                msg.resp_in:
+                    alias: f5.virtual_server.msg.received.responses
+                    unit: '{response}'
+                msg.resp_out:
+                    alias: f5.virtual_server.msg.transmitted.responses
+                    unit: '{response}'
+                serverside.bytes_in:
+                    alias: f5.virtual_server.serverside.received.bytes
+                    unit: By
+                serverside.bytes_out:
+                    alias: f5.virtual_server.serverside.transmitted.bytes
+                    unit: By
+                serverside.cur_conns:
+                    kind: Int64Sum
+                    alias: f5.virtual_server.serverside.connections.current
+                    unit: '{connection}'
+                    algorithm: instance
+                serverside.max_conns:
+                    alias: f5.virtual_server.serverside.connections.max
+                    unit: '{connection}'
+                serverside.pkts_in:
+                    alias: f5.virtual_server.serverside.received.packets
+                    unit: '{packet}'
+                serverside.pkts_out:
+                    alias: f5.virtual_server.serverside.transmitted.packets
+                    unit: '{packet}'
+                serverside.tot_conns:
+                    alias: f5.virtual_server.serverside.connections.total
+                    unit: '{connection}'
+        vlan_member_stat:
+            defaultKind: Int64MonoSum
+            group: tmm
+            labels:
+                vlan_name:
+                    alias: f5.vlan_member.vlan_name
+                    kind: String
+                member_name:
+                    alias: f5.vlan_member.member_name
+                    kind: String
+            metrics:
+                clone_pkt_err:
+                    alias: f5.vlan_member.clone_packet.error
+                    unit: '{error}'
+                clone_pkt_ok:
+                    alias: f5.vlan_member.clone_packet.ok
+                    unit: '{packet}'  
+        observer_segments_stats:
+            group: observer
+            labels:
+                bucket.group:
+                    kind: String
+                bucket.name:
+                    kind: String
+                bucket.namespace:
+                    kind: String
+                namespace:
+                    kind: String
+                table:
+                    kind: String
+                observer.kind:
+                    value: $CONTAINER_NAME
+                    kind: String
+            metrics:
+                f5.metricsdb.segment_rows_count:
+                    unit: '{count}'
+                    kind: Int64
+                    algorithm: instance
+                f5.metricsdb.segment_metrics_count:
+                    unit: '{count}'
+                    kind: Int64
+                    algorithm: instance
+        observer_grpc_ss_call_completed:
+            group: observer
+            labels:
+                method:
+                    kind: String
+                status:
+                    kind: String
+                observer.kind: 
+                    value: $CONTAINER_NAME
+                    kind: String
+            metrics:
+                f5.grpc.serverside.call_completed:
+                    unit: '{call}'
+                    kind: Int64MonoSum
+                    algorithm: instance
+        observer_grpc_cs_call_completed:
+            group: observer
+            labels:
+                method:
+                    kind: String
+                status:
+                    kind: String
+                observer.kind: 
+                    value: $CONTAINER_NAME
+                    kind: String
+            metrics:
+                f5.grpc.clientside.call_completed:
+                    unit: '{call}'
+                    kind: Int64MonoSum
+                    algorithm: instance
+        observer_grpc_ss_call_started:
+            group: observer
+            labels:
+                method:
+                    kind: String
+                observer.kind:
+                    value: $CONTAINER_NAME
+                    kind: String
+            metrics:
+                f5.grpc.serverside.call_started:
+                    unit: '{call}'
+                    kind: Int64MonoSum
+                    algorithm: instance
+        observer_grpc_cs_call_started:
+            group: observer
+            labels:
+                method:
+                    kind: String
+                observer.kind: 
+                    value: $CONTAINER_NAME
+                    kind: String
+            metrics:
+                f5.grpc.clientside.call_started:
+                    unit: '{call}'
+                    kind: Int64MonoSum
+                    algorithm: instance
+        observer_grpc_ss_connections_active:
+            group: observer
+            labels:
+                observer.kind: 
+                    value: $CONTAINER_NAME
+                    kind: String
+            metrics:
+                f5.grpc.serverside.connections_active:
+                    unit: '{connection}'
+                    kind: Int
+                    algorithm: instance
+        observer_grpc_cs_connections_active:
+            group: observer
+            labels:
+                observer.kind:
+                    value: $CONTAINER_NAME
+                    kind: String
+            metrics:
+                f5.grpc.clientside.connections_active:
+                    unit: '{connection}'
+                    kind: Int
+                    algorithm: instance
+        observer_grpc_ss_detailed_calls:
+            group: observer
+            labels:
+                method:
+                    kind: String
+                status:
+                    kind: String
+                observer.kind:
+                    value: $CONTAINER_NAME
+                    kind: String
+            metrics:
+                f5.grpc.serverside.call_bytes_in:
+                    unit: 'By'
+                    kind: Float64Histogram
+                    algorithm: instance
+                f5.grpc.serverside.call_bytes_out:
+                    unit: 'By'
+                    kind: Float64Histogram
+                    algorithm: instance
+                f5.grpc.serverside.call_duration:
+                    unit: 's'
+                    kind: Float64Histogram
+                    algorithm: instance
+        observer_grpc_cs_detailed_calls:
+            group: observer
+            labels:
+                method:
+                    kind: String
+                status:
+                    kind: String
+                observer.kind:
+                    value: $CONTAINER_NAME
+                    kind: String
+            metrics:
+                f5.grpc.clientside.call_bytes_in:
+                    unit: 'By'
+                    kind: Float64Histogram
+                    algorithm: instance
+                f5.grpc.clientside.call_bytes_out:
+                    unit: 'By'
+                    kind: Float64Histogram
+                    algorithm: instance
+                f5.grpc.clientside.call_duration:
+                    unit: 's'
+                    kind: Float64Histogram
+                    algorithm: instance
+        observer_coordination_targets:
+            group: observer
+            labels:
+                group:
+                    kind: String
+                namespace:
+                    kind: String
+                status:
+                    kind: String
+                role:
+                    kind: String
+                observer.kind:
+                    value: $CONTAINER_NAME
+                    kind: String
+            metrics:
+                f5.targets.count:
+                    unit: '{count}'
+                    kind: Int
+                    algorithm: instance
+        observer_aggregation_calls:
+            group: observer
+            labels:
+                observer.kind:
+                    value: $CONTAINER_NAME
+                    kind: String
+            metrics:
+                f5.aggregation.average_time:
+                    unit: 'ns'
+                    kind: Int64
+                    algorithm: maximum
+        observer_collector_list_calls:
+            group: observer
+            labels:
+                observer.kind:
+                    value: $CONTAINER_NAME
+                    kind: String
+            metrics:
+                f5.collector.list.size:
+                    unit: '{resources}'
+                    kind: Int
+                    algorithm: instance
+        observer_metricsdb_stats:
+            group: observer
+            labels:
+                observer.kind:
+                    value: $CONTAINER_NAME
+                    kind: String
+            metrics:
+                f5.metricsdb.block.cache_hits:
+                    unit: '{count}'
+                    kind: Int64
+                    algorithm: instance
+                f5.metricsdb.block.cache_misses:
+                    unit: '{count}'
+                    kind: Int64
+                    algorithm: instance
+                f5.metricsdb.block.cache_size:
+                    unit: '{count}'
+                    kind: Int64
+                    algorithm: instance
+                f5.metricsdb.bloom.filter.prefix_hits:
+                    unit: '{count}'
+                    kind: Int64
+                    algorithm: instance
+                f5.metricsdb.bloom.filter.prefix_misses:
+                    unit: '{count}'
+                    kind: Int64
+                    algorithm: instance
+                f5.metricsdb.memtable.size:
+                    unit: '{count}'
+                    kind: Int64
+                    algorithm: instance
+                f5.metricsdb.flushes:
+                    unit: '{count}'
+                    kind: Int64
+                    algorithm: instance
+                f5.metricsdb.flushed_bytes:
+                    unit: '{count}'
+                    kind: Int64
+                    algorithm: instance
+                f5.metricsdb.compactions:
+                    unit: '{count}'
+                    kind: Int64
+                    algorithm: instance
+                f5.metricsdb.compaction.estimated_pending:
+                    unit: '{count}'
+                    kind: Int64
+                    algorithm: instance
+                f5.metricsdb.compaction.marked_files:
+                    unit: '{count}'
+                    kind: Int64
+                    algorithm: instance
+                f5.metricsdb.compactions.duration:
+                    unit: '{count}'
+                    kind: Int64
+                    algorithm: instance
+                f5.metricsdb.table.readers.mem_estimate:
+                    unit: '{count}'
+                    kind: Int64
+                    algorithm: instance
+                f5.metricsdb.read_amplification:
+                    unit: '{count}'
+                    kind: Int64
+                    algorithm: instance
+                f5.metricsdb.write_amplification:
+                    unit: '{count}'
+                    kind: Int64
+                    algorithm: instance
+                f5.metricsdb.write_stalls_duration:
+                    unit: '{count}'
+                    kind: Int64
+                    algorithm: instance
+                f5.metricsdb.write_stalls:
+                    unit: '{count}'
+                    kind: Int64
+                    algorithm: instance
+                f5.metricsdb.num_sstables:
+                    unit: '{count}'
+                    kind: Int64
+                    algorithm: instance
+                f5.metricsdb.disk.space_usage:
+                    unit: '{count}'
+                    kind: Int64
+                    algorithm: instance
+                f5.metricsdb.disk_slow:
+                    unit: '{count}'
+                    kind: Int64
+                    algorithm: instance
+        observer_metricsdb_merge:
+            group: observer
+            labels:
+                observer.kind:
+                    value: $CONTAINER_NAME
+                    kind: String
+            metrics:
+                f5.metricsdb.merge_average_time:
+                    unit: 'ns'
+                    kind: Int64
+                    algorithm: maximum
+                f5.metricsdb.merged_count:
+                    unit: '{count}'
+                    kind: Int64MonoSum
+                    algorithm: instance
+        observer_metricsdb_delete:
+            group: observer
+            labels:
+                observer.kind:
+                    value: $CONTAINER_NAME
+                    kind: String
+            metrics:
+                f5.metricsdb.deleted_obsolete_rows:
+                    unit: '{count}'
+                    kind: Int64MonoSum
+                    algorithm: instance
+        observer_goruntime:
+            group: observer
+            labels:
+                observer.kind:
+                    value: $CONTAINER_NAME
+                    kind: String
+                observer.job.mode:
+                    kind: String
+                    value: diagnostic
+            metrics:
+                go_goroutines:
+                    unit: '{count}'
+                    kind: Int
+                    algorithm: instance
+                go_threads:
+                    unit: '{count}'
+                    kind: Int
+                    algorithm: instance
+                go_memstats_alloc_bytes:
+                    unit: '{count}'
+                    kind: Float64
+                    algorithm: instance
+                go_memstats_alloc_bytes_total:
+                    unit: '{count}'
+                    kind: Float64
+                    algorithm: instance
+                go_memstats_buck_hash_sys_bytes:
+                    unit: '{count}'
+                    kind: Float64
+                    algorithm: instance
+                go_memstats_frees_total:
+                    unit: '{count}'
+                    kind: Float64
+                    algorithm: instance
+                go_memstats_gc_sys_bytes:
+                    unit: '{count}'
+                    kind: Float64
+                    algorithm: instance
+                go_memstats_heap_alloc_bytes:
+                    unit: '{count}'
+                    kind: Float64
+                    algorithm: instance
+                go_memstats_heap_idle_bytes:
+                    unit: '{count}'
+                    kind: Float64
+                    algorithm: instance
+                go_memstats_heap_inuse_bytes:
+                    unit: '{count}'
+                    kind: Float64
+                    algorithm: instance
+                go_memstats_heap_objects:
+                    unit: '{count}'
+                    kind: Float64
+                    algorithm: instance
+                go_memstats_heap_released_bytes:
+                    unit: '{count}'
+                    kind: Float64
+                    algorithm: instance
+                go_memstats_heap_sys_bytes:
+                    unit: '{count}'
+                    kind: Float64
+                    algorithm: instance
+                go_memstats_mallocs_total:
+                    unit: '{count}'
+                    kind: Float64
+                    algorithm: instance
+                go_memstats_mcache_inuse_bytes:
+                    unit: '{count}'
+                    kind: Float64
+                    algorithm: instance
+                go_memstats_mcache_sys_bytes:
+                    unit: '{count}'
+                    kind: Float64
+                    algorithm: instance
+                go_memstats_mspan_inuse_bytes:
+                    unit: '{count}'
+                    kind: Float64
+                    algorithm: instance
+                go_memstats_mspan_sys_bytes:
+                    unit: '{count}'
+                    kind: Float64
+                    algorithm: instance
+                go_memstats_next_gc_bytes:
+                    unit: '{count}'
+                    kind: Float64
+                    algorithm: instance
+                go_memstats_other_sys_bytes:
+                    unit: '{count}'
+                    kind: Float64
+                    algorithm: instance
+                go_memstats_stack_inuse_bytes:
+                    unit: '{count}'
+                    kind: Float64
+                    algorithm: instance
+                go_memstats_stack_sys_bytes:
+                    unit: '{count}'
+                    kind: Float64
+                    algorithm: instance
+                go_memstats_sys_bytes:
+                    unit: '{count}'
+                    kind: Float64
+                    algorithm: instance
+        pem_sessions_stat:
+            group: tmm
+            labels:
+                name:
+                    alias: f5.pem.session_type
+                    kind: String
+            metrics:
+                current:
+                    kind: Int64
+                    alias: f5.pem.sessions_current
+                    unit: '{session}'
+                max:
+                    kind: Int64
+                    alias: f5.pem.sessions_max
+                    unit: '{session}'
+                total:
+                    kind: Int64MonoSum
+                    alias: f5.pem.sessions_total
+                    unit: '{session}'
+        pem_actions_stat:
+            group: tmm
+            metrics:
+                pass:
+                    kind: Int64MonoSum
+                    alias: f5.pem.actions_pass
+                    unit: '{action}'
+                drop:
+                    kind: Int64MonoSum
+                    alias: f5.pem.actions_drop
+                    unit: '{action}'
+                clone:
+                    kind: Int64MonoSum
+                    alias: f5.pem.actions_clone
+                    unit: '{action}'
+                redirect:
+                    kind: Int64MonoSum
+                    alias: f5.pem.actions_redirect
+                    unit: '{action}'
+                icap_request:
+                    kind: Int64MonoSum
+                    alias: f5.pem.actions_icap_request
+                    unit: '{action}'
+                icap_response:
+                    kind: Int64MonoSum
+                    alias: f5.pem.actions_icap_response
+                    unit: '{action}'
+                steering:
+                    kind: Int64MonoSum
+                    alias: f5.pem.actions_steering
+                    unit: '{action}'
+                w_steering:
+                    kind: Int64MonoSum
+                    alias: f5.pem.actions_w_steering
+                    unit: '{action}'
+                steering_on_response:
+                    kind: Int64MonoSum
+                    alias: f5.pem.actions_steering_on_response
+                    unit: '{action}'
+                bwc_uplink:
+                    kind: Int64MonoSum
+                    alias: f5.pem.actions_bwc_uplink
+                    unit: '{action}'
+                bwc_downlink:
+                    kind: Int64MonoSum
+                    alias: f5.pem.actions_bwc_downlink
+                    unit: '{action}'
+                dscp_marking_uplink:
+                    kind: Int64MonoSum
+                    alias: f5.pem.actions_dscp_marking_uplink
+                    unit: '{action}'
+                dscp_marking_downlink:
+                    kind: Int64MonoSum
+                    alias: f5.pem.actions_dscp_marking_downlink
+                    unit: '{action}'
+                http_headers_modify:
+                    kind: Int64MonoSum
+                    alias: f5.pem.actions_http_headers_modify
+                    unit: '{action}'
+                insert_content:
+                    kind: Int64MonoSum
+                    alias: f5.pem.actions_insert_content
+                    unit: '{action}'
+                irule:
+                    kind: Int64MonoSum
+                    alias: f5.pem.actions_irule
+                    unit: '{action}'
+                l2_marking_uplink:
+                    kind: Int64MonoSum
+                    alias: f5.pem.actions_l2_marking_uplink
+                    unit: '{action}'
+                l2_marking_downlink:
+                    kind: Int64MonoSum
+                    alias: f5.pem.actions_l2_marking_downlink
+                    unit: '{action}'
+                flow_report:
+                    kind: Int64MonoSum
+                    alias: f5.pem.actions_flow_report
+                    unit: '{action}'
+                session_report:
+                    kind: Int64MonoSum
+                    alias: f5.pem.actions_session_report
+                    unit: '{action}'
+                transaction_report:
+                    kind: Int64MonoSum
+                    alias: f5.pem.actions_transaction_report
+                    unit: '{action}'
+                reeval_cnt:
+                    kind: Int64MonoSum
+                    alias: f5.pem.actions_reeval_cnt
+                    unit: '{action}'
+                reeval_max:
+                    kind: Int64
+                    alias: f5.pem.actions_reeval_max
+                    unit: '{action}'
+                media_qoe:
+                    kind: Int64MonoSum
+                    alias: f5.pem.actions_media_qoe
+                    unit: '{action}'
+                dtos_td:
+                    kind: Int64MonoSum
+                    alias: f5.pem.actions_dtos_td
+                    unit: '{action}'
+                rancon_detect:
+                    kind: Int64MonoSum
+                    alias: f5.pem.actions_rancon_detect
+                    unit: '{action}'
+                tcpopt_to_net:
+                    kind: Int64MonoSum
+                    alias: f5.pem.actions_tcpopt_to_net
+                    unit: '{action}'
+                tcpopt_to_sub:
+                    kind: Int64MonoSum
+                    alias: f5.pem.actions_tcpopt_to_sub
+                    unit: '{action}'
+                tcpana_to_net:
+                    kind: Int64MonoSum
+                    alias: f5.pem.actions_tcpana_to_net
+                    unit: '{action}'
+                tcpana_to_sub:
+                    kind: Int64MonoSum
+                    alias: f5.pem.actions_tcpana_to_sub
+                    unit: '{action}'
+                sfc_path:
+                    kind: Int64MonoSum
+                    alias: f5.pem.actions_sfc_path
+                    unit: '{action}'
+        pem_tcpopt_stat:
+            group: tmm
+            labels:
+                name:
+                    alias: f5.pem.tcpopt_name
+                    kind: String
+            metrics:
+                count:
+                    kind: Int64MonoSum
+                    alias: f5.pem.tcpopt_count
+                    unit: '{count}'
+                failed:
+                    kind: Int64MonoSum
+                    alias: f5.pem.tcpopt_failed
+                    unit: '{count}'
+        pem_hsl_stat:
+            group: tmm
+            metrics:
+                session_based_records_s:
+                    kind: Int64MonoSum
+                    alias: f5.pem.hsl_session_based_records
+                    unit: '{record}'
+                flow_start_records_s:
+                    kind: Int64MonoSum
+                    alias: f5.pem.hsl_flow_start_records
+                    unit: '{record}'
+                flow_interim_records_s:
+                    kind: Int64MonoSum
+                    alias: f5.pem.hsl_flow_interim_records
+                    unit: '{record}'
+                flow_stop_records_s:
+                    kind: Int64MonoSum
+                    alias: f5.pem.hsl_flow_stop_records
+                    unit: '{record}'
+                transaction_records_s:
+                    kind: Int64MonoSum
+                    alias: f5.pem.hsl_transaction_records
+                    unit: '{record}'
+                records_skipped:
+                    kind: Int64MonoSum
+                    alias: f5.pem.hsl_records_skipped
+                    unit: '{record}'
+                media_qoe_records_s:
+                    kind: Int64MonoSum
+                    alias: f5.pem.hsl_media_qoe_records
+                    unit: '{record}'
+                media_qoe_records_skipped:
+                    kind: Int64MonoSum
+                    alias: f5.pem.hsl_media_qoe_records_skipped
+                    unit: '{record}'
+                dtos_td_records_s:
+                    kind: Int64MonoSum
+                    alias: f5.pem.hsl_dtos_td_records
+                    unit: '{record}'
+        pem_radius_stat:
+            group: tmm
+            labels:
+                name:
+                    alias: f5.pem.radius_message_type
+                    kind: String
+            metrics:
+                total:
+                    kind: Int64MonoSum
+                    alias: f5.pem.radius_total
+                    unit: '{count}'
+                processed:
+                    kind: Int64MonoSum
+                    alias: f5.pem.radius_processed
+                    unit: '{count}'
+                retrans:
+                    kind: Int64MonoSum
+                    alias: f5.pem.radius_retrans
+                    unit: '{count}'
+                errors:
+                    kind: Int64MonoSum
+                    alias: f5.pem.radius_errors
+                    unit: '{count}'
+        pem_gx_stat:
+            group: tmm
+            labels:
+                name:
+                    alias: f5.pem.gx_type
+                    kind: String
+            metrics:
+                current:
+                    kind: Int64
+                    alias: f5.pem.gx_current
+                    unit: '{count}'
+                max:
+                    kind: Int64
+                    alias: f5.pem.gx_max
+                    unit: '{count}'
+                total:
+                    kind: Int64MonoSum
+                    alias: f5.pem.gx_total
+                    unit: '{count}'
+                retries:
+                    kind: Int64MonoSum
+                    alias: f5.pem.gx_retries
+                    unit: '{count}'
+                errors:
+                    kind: Int64MonoSum
+                    alias: f5.pem.gx_errors
+                    unit: '{count}'
+        gpa_dpi_stats:
+            # This table exists only when GPA is initialized upon CR creation
+            builtin: false
+            group: tmm
+            labels:
+                result:
+                    alias: f5.dpi.classification_result
+                    kind: String
+            metrics:
+                count:
+                    kind: Int64MonoSum
+                    alias: f5.dpi.classification_count
+                    unit: '{count}'
+                dpi:
+                    kind: Int64MonoSum
+                    alias: f5.dpi.classification_by_engine
+                    unit: '{count}'
+                flbl:
+                    kind: Int64MonoSum
+                    alias: f5.dpi.classification_by_flowbundling
+                    unit: '{count}'
+                srdb:
+                    kind: Int64MonoSum
+                    alias: f5.dpi.classification_by_srdb_cache
+                    unit: '{count}'
+                custom:
+                    kind: Int64MonoSum
+                    alias: f5.dpi.classification_by_custom_categories
+                    unit: '{count}'
+                bytes_in:
+                    kind: Int64MonoSum
+                    alias: f5.dpi.received.bytes
+                    unit: By
+                bytes_out:
+                    kind: Int64MonoSum
+                    alias: f5.dpi.transmitted.bytes
+                    unit: By
+                pkts_in:
+                    kind: Int64MonoSum
+                    alias: f5.dpi.received.packets
+                    unit: '{packet}'
+                pkts_out:
+                    kind: Int64MonoSum
+                    alias: f5.dpi.transmitted.packets
+                    unit: '{packet}'
+        gpa_urlcat_stats:
+            # This table exists only when GPA is initialized upon CR creation
+            builtin: false
+            group: tmm
+            labels:
+                name:
+                    alias: f5.urlcat.category
+                    kind: String
+            metrics:
+                count:
+                    kind: Int64MonoSum
+                    alias: f5.urlcat.categorization_count
+                    unit: '{count}'
+                irule:
+                    kind: Int64MonoSum
+                    alias: f5.urlcat.categorization_by_irule
+                    unit: '{count}'
+                customdb:
+                    kind: Int64MonoSum
+                    alias: f5.urlcat.categorization_by_customdb
+                    unit: '{count}'
+                wrdb:
+                    kind: Int64MonoSum
+                    alias: f5.urlcat.categorization_by_wrdb
+                    unit: '{count}'
+                netstardb:
+                    kind: Int64MonoSum
+                    alias: f5.urlcat.categorization_by_netstardb
+                    unit: '{count}'
+                cloud:
+                    kind: Int64MonoSum
+                    alias: f5.urlcat.categorization_by_cloud
+                    unit: '{count}'
+                srdb:
+                    kind: Int64MonoSum
+                    alias: f5.urlcat.categorization_by_srdb_cache
+                    unit: '{count}'
+                bytes_in:
+                    kind: Int64MonoSum
+                    alias: f5.urlcat.received.bytes
+                    unit: By
+                bytes_out:
+                    kind: Int64MonoSum
+                    alias: f5.urlcat.transmitted.bytes
+                    unit: By
+                pkts_in:
+                    kind: Int64MonoSum
+                    alias: f5.urlcat.received.packets
+                    unit: '{packet}'
+                pkts_out:
+                    kind: Int64MonoSum
+                    alias: f5.urlcat.transmitted.packets
+                    unit: '{packet}'
+        bdos_counters_stat:
+            defaultKind: Int64MonoSum
+            group: tmm
+            labels:
+                context_type:
+                    kind: Int
+                context_name:
+                    kind: String
+            metrics:
+                frags_in:
+                    unit: '{count}'
+                pkts_in:
+                    unit: '{count}'
+                bytes_in:
+                    unit: '{count}'
+                transient_signature_drops:
+                    unit: '{count}'
+                bypassed_signature_count:
+                    unit: '{count}'
+        bdos_hist64_stat:
+            defaultKind: Int64MonoSum
+            group: tmm
+            labels:
+                context_type:
+                    kind: Int
+                context_name:
+                    kind: String
+                histogram_type:
+                    kind: Int
+                histogram_name:
+                    kind: String
+            metrics:
+                bdos_hist64:
+                    kind: Float64Histogram
+                    histogram:
+                        buckets:
+                            - le: 0
+                              source: bin_0
+                            - le: 1
+                              source: bin_1
+                            - le: 2
+                              source: bin_2
+                            - le: 3
+                              source: bin_3
+                            - le: 4
+                              source: bin_4
+                            - le: 5
+                              source: bin_5
+                            - le: 6
+                              source: bin_6
+                            - le: 7
+                              source: bin_7
+                            - le: 8
+                              source: bin_8
+                            - le: 9
+                              source: bin_9
+                            - le: 10
+                              source: bin_10
+                            - le: 11
+                              source: bin_11
+                            - le: 12
+                              source: bin_12
+                            - le: 13
+                              source: bin_13
+                            - le: 14
+                              source: bin_14
+                            - le: 15
+                              source: bin_15
+                            - le: 16
+                              source: bin_16
+                            - le: 17
+                              source: bin_17
+                            - le: 18
+                              source: bin_18
+                            - le: 19
+                              source: bin_19
+                            - le: 20
+                              source: bin_20
+                            - le: 21
+                              source: bin_21
+                            - le: 22
+                              source: bin_22
+                            - le: 23
+                              source: bin_23
+                            - le: 24
+                              source: bin_24
+                            - le: 25
+                              source: bin_25
+                            - le: 26
+                              source: bin_26
+                            - le: 27
+                              source: bin_27
+                            - le: 28
+                              source: bin_28
+                            - le: 29
+                              source: bin_29
+                            - le: 30
+                              source: bin_30
+                            - le: 31
+                              source: bin_31
+                            - le: 32
+                              source: bin_32
+                            - le: 33
+                              source: bin_33
+                            - le: 34
+                              source: bin_34
+                            - le: 35
+                              source: bin_35
+                            - le: 36
+                              source: bin_36
+                            - le: 37
+                              source: bin_37
+                            - le: 38
+                              source: bin_38
+                            - le: 39
+                              source: bin_39
+                            - le: 40
+                              source: bin_40
+                            - le: 41
+                              source: bin_41
+                            - le: 42
+                              source: bin_42
+                            - le: 43
+                              source: bin_43
+                            - le: 44
+                              source: bin_44
+                            - le: 45
+                              source: bin_45
+                            - le: 46
+                              source: bin_46
+                            - le: 47
+                              source: bin_47
+                            - le: 48
+                              source: bin_48
+                            - le: 49
+                              source: bin_49
+                            - le: 50
+                              source: bin_50
+                            - le: 51
+                              source: bin_51
+                            - le: 52
+                              source: bin_52
+                            - le: 53
+                              source: bin_53
+                            - le: 54
+                              source: bin_54
+                            - le: 55
+                              source: bin_55
+                            - le: 56
+                              source: bin_56
+                            - le: 57
+                              source: bin_57
+                            - le: 58
+                              source: bin_58
+                            - le: 59
+                              source: bin_59
+                            - le: 60
+                              source: bin_60
+                            - le: 61
+                              source: bin_61
+                            - le: 62
+                              source: bin_62
+                            - le: 63
+                              source: bin_63
+        bdos_hist256_stat:
+            defaultKind: Int64MonoSum
+            group: tmm
+            labels:
+                context_type:
+                    kind: Int
+                context_name:
+                    kind: String
+                histogram_type:
+                    kind: Int
+                histogram_name:
+                    kind: String
+            metrics:
+                bdos_hist256:
+                    kind: Float64Histogram
+                    histogram:
+                        buckets:
+                            - le: 0
+                              source: bin_0
+                            - le: 1
+                              source: bin_1
+                            - le: 2
+                              source: bin_2
+                            - le: 3
+                              source: bin_3
+                            - le: 4
+                              source: bin_4
+                            - le: 5
+                              source: bin_5
+                            - le: 6
+                              source: bin_6
+                            - le: 7
+                              source: bin_7
+                            - le: 8
+                              source: bin_8
+                            - le: 9
+                              source: bin_9
+                            - le: 10
+                              source: bin_10
+                            - le: 11
+                              source: bin_11
+                            - le: 12
+                              source: bin_12
+                            - le: 13
+                              source: bin_13
+                            - le: 14
+                              source: bin_14
+                            - le: 15
+                              source: bin_15
+                            - le: 16
+                              source: bin_16
+                            - le: 17
+                              source: bin_17
+                            - le: 18
+                              source: bin_18
+                            - le: 19
+                              source: bin_19
+                            - le: 20
+                              source: bin_20
+                            - le: 21
+                              source: bin_21
+                            - le: 22
+                              source: bin_22
+                            - le: 23
+                              source: bin_23
+                            - le: 24
+                              source: bin_24
+                            - le: 25
+                              source: bin_25
+                            - le: 26
+                              source: bin_26
+                            - le: 27
+                              source: bin_27
+                            - le: 28
+                              source: bin_28
+                            - le: 29
+                              source: bin_29
+                            - le: 30
+                              source: bin_30
+                            - le: 31
+                              source: bin_31
+                            - le: 32
+                              source: bin_32
+                            - le: 33
+                              source: bin_33
+                            - le: 34
+                              source: bin_34
+                            - le: 35
+                              source: bin_35
+                            - le: 36
+                              source: bin_36
+                            - le: 37
+                              source: bin_37
+                            - le: 38
+                              source: bin_38
+                            - le: 39
+                              source: bin_39
+                            - le: 40
+                              source: bin_40
+                            - le: 41
+                              source: bin_41
+                            - le: 42
+                              source: bin_42
+                            - le: 43
+                              source: bin_43
+                            - le: 44
+                              source: bin_44
+                            - le: 45
+                              source: bin_45
+                            - le: 46
+                              source: bin_46
+                            - le: 47
+                              source: bin_47
+                            - le: 48
+                              source: bin_48
+                            - le: 49
+                              source: bin_49
+                            - le: 50
+                              source: bin_50
+                            - le: 51
+                              source: bin_51
+                            - le: 52
+                              source: bin_52
+                            - le: 53
+                              source: bin_53
+                            - le: 54
+                              source: bin_54
+                            - le: 55
+                              source: bin_55
+                            - le: 56
+                              source: bin_56
+                            - le: 57
+                              source: bin_57
+                            - le: 58
+                              source: bin_58
+                            - le: 59
+                              source: bin_59
+                            - le: 60
+                              source: bin_60
+                            - le: 61
+                              source: bin_61
+                            - le: 62
+                              source: bin_62
+                            - le: 63
+                              source: bin_63
+                            - le: 64
+                              source: bin_64
+                            - le: 65
+                              source: bin_65
+                            - le: 66
+                              source: bin_66
+                            - le: 67
+                              source: bin_67
+                            - le: 68
+                              source: bin_68
+                            - le: 69
+                              source: bin_69
+                            - le: 70
+                              source: bin_70
+                            - le: 71
+                              source: bin_71
+                            - le: 72
+                              source: bin_72
+                            - le: 73
+                              source: bin_73
+                            - le: 74
+                              source: bin_74
+                            - le: 75
+                              source: bin_75
+                            - le: 76
+                              source: bin_76
+                            - le: 77
+                              source: bin_77
+                            - le: 78
+                              source: bin_78
+                            - le: 79
+                              source: bin_79
+                            - le: 80
+                              source: bin_80
+                            - le: 81
+                              source: bin_81
+                            - le: 82
+                              source: bin_82
+                            - le: 83
+                              source: bin_83
+                            - le: 84
+                              source: bin_84
+                            - le: 85
+                              source: bin_85
+                            - le: 86
+                              source: bin_86
+                            - le: 87
+                              source: bin_87
+                            - le: 88
+                              source: bin_88
+                            - le: 89
+                              source: bin_89
+                            - le: 90
+                              source: bin_90
+                            - le: 91
+                              source: bin_91
+                            - le: 92
+                              source: bin_92
+                            - le: 93
+                              source: bin_93
+                            - le: 94
+                              source: bin_94
+                            - le: 95
+                              source: bin_95
+                            - le: 96
+                              source: bin_96
+                            - le: 97
+                              source: bin_97
+                            - le: 98
+                              source: bin_98
+                            - le: 99
+                              source: bin_99
+                            - le: 100
+                              source: bin_100
+                            - le: 101
+                              source: bin_101
+                            - le: 102
+                              source: bin_102
+                            - le: 103
+                              source: bin_103
+                            - le: 104
+                              source: bin_104
+                            - le: 105
+                              source: bin_105
+                            - le: 106
+                              source: bin_106
+                            - le: 107
+                              source: bin_107
+                            - le: 108
+                              source: bin_108
+                            - le: 109
+                              source: bin_109
+                            - le: 110
+                              source: bin_110
+                            - le: 111
+                              source: bin_111
+                            - le: 112
+                              source: bin_112
+                            - le: 113
+                              source: bin_113
+                            - le: 114
+                              source: bin_114
+                            - le: 115
+                              source: bin_115
+                            - le: 116
+                              source: bin_116
+                            - le: 117
+                              source: bin_117
+                            - le: 118
+                              source: bin_118
+                            - le: 119
+                              source: bin_119
+                            - le: 120
+                              source: bin_120
+                            - le: 121
+                              source: bin_121
+                            - le: 122
+                              source: bin_122
+                            - le: 123
+                              source: bin_123
+                            - le: 124
+                              source: bin_124
+                            - le: 125
+                              source: bin_125
+                            - le: 126
+                              source: bin_126
+                            - le: 127
+                              source: bin_127
+                            - le: 128
+                              source: bin_128
+                            - le: 129
+                              source: bin_129
+                            - le: 130
+                              source: bin_130
+                            - le: 131
+                              source: bin_131
+                            - le: 132
+                              source: bin_132
+                            - le: 133
+                              source: bin_133
+                            - le: 134
+                              source: bin_134
+                            - le: 135
+                              source: bin_135
+                            - le: 136
+                              source: bin_136
+                            - le: 137
+                              source: bin_137
+                            - le: 138
+                              source: bin_138
+                            - le: 139
+                              source: bin_139
+                            - le: 140
+                              source: bin_140
+                            - le: 141
+                              source: bin_141
+                            - le: 142
+                              source: bin_142
+                            - le: 143
+                              source: bin_143
+                            - le: 144
+                              source: bin_144
+                            - le: 145
+                              source: bin_145
+                            - le: 146
+                              source: bin_146
+                            - le: 147
+                              source: bin_147
+                            - le: 148
+                              source: bin_148
+                            - le: 149
+                              source: bin_149
+                            - le: 150
+                              source: bin_150
+                            - le: 151
+                              source: bin_151
+                            - le: 152
+                              source: bin_152
+                            - le: 153
+                              source: bin_153
+                            - le: 154
+                              source: bin_154
+                            - le: 155
+                              source: bin_155
+                            - le: 156
+                              source: bin_156
+                            - le: 157
+                              source: bin_157
+                            - le: 158
+                              source: bin_158
+                            - le: 159
+                              source: bin_159
+                            - le: 160
+                              source: bin_160
+                            - le: 161
+                              source: bin_161
+                            - le: 162
+                              source: bin_162
+                            - le: 163
+                              source: bin_163
+                            - le: 164
+                              source: bin_164
+                            - le: 165
+                              source: bin_165
+                            - le: 166
+                              source: bin_166
+                            - le: 167
+                              source: bin_167
+                            - le: 168
+                              source: bin_168
+                            - le: 169
+                              source: bin_169
+                            - le: 170
+                              source: bin_170
+                            - le: 171
+                              source: bin_171
+                            - le: 172
+                              source: bin_172
+                            - le: 173
+                              source: bin_173
+                            - le: 174
+                              source: bin_174
+                            - le: 175
+                              source: bin_175
+                            - le: 176
+                              source: bin_176
+                            - le: 177
+                              source: bin_177
+                            - le: 178
+                              source: bin_178
+                            - le: 179
+                              source: bin_179
+                            - le: 180
+                              source: bin_180
+                            - le: 181
+                              source: bin_181
+                            - le: 182
+                              source: bin_182
+                            - le: 183
+                              source: bin_183
+                            - le: 184
+                              source: bin_184
+                            - le: 185
+                              source: bin_185
+                            - le: 186
+                              source: bin_186
+                            - le: 187
+                              source: bin_187
+                            - le: 188
+                              source: bin_188
+                            - le: 189
+                              source: bin_189
+                            - le: 190
+                              source: bin_190
+                            - le: 191
+                              source: bin_191
+                            - le: 192
+                              source: bin_192
+                            - le: 193
+                              source: bin_193
+                            - le: 194
+                              source: bin_194
+                            - le: 195
+                              source: bin_195
+                            - le: 196
+                              source: bin_196
+                            - le: 197
+                              source: bin_197
+                            - le: 198
+                              source: bin_198
+                            - le: 199
+                              source: bin_199
+                            - le: 200
+                              source: bin_200
+                            - le: 201
+                              source: bin_201
+                            - le: 202
+                              source: bin_202
+                            - le: 203
+                              source: bin_203
+                            - le: 204
+                              source: bin_204
+                            - le: 205
+                              source: bin_205
+                            - le: 206
+                              source: bin_206
+                            - le: 207
+                              source: bin_207
+                            - le: 208
+                              source: bin_208
+                            - le: 209
+                              source: bin_209
+                            - le: 210
+                              source: bin_210
+                            - le: 211
+                              source: bin_211
+                            - le: 212
+                              source: bin_212
+                            - le: 213
+                              source: bin_213
+                            - le: 214
+                              source: bin_214
+                            - le: 215
+                              source: bin_215
+                            - le: 216
+                              source: bin_216
+                            - le: 217
+                              source: bin_217
+                            - le: 218
+                              source: bin_218
+                            - le: 219
+                              source: bin_219
+                            - le: 220
+                              source: bin_220
+                            - le: 221
+                              source: bin_221
+                            - le: 222
+                              source: bin_222
+                            - le: 223
+                              source: bin_223
+                            - le: 224
+                              source: bin_224
+                            - le: 225
+                              source: bin_225
+                            - le: 226
+                              source: bin_226
+                            - le: 227
+                              source: bin_227
+                            - le: 228
+                              source: bin_228
+                            - le: 229
+                              source: bin_229
+                            - le: 230
+                              source: bin_230
+                            - le: 231
+                              source: bin_231
+                            - le: 232
+                              source: bin_232
+                            - le: 233
+                              source: bin_233
+                            - le: 234
+                              source: bin_234
+                            - le: 235
+                              source: bin_235
+                            - le: 236
+                              source: bin_236
+                            - le: 237
+                              source: bin_237
+                            - le: 238
+                              source: bin_238
+                            - le: 239
+                              source: bin_239
+                            - le: 240
+                              source: bin_240
+                            - le: 241
+                              source: bin_241
+                            - le: 242
+                              source: bin_242
+                            - le: 243
+                              source: bin_243
+                            - le: 244
+                              source: bin_244
+                            - le: 245
+                              source: bin_245
+                            - le: 246
+                              source: bin_246
+                            - le: 247
+                              source: bin_247
+                            - le: 248
+                              source: bin_248
+                            - le: 249
+                              source: bin_249
+                            - le: 250
+                              source: bin_250
+                            - le: 251
+                              source: bin_251
+                            - le: 252
+                              source: bin_252
+                            - le: 253
+                              source: bin_253
+                            - le: 254
+                              source: bin_254
+                            - le: 255
+                              source: bin_255
+        bdos_signature_corr_stat:
+            defaultKind: Int64MonoSum
+            group: tmm
+            labels:
+                context_name:
+                    kind: String
+                signature_name:
+                    kind: String
+                my_id:
+                    kind: Int
+            metrics:
+                bdos_signature_corr:
+                    kind: Float64Histogram
+                    histogram:
+                        buckets:
+                            - le: 0
+                              source: sig_id_0
+                            - le: 1
+                              source: sig_id_1
+                            - le: 2
+                              source: sig_id_2
+                            - le: 3
+                              source: sig_id_3
+                            - le: 4
+                              source: sig_id_4
+                            - le: 5
+                              source: sig_id_5
+                            - le: 6
+                              source: sig_id_6
+                            - le: 7
+                              source: sig_id_7
+                            - le: 8
+                              source: sig_id_8
+                            - le: 9
+                              source: sig_id_9
+                            - le: 10
+                              source: sig_id_10
+                            - le: 11
+                              source: sig_id_11
+                            - le: 12
+                              source: sig_id_12
+                            - le: 13
+                              source: sig_id_13
+                            - le: 14
+                              source: sig_id_14
+                            - le: 15
+                              source: sig_id_15

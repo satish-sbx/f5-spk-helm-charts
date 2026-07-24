@@ -1,0 +1,187 @@
+suite: Test role creation based on namespaces
+templates:
+  - templates/rbac.yaml
+tests:
+  - it: "should create Role for namespace1 with correct rules"
+    set:
+      serviceAccount:
+        create: true
+      namespaces:
+        - namespace1
+        - namespace2
+    documentSelector:
+      path: metadata
+      value:
+        namespace: namespace1
+        name: coremond-role
+    asserts:
+      - equal:
+          path: kind
+          value: Role
+      - equal:
+          path: metadata.namespace
+          value: namespace1
+      - equal:
+          path: rules
+          value:
+            - apiGroups:
+                - ''
+              resources:
+                - pods
+              verbs:
+                - get
+                - list
+
+  - it: "should create RoleBinding for namespace1 correctly"
+    set:
+      serviceAccount:
+        create: true
+      namespaces:
+        - namespace1
+        - namespace2
+    documentSelector:
+      path: metadata
+      value:
+        namespace: namespace1
+        name: coremond-role-binding
+    asserts:
+      - equal:
+          path: kind
+          value: RoleBinding
+      - equal:
+          path: metadata.namespace
+          value: namespace1
+
+  - it: "should create Role for namespace2 with correct rules"
+    set:
+      serviceAccount:
+        create: true
+      namespaces:
+        - namespace1
+        - namespace2
+    documentSelector:
+      path: metadata
+      value:
+        namespace: namespace2
+        name: coremond-role
+    asserts:
+      - equal:
+          path: kind
+          value: Role
+      - equal:
+          path: metadata.namespace
+          value: namespace2
+      - equal:
+          path: rules
+          value:
+            - apiGroups:
+                - ''
+              resources:
+                - pods
+              verbs:
+                - get
+                - list
+
+  - it: "should create RoleBinding for namespace2"
+    set:
+      serviceAccount:
+        create: true
+      namespaces:
+        - namespace1
+        - namespace2
+    documentSelector:
+      path: metadata
+      value:
+        namespace: namespace2
+        name: coremond-role-binding
+    asserts:
+      - equal:
+          path: kind
+          value: RoleBinding
+      - equal:
+          path: metadata.namespace
+          value: namespace2
+
+  - it: "should create ClusterRole with correct rules if namespaces is empty array"
+    set:
+      serviceAccount:
+        create: true
+      namespaces: []
+    documentSelector:
+      path: kind
+      value: ClusterRole
+    asserts:
+      - equal:
+          path: metadata.name
+          value: coremond-cluster-role
+      - equal:
+          path: rules
+          value:
+            - apiGroups:
+                - ''
+              resources:
+                - pods
+              verbs:
+                - get
+                - list
+
+  - it: "should create ClusterRoleBinding if namespaces is empty array"
+    set:
+      serviceAccount:
+        create: true
+      namespaces: []
+    documentSelector:
+      path: kind
+      value: ClusterRoleBinding
+    asserts:
+      - equal:
+          path: metadata.name
+          value: coremond-cluster-role-binding
+      - equal:
+          path: roleRef.kind
+          value: ClusterRole
+      - equal:
+          path: roleRef.name
+          value: coremond-cluster-role
+
+  - it: "should create ClusterRole with correct rules when namespaces is null"
+    set:
+      serviceAccount:
+        create: true
+      namespaces: null
+    documentSelector:
+      path: kind
+      value: ClusterRole
+    asserts:
+      - equal:
+          path: metadata.name
+          value: coremond-cluster-role
+      - equal:
+          path: rules
+          value:
+            - apiGroups:
+                - ''
+              resources:
+                - pods
+              verbs:
+                - get
+                - list
+
+  - it: "should create ClusterRoleBinding when namespaces is null"
+    set:
+      serviceAccount:
+        create: true
+      namespaces: null
+    documentSelector:
+      path: kind
+      value: ClusterRoleBinding
+    asserts:
+      - equal:
+          path: metadata.name
+          value: coremond-cluster-role-binding
+      - equal:
+          path: roleRef.kind
+          value: ClusterRole
+      - equal:
+          path: roleRef.name
+          value: coremond-cluster-role

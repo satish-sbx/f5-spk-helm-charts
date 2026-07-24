@@ -1,0 +1,128 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: "CustomResourceDefinition"
+metadata:
+  name: f5-big-radius-attributes.k8s.f5net.com
+spec:
+  group: k8s.f5net.com
+  versions:
+    - name: v1
+      served: true
+      storage: true
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - name: Ready
+          jsonPath: .status.conditions[?(@.type=="Programmed")].status
+          type: string
+          description: Current status of this custom resource
+        - name: Message
+          jsonPath: .status.conditions[?(@.type=="Programmed")].message
+          type: string
+          description: Message describing status of this custom resource
+        - name: Age
+          jsonPath: .metadata.creationTimestamp
+          type: date
+          description: Age of this custom resource
+      schema:
+        openAPIV3Schema:
+          type: object
+          properties:
+            status:
+              type: object
+              properties:
+                conditions:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      type:
+                        description: Current status of this custom resource
+                        type: string
+                      status:
+                        description: Status of the current condition
+                        type: string
+                      observedGeneration:
+                        type: integer
+                        format: int32
+                        default: 0
+                      reason:
+                        description: reason for the condition status
+                        type: string
+                      message:
+                        description: Message describing status of this custom resource
+                        type: string
+                      lastTransitionTime:
+                        description: latest time when this condition was updated
+                        type: string
+                currentStatus:
+                  description: DEPRECATED Current status of this custom resource
+                  type: string
+                  enum: [DEPLOYING, WAITING, SUCCESS, FAILED]
+                message:
+                  description: DEPRECATED Message describing status of this custom resource
+                  type: string
+                generationId:
+                  description: DEPRECATED
+                  type: integer
+                  format: int32
+                  default: 0
+            spec:
+              type: object
+              required:
+                - datatype
+                - type
+              # CEL validations
+              x-kubernetes-validations:
+                - rule: "self.type != 'vendor-specific' || (has(self.vendorType) && has(self.vendorId) && self.vendorType >= 1 && self.vendorId >= 1)"
+                  message: "When type is 'vendor-specific', vendorType and vendorId must be set and >= 1."
+                - rule: "self.datatype != 'ip4addr' || (has(self.minLength) && has(self.maxLength) && self.minLength == 4 && self.maxLength == 4)"
+                  message: "When datatype is 'ip4addr', minLength and maxLength must be 4."
+                - rule: "self.datatype != 'ip6addr' || (has(self.minLength) && has(self.maxLength) && self.minLength == 16 && self.maxLength == 16)"
+                  message: "When datatype is 'ip6addr', minLength and maxLength must be 16."        
+              properties:
+                datatype:
+                  description: >
+                    Specifies the data type of the radius attribute. Depending on the attribute 
+                    type, the corresponding datatype should be configured.
+                  type: string
+                  enum: ["octet", "string", "ip4addr", "ip6addr", "ip6prefix", "integer"]
+                minLength:
+                  description: >
+                    Specifies the expected minumum length of the radius attrubute value.
+                  type: integer
+                  default: 1
+                  minimum: 1
+                  maximum: 255
+                maxLength:
+                  description: >
+                    Specifies the maximum allowed length for the radius attribute value.
+                  type: integer
+                  default: 255
+                  minimum: 4
+                  maximum: 255
+                vendorType:
+                  description: >
+                    Specifies that if the type is a vendor-specific attribute, then what the vendor type is.
+                  type: integer
+                  default: 0
+                  minimum: 0
+                  maximum: 255
+                vendorId:
+                  description: >
+                    Specifies that if the type is a vendor-specific attribute, then what the specific vendor ID is.
+                  type: integer
+                  default: 0
+                  minimum: 0
+                  maximum: 65535
+                type:
+                  description: >
+                    Specifies the type of the radius attribute from the RADIUS protocol RFC.
+                  type: string
+                  enum: ["user-name","framed-ip-address","framed-ipv6-address", "framed-ipv6-prefix","vendor-specific","calling-station-id"]
+  names:
+    kind: F5BigRadiusAttribute
+    plural: f5-big-radius-attributes
+    singular: f5-big-radius-attribute
+    shortNames:
+    - radattr
+  scope: Namespaced

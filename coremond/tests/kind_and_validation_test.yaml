@@ -1,0 +1,52 @@
+suite: Test kind configuration and validations
+
+templates:
+  - templates/deployment.yaml
+
+tests:
+  - it: "should render as DaemonSet by default"
+    asserts:
+      - isKind:
+          of: DaemonSet
+      - isNull:
+          path: spec.replicas
+
+  - it: "should render as Deployment when kind is set"
+    set:
+      kind: Deployment
+      replicaCount: 3
+    asserts:
+      - isKind:
+          of: Deployment
+      - equal:
+          path: spec.replicas
+          value: 3
+
+  - it: "should fail when kind is Deployment and initContainers enabled"
+    set:
+      kind: Deployment
+      initContainers:
+        enabled: true
+    asserts:
+      - failedTemplate:
+          errorMessage: "ERROR: initContainers can only be enabled with DaemonSet kind. Set kind to 'DaemonSet' or disable initContainers."
+
+  - it: "should fail when platformType is ocp and kind is not DaemonSet"
+    set:
+      kind: Deployment
+      platformType: ocp
+    asserts:
+      - failedTemplate:
+          errorMessage: "ERROR: OpenShift (OCP) platform requires kind to be 'DaemonSet'."
+
+  - it: "should allow Deployment for non-OCP platforms"
+    set:
+      kind: Deployment
+      platformType: robin
+      replicaCount: 2
+    asserts:
+      - isKind:
+          of: Deployment
+      - equal:
+          path: spec.replicas
+          value: 2

@@ -1,0 +1,173 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: f5-big-http2-settings.k8s.f5net.com
+spec:
+  group: k8s.f5net.com
+  versions:
+    - name: v1
+      served: true
+      storage: true
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - name: Ready
+          jsonPath: .status.conditions[?(@.type=="Programmed")].status
+          type: string
+          description: Current status of this custom resource
+        - name: Message
+          jsonPath: .status.conditions[?(@.type=="Programmed")].message
+          type: string
+          description: Message describing status of this custom resource
+        - name: Age
+          jsonPath: .metadata.creationTimestamp
+          type: date
+          description: Age of this custom resource
+      schema:
+        openAPIV3Schema:
+          type: object
+          required:
+          - spec
+          properties:
+            status:
+              type: object
+              properties:
+                conditions:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      type:
+                        description: Current status of this custom resource
+                        type: string
+                      status:
+                        description: Status of the current condition
+                        type: string
+                      observedGeneration:
+                        type: integer
+                        format: int32
+                        default: 0
+                      reason:
+                        description: reason for the condition status
+                        type: string
+                      message:
+                        description: Message describing status of this custom resource
+                        type: string
+                      lastTransitionTime:
+                        description: latest time when this condition was updated
+                        type: string
+                currentStatus:
+                  description: DEPRECATED Current status of this custom resource
+                  type: string
+                  enum: [DEPLOYING, WAITING, SUCCESS, FAILED]
+                message:
+                  description: DEPRECATED Message describing status of this custom resource
+                  type: string
+                generationId:
+                  description: DEPRECATED
+                  type: integer
+                  format: int32
+                  default: 0
+            spec:
+              type: object
+              description: >
+                Specifies the CRD fields. For a blank/default spec use `spec: {}`
+              properties:
+                tenant:
+                  type: string
+                  description: The name of the Tenant that owns the HTTP/2 profile.
+                  default: ""
+                  maxLength: 255
+                  pattern: '^$|^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$'
+                namespace:
+                  type: string
+                  description: The Tenant Namespace in which the HTTP/2 profile was created.
+                  default: ""
+                  maxLength: 255
+                  pattern: "^[0-9a-zA-Z._-]*$"
+                activationModes:
+                  type: string
+                  default: "alpn"
+                  enum: ["alpn", "always"]
+                  description: > 
+                    Specifies whether to enable all HTTP/2 modes, or only enable the Selected Modes listed in the Enabled column.
+                concurrentStreamsPerConnection:
+                  type: integer
+                  default: 10
+                  minimum: 1
+                  maximum: 256
+                  description: >
+                    Specifies the number of outstanding concurrent requests that are allowed on a single HTTP/2 connection. The default is 10.
+                connectionIdleTimeout:
+                  type: integer
+                  default: 300
+                  minimum: 0
+                  maximum: 4294967295
+                  description: >
+                    Specifies the number of seconds that an HTTP/2 connection is idly left open before being shut down. The default is 300 seconds.
+                frameSize:
+                  type: integer
+                  default: 2048
+                  minimum: 1024
+                  maximum: 16384
+                  description: >
+                    Specifies the size of data frames, in bytes, that HTTP/2 sends to the client. 
+                    Larger frame sizes improve network utilization, but can affect concurrency. The default value is 2048 bytes.
+                insertHeader:
+                  type: boolean
+                  default: false
+                  description: >
+                    Specifies whether an HTTP header indicating the use of HTTP/2 should be inserted into the request that goes to the server.
+                    The default value is Disabled.
+                insertHeaderName:
+                  type: string
+                  default: X-HTTP2
+                  maxLength: 64000
+                  pattern: "^[\\x21-\\x39\\x3B-\\x7E]*$"
+                  description: >
+                    Specifies the name of the HTTP header controlled by Insert Header. The default X-HTTP2.
+                receiveWindow:
+                  type: integer
+                  default: 32
+                  minimum: 16
+                  maximum: 128
+                  description: >
+                    Specifies the way that the HTTP/2 profile performs flow control.
+                    The receive window allows HTTP/2 to stall individual upload streams when needed.
+                    This functionality applies to HTTP/2 and to SPDY version 3.
+                    The default value is 32 KB.
+                writeSize:
+                  type: integer
+                  default: 16384
+                  minimum: 2048
+                  maximum: 32768
+                  description: >
+                    Specifies the total size of combined data frames, in bytes, that HTTP/2 sends in a single write.
+                    This setting controls the size of the TLS records when HTTP/2 is used over SSL.
+                    A large write size causes HTTP/2 to buffer more data, but improves network utilization.
+                    The default value is 16384 bytes.
+                headerTableSize:
+                  type: integer
+                  default: 4096
+                  minimum: 0
+                  maximum: 65536
+                  description: >
+                    Specifies the size of the header table, in bytes.
+                    The HTTP/2 protocol compresses HTTP headers to save bandwidth.
+                    A larger table size allows better compression, but requires more memory.
+                    The default value is 4096 bytes.
+                enforceTlsRequirements:
+                  type: boolean
+                  default: true
+                  description: >
+                    Specifies whether the system requires TLS for communications between specified senders and recipients.
+                    Per RFC7540, the TLS requirements are that TLS compression is not allowed, and TLS Renegotiation must be disabled.
+                    If you leave the default setting (Enabled), you must modify your client SSL (or server SSL) profile and disable TLS Renegotiation.
+  names:
+    kind: F5BigHttp2Setting
+    plural: f5-big-http2-settings
+    singular: f5-big-http2-setting
+    # shortNames:
+    # - http2set
+    # - http2prof
+  scope: Namespaced

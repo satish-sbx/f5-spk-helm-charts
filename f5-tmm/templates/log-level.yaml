@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "tmm.logsConfigName" . }}
+  labels:
+    logging.f5.com/loglevel-name: {{ include "tmm.name" . }}
+  annotations:
+    logging.f5.com/containers: {{ include "tmm.statsContainer" . }},tmm,f5-tmm-routing,tmrouted,f5-debug-sidecar,f5-blobd
+data:
+  .minlevel.yaml: |
+{{- $cm := (lookup "v1" "ConfigMap" .Release.Namespace (include "tmm.logsConfigName" .)) }}
+{{- $existing := "" }}
+{{- if $cm }}
+  {{- if hasKey $cm.data ".minlevel.yaml" }}
+    {{- $existing = index $cm.data ".minlevel.yaml" }}
+  {{- end }}
+{{- end }}
+{{ $existing | trim | indent 4 }}

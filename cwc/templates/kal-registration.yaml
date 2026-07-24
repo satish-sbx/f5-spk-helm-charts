@@ -1,0 +1,19 @@
+{{- if .Values.kal.enabled }}
+apiVersion: apiregistration.k8s.io/v1
+kind: APIService
+metadata:
+  name: {{ .Values.kal.version }}.ops.f5net.com
+  annotations:
+    cert-manager.io/inject-ca-from: f5-utils/tls-kal
+    helm.sh/hook: post-install,post-upgrade
+    helm.sh/hook-delete-policy: before-hook-creation,hook-failed
+spec:
+  group: ops.f5net.com
+  version: {{ .Values.kal.version }}
+  groupPriorityMinimum: 2000
+  versionPriority: 10
+  service:
+    namespace: {{ .Release.Namespace }}
+    name: f5-spk-cwc
+    port: {{ .Values.kal.port }}
+{{- end }}

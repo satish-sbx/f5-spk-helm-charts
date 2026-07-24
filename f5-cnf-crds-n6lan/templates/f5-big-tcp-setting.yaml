@@ -1,0 +1,506 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: f5-big-tcp-settings.k8s.f5net.com
+spec:
+  group: k8s.f5net.com
+  versions:
+    - name: v1
+      served: true
+      storage: true
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - name: Ready
+          jsonPath: .status.conditions[?(@.type=="Programmed")].status
+          type: string
+          description: Current status of this custom resource
+        - name: Message
+          jsonPath: .status.conditions[?(@.type=="Programmed")].message
+          type: string
+          description: Message describing status of this custom resource
+        - name: Age
+          jsonPath: .metadata.creationTimestamp
+          type: date
+          description: Age of this custom resource
+      schema:
+        openAPIV3Schema:
+          type: object
+          required:
+          - spec
+          properties:
+            status:
+              type: object
+              properties:
+                conditions:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      type:
+                        description: Current status of this custom resource
+                        type: string
+                      status:
+                        description: Status of the current condition
+                        type: string
+                      observedGeneration:
+                        type: integer
+                        format: int32
+                        default: 0
+                      reason:
+                        description: reason for the condition status
+                        type: string
+                      message:
+                        description: Message describing status of this custom resource
+                        type: string
+                      lastTransitionTime:
+                        description: latest time when this condition was updated
+                        type: string
+                currentStatus:
+                  description: DEPRECATED Current status of this custom resource
+                  type: string
+                  enum: [DEPLOYING, WAITING, SUCCESS, FAILED]
+                message:
+                  description: DEPRECATED Message describing status of this custom resource
+                  type: string
+                generationId:
+                  description: DEPRECATED
+                  type: integer
+                  format: int32
+                  default: 0
+            spec:
+              type: object
+              description: >
+                Specifies the CRD fields. For a blank/default spec use `spec: {}`
+              properties:
+                tenant:
+                  type: string
+                  description: The name of the Tenant that owns the TCP profile.
+                  default: ""
+                  maxLength: 255
+                  pattern: '^$|^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$'
+                namespace:
+                  type: string
+                  description: The Tenant Namespace in which the TCP profile was created.
+                  default: ""
+                  maxLength: 255
+                  pattern: "^[0-9a-zA-Z._-]*$"
+                description:
+                  description: >
+                    Specifes the properties required for F5BigTcpSetting Custom Resource (CR) which provides many options to fine-tune how Traffic Management Microkernel (TMM) handles TCP connections.
+                  type: string
+                  default: ""
+                  pattern: ^[0-9a-zA-Z.\s,\/_-]*$
+                  minLength: 0
+                  maxLength: 1024
+                abc:
+                  description: >
+                    When enabled, increases the congestion window by basing the
+                    increase amount on the number of previously unacknowledged
+                    bytes that each ACK covers
+                  type: boolean
+                  enum: [true, false]
+                  default: true
+                ackOnPush:
+                  description: >
+                    When enabled, significantly improves performance to Windows
+                    and MacOS peers who are writing out on a very small send buffer.
+                  type: boolean
+                  enum: [true, false]
+                  default: true
+                autoNagle:
+                  description: >
+                    When set to true, specifies that the system applies Nagle's algorithm to
+                    reduce the number of short segments on the network. When auto, the
+                    use of Nagle's algorithm is decided based on network conditions.
+                  type: string
+                  default: "auto"
+                  enum: ["disabled", "enabled", "auto"]
+                autoProxyBufferSize:
+                  description: >
+                    When enabled, specifies that the system uses the network measurements
+                    to set the optimal proxy buffer size.
+                  type: boolean
+                  enum: [true, false]
+                  default: false
+                autoReceiveWindowSize:
+                  description: >
+                    When enabled, specifies that the system uses the network measurements
+                    to set the optimal receive window size.
+                  type: boolean
+                  enum: [true, false]
+                  default: false
+                autoSendBufferSize:
+                  description: >
+                    When enabled, specifies that the system uses the network measurements
+                    to set the optimal send buffer size.
+                  type: boolean
+                  enum: [true, false]
+                  default: false
+                cmetricsCache:
+                  description: >
+                    Specifies, when enabled, that the system uses a cache for storing
+                    congestion metrics.
+                  type: boolean
+                  enum: [true, false]
+                  default: true
+                cmetricsCacheTimeout:
+                  description: >
+                    Specifies the time, in seconds, for which entries in the congestion
+                    metrics cache are valid.
+                  type: integer
+                  default: 0
+                  minimum: 0
+                  maximum: 1000000
+                congestionControl:
+                  description: >
+                    Specifies the algorithm to use to share network resources among
+                    competing users to reduce congestion.
+                  type: string
+                  default: "high-speed"
+                  enum:
+                    [
+                      "bbr",
+                      "bbrv2",
+                      "cdg",
+                      "chd",
+                      "cubic",
+                      "high-speed",
+                      "illinois",
+                      "new-reno",
+                      "reno",
+                      "scalable",
+                      "vegas",
+                      "westwood",
+                      "woodside",
+                    ]
+                delayedAcks:
+                  description: >
+                    When enabled, the traffic management system allows coalescing of
+                    multiple ACK responses.
+                  type: boolean
+                  enum: [true, false]
+                  default: true
+                dsack:
+                  description: >
+                    When enabled, specifies the use of the Selective ACKs (SACK) option
+                    to acknowledge duplicate segments.
+                  type: boolean
+                  enum: [true, false]
+                  default: true
+                earlyRetransmit:
+                  description: >
+                    When enabled, specifies that the system uses early fast retransmits
+                    (as specified in RFC 5827) to reduce the recovery time for
+                    connections that are receive-buffer or user-data limited.
+                  type: boolean
+                  enum: [true, false]
+                  default: true
+                ecn:
+                  description: >
+                    When enabled, specifies that the system uses the TCP flags CWR and
+                    ECE to notify its peer of congestion and congestion counter-measures
+                  type: boolean
+                  enum: [true, false]
+                  default: true
+                enhancedLossRecovery:
+                  description: >
+                    When enabled, specifies that the system uses enhanced loss recovery
+                    to recover from random packet losses more effectively
+                  type: boolean
+                  enum: [true, false]
+                  default: true
+                extendedAnalytics:
+                  description: >
+                    When enabled, specifies that the system will report extended TCP
+                    analytics in the statistics row, including RTT, Goodput, etc.
+                  type: boolean
+                  enum: [true, false]
+                  default: false
+                fastOpen:
+                  description: >
+                    When enabled, permits TCP Fast Open, allowing properly equipped TCP
+                    clients to send data with the SYN packet.
+                  type: boolean
+                  enum: [true, false]
+                  default: true
+                idleTimeout:
+                  description: >
+                    Specifies the number of seconds that a connection is idle before the
+                    connection is eligible for deletion.
+                  type: integer
+                  default: 300
+                  minimum: 0
+                  maximum: 4294967295
+                initCWND:
+                  description: >
+                    Specifies the initial congestion window size for connections to this
+                    destination. The actual window size is this value multiplied by the
+                    MSS (Maximal Segment Size) for the same connection.
+                  type: integer
+                  default: 16
+                  minimum: 0
+                  maximum: 64
+                initRWND:
+                  description: >
+                    Specifies the initial receive window size for connections to this
+                    destination. The actual window size is this value multiplied by the
+                    MSS (Maximal Segment Size) for the same connection.
+                  type: integer
+                  default: 16
+                  minimum: 0
+                  maximum: 64
+                ipDFMode:
+                  description: >
+                    Describe the Don't Fragment (DF) bit setting in the outgoing packet's
+                    IP Header. The default setting is PMTU.
+                  type: string
+                  default: "pmtu"
+                  enum: ["clear", "pmtu", "preserve", "set"]
+                ipTTLMode:
+                  description: >
+                    Specifes the outgoing packet's IP Header Time to Live(TTL) value modes.
+                  type: string
+                  default: "proxy"
+                  enum: ["decrement", "preserve", "proxy", "set"]
+                ipTTLV4:
+                  description: >
+                    Specifies the outgoing IPV4 Header TTL value for ip-ttl-mode 'set'.
+                  type: integer
+                  default: 255
+                  minimum: 0
+                  maximum: 255
+                ipTTLV6:
+                  description: >
+                    Specifies the outgoing IPV6 Header TTL value for ip-ttl-mode 'set'.
+                  type: integer
+                  default: 64
+                  minimum: 0
+                  maximum: 255
+                keepAliveInterval:
+                  description: >
+                    Specifies the keep alive probe interval, in seconds.
+                    If the value is 0 (zero), keep alive probes are disabled.
+                  type: integer
+                  default: 1800
+                  minimum: 0
+                  maximum: 4294967295
+                limitedTransmit:
+                  description: >
+                    When enabled, specifies that the system uses limited transmit
+                    recovery revisions for fast retransmits to reduce the recovery time
+                    for connections on a lossy network.
+                  type: boolean
+                  enum: [true, false]
+                  default: true
+                maxRetrans:
+                  description: >
+                    Specifies the maximum number of retransmissions of data segments that
+                    the system allows.
+                  type: integer
+                  default: 8
+                  minimum: 0
+                  maximum: 12
+                maxSegmentSize:
+                  description: >
+                    Specifies the largest amount of data that the system can receive in a
+                    single TCP segment, not including the TCP and IP headers. If the
+                    value is 0 (zero), the system calculates the value from the MTU.
+                  type: integer
+                  default: 1460
+                  minimum: 0
+                  maximum: 1460
+                md5SignaturePassphrase:
+                  description: >
+                    When enabled, a plaintext passphrase which may be between 1 and 80
+                    characters in length, and is used in a shared-secret scheme to
+                    implement the spoof-prevention parts of RFC2385
+                  type: string
+                  default: ""
+                  maxLength: 80
+                  pattern: "^[0-9a-zA-Z._-]*$"
+                minimumRTO:
+                  description: >
+                    Specifies the minimum timeout value for TCP retransmission, in milliseconds.
+                  type: integer
+                  default: 1000
+                  minimum: 0
+                  maximum: 5000
+                nagle:
+                  description: >
+                    When set to true, specifies that the system applies Nagle's algorithm to
+                    reduce the number of short segments on the network.
+                  type: boolean
+                  enum: [true, false]
+                  default: false
+                packetLossIgnoreBurst:
+                  description: >
+                    Specifies the probability of performing congestion control when
+                    multiple packets in a row are lost even if the pkt-loss-ignore-rate
+                    was not exceeded. Valid values are 0 to 32. The default is 0, meaning
+                    that the system should perform congestion control if any packets are
+                    lost.  Higher values decrease the chance of performing congestion
+                    control.
+                  type: integer
+                  default: 0
+                  minimum: 0
+                  maximum: 32
+                packetLossIgnoreRate:
+                  description: >
+                    Specifies the threshold of packets lost per million at which the
+                    system should perform congestion control. Valid values for n are 0 to
+                    1,000,000
+                  type: integer
+                  default: 0
+                  minimum: 0
+                  maximum: 1000000
+                proxyBufferHigh:
+                  description: >
+                    Specifies the highest level at which the receive window is closed.
+                  type: integer
+                  default: 16384
+                  minimum: 0
+                  maximum: 4294967295
+                proxyBufferLow:
+                  description: >
+                    Specifies the lowest level at which the receive window is closed.
+                  type: integer
+                  default: 4096
+                  minimum: 0
+                  maximum: 4294967295
+                proxyMSS:
+                  description: >
+                    Specifies, when enabled, that the system advertises the same mss to
+                    the server as was negotiated with the client.
+                  type: boolean
+                  enum: [true, false]
+                  default: false
+                proxyOptions:
+                  description: >
+                    Specifies, when enabled, that the system advertises an option, such
+                    as a time-stamp to the server only if it was negotiated with the
+                    client.
+                  type: boolean
+                  enum: [true, false]
+                  default: false
+                pushFlag:
+                  description: >
+                    When default, specifies that the system sets PUSH flag when sending
+                    the last segment in the send buffer. When none, specifies that the
+                    system never sets PUSH flag for TCP packets. When one, specifies that
+                    the system sets one PUSH flag for the FIN segment. When auto,
+                    specifies that the system sets PUSH flag based on the
+                    application/network conditions.
+                  type: string
+                  default: "default"
+                  enum: ["auto", "default", "none", "one"]
+                ratePace:
+                  description: >
+                    When enabled, the system will rate pace TCP data transmission
+                  type: boolean
+                  enum: [true, false]
+                  default: true
+                ratePaceMaxRate:
+                  description: >
+                    If not 0, the maximum rate in bytes per second that TCP connections
+                    will be paced to
+                  type: integer
+                  default: 0
+                  minimum: 0
+                  maximum: 4294967295
+                receiveWindowSize:
+                  description: >
+                    Specifies the size of the TCP receive window, measured in bytes.
+                  type: integer
+                  default: 65535
+                  minimum: 536
+                  maximum: 1073725440
+                resetOnTimeout:
+                  description: >
+                    Specifies whether connections should be reset automatically when a timeout occurs.
+                  type: boolean
+                  enum: [true, false]
+                  default: true
+                selectiveAcks:
+                  description: >
+                    Specifies, when enabled, that the system negotiates RFC2018-compliant
+                    Selective Acknowledgments with peers
+                  type: boolean
+                  enum: [true, false]
+                  default: true
+                selectiveNack:
+                  description: >
+                    Specifies whether the Selective Negative Acknowledgment is enabled or not.
+                  type: boolean
+                  enum: [true, false]
+                  default: false
+                sendBufferSize:
+                  description: >
+                    Specifies the buffer size in bytes used for sending data.
+                  type: integer
+                  default: 131072
+                  minimum: 536
+                  maximum: 4294967295
+                slowStart:
+                  description: >
+                    When enabled, specifies that the system uses larger initial window
+                    sizes to help reduce round trip times
+                  type: boolean
+                  enum: [true, false]
+                  default: true
+                synCookieEnable:
+                  description: >
+                    Specifies to use SYN Cookie when set to true and not to use SYN Cookie when set false.
+                  type: boolean
+                  enum: [true, false]
+                  default: true
+                synMaxRetrans:
+                  description: >
+                    Specifies the maximum number of retransmissions of SYN segments that
+                    the system allows
+                  type: integer
+                  default: 3
+                  minimum: 0
+                  maximum: 4294967295
+                synRTOBase:
+                  description: >
+                    Specifies the initial RTO (Retransmission TimeOut) base multiplier
+                    for SYN retransmission, in milliseconds. This value is modified by
+                    the exponential backoff table to select the interval for subsequent
+                    retransmissions
+                  type: integer
+                  default: 3000
+                  minimum: 0
+                  maximum: 5000
+                tailLossProbe:
+                  description: >
+                    When enabled, specifies that the system uses tail loss probe to
+                    reduce the number of retransmission timeouts.
+                  type: boolean
+                  enum: [true, false]
+                  default: true
+                verifiedAccept:
+                  description: >
+                    When enabled, a SYN-ACK will be sent only if the server port is open.
+                    Not compatible with iRules.
+                  type: boolean
+                  enum: [true, false]
+                  default: false
+                retransmitThreshold:
+                  description: >
+                    Specifies the number of duplicate ACKs (retransmit threshold) 
+                    to start fast recovery. Higher values decrease the likelihood of performing
+                    fast recovery in a network with high packet reordering. The default value 
+                    is 3. The range is from 3 to 255.
+                  type: integer
+                  default: 3
+                  minimum: 3
+                  maximum: 255                  
+  names:
+    kind: F5BigTcpSetting
+    plural: f5-big-tcp-settings
+    singular: f5-big-tcp-setting
+    # shortNames:
+    # - tcpset
+    # - tcpprof
+  scope: Namespaced
