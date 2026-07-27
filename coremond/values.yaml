@@ -98,7 +98,7 @@ resources:
     cpu: "1"
     memory: 200        # template appends Mi automatically — do NOT add Mi here
   requests:
-    cpu: "1"
+    cpu: "200m"
     memory: 50         # template appends Mi automatically — do NOT add Mi here
 
 autoscaling:
@@ -134,7 +134,7 @@ fluentbit_sidecar:
       cpu: "0.5"
       memory: "512Mi"
     requests:
-      cpu: "0.25"
+      cpu: "50m"
       memory: "256Mi"
   securityContext:
     allowPrivilegeEscalation: false
