@@ -27,6 +27,7 @@ env:
     value: "info"
 
 global:
+  dpu: true
   core:
     streaming: false
     mountPath: /var/crash
@@ -46,7 +47,8 @@ fullnameOverride: f5-coremond
 
 # namespaces for K8s RBAC, limiting coremond's get pods access to these namespaces.
 # If namespaces empty, a ClusterRole will be requested.
-namespaces: []
+namespaces:
+  - edab-test
 
 imagePullSecrets:
   - name: f5-coremon-regsecret
