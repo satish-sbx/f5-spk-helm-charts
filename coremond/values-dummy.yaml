@@ -1,0 +1,156 @@
+# Default values for coremond.
+# This is a YAML-formatted file.
+# Declare variables to be passed into your templates.
+replicaCount: 1
+enabled: true
+
+# Kind of workload: DaemonSet or Deployment
+kind: DaemonSet
+
+# To have Coremond store core files on the host path instead of a shared PVC,
+# set useHostpath to true.
+useHostPath: false
+
+initContainers:
+  enabled: false
+  users:
+    - "0"
+    - "2000"
+    - "3000"
+    - "7053"
+    - "10000"
+  securityContext:
+    readOnlyRootFilesystem: true
+
+env:
+  - name: COREMON_LOG_LEVEL
+    value: "info"
+
+global:
+  dpu: true
+  core:
+    streaming: false
+    mountPath: /var/crash
+    coremonAddr: 0.0.0.0:8088
+  imageCredentials:
+    name: f5-coremon-regsecret
+  certmgr:
+    external: false
+
+image:
+  repository: repo.f5.com/images
+  name: f5-coremond
+  tag: v0.16.2-0.0.5
+  pullPolicy: IfNotPresent
+
+fullnameOverride: f5-coremond
+
+# namespaces for K8s RBAC, limiting coremond's get pods access to these namespaces.
+# If namespaces empty, a ClusterRole will be requested.
+namespaces:
+  - dummy-test
+
+imagePullSecrets:
+  - name: f5-coremon-regsecret
+
+serviceAccount:
+  create: true
+  automount: true
+  annotations: {}
+  name: ""
+
+service:
+  headless: false
+  ports:
+    - port: 19891
+      name: grpc-port
+      targetPort: 19891
+      protocol: TCP
+    - port: 8088
+      name: coremon-grpc
+      targetPort: 8088
+      protocol: TCP
+
+podAnnotations: {}
+podLabels: {}
+
+podSecurityContext: {}
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts:
+    - host: chart-example.local
+      paths:
+        - path: /
+          pathType: ImplementationSpecific
+  tls: []
+
+persistence:
+  enabled: true
+  storageClass: ""
+  accessMode: ReadWriteOnce
+  size: 3Gi
+
+resources:
+  limits:
+    cpu: "1"
+    memory: 200        # template appends Mi automatically — do NOT add Mi here
+  requests:
+    cpu: "200m"
+    memory: 50         # template appends Mi automatically — do NOT add Mi here
+
+autoscaling:
+  enabled: false
+  minReplicas: 1
+  maxReplicas: 100
+  targetCPUUtilizationPercentage: 80
+
+volumes: []
+volumeMounts: []
+
+nodeSelector:
+  node-role.kubernetes.io/cnf-worker: ""
+
+tolerations: []
+
+affinity: {}
+
+platformType: ocp
+
+## Fluentbit sidecar values
+fluentbit_sidecar:
+  enabled: true
+  name: fluentbit
+  debug: true
+  image:
+    repository: repo.f5.com/images
+    name: f5-fluentbit        # FIXED — was f5-coremond (wrong)
+    tag: v1.5.2-0.0.6         # FIXED — was v0.16.2-0.0.5 (wrong)
+    pullPolicy: IfNotPresent
+  resources:
+    limits:
+      cpu: "0.5"
+      memory: "512Mi"
+    requests:
+      cpu: "50m"
+      memory: "256Mi"
+  securityContext:
+    allowPrivilegeEscalation: false
+  fluentbit:
+    flush_interval: 1
+    logLevel: debug
+    input:
+      pipes:
+        bufSize: 8096
+        intervalSec: 1
+        intervalNsec: 0
+    tls:
+      enabled: false
+      debug: 1
+      verify: Off
+      shared_key: f5-toda-shared-key
+  fluentd:
+    host: '127.0.0.1'
+    port: 54321
